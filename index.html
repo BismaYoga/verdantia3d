@@ -331,7 +331,7 @@ function showRealmBanner(icon, title, sub) {
 }
 
 let selectedSpellSlot = 0, selectedSpellCat = 'all', selectedShopTab = 'weapon', selectedMapTab = 'bosses';
-let selectedCostumeSlot = 'hat', selectedCostumeFilter = 'owned';
+let selectedCostumeSlot = 'hat', selectedCostumeFilter = 'owned', selectedCostumeBiome = 'all', costumeSearchQuery = '';
 let game = null;
 let mapRefreshTimer = null;
 
@@ -660,9 +660,16 @@ function renderHeroSvg(gs) {
   // Cape / Wings back layer
   let backSvg = `<path d="M52 60 L92 60 L102 128 L42 128 Z" fill="${capeCol}" opacity="0.88"/>`;
   if (cape) {
-    if (cape.style === 'angel_wings') {
-      backSvg = `<path d="M54 64 C22 40 12 72 28 104 C40 100 48 92 56 82 Z" fill="${capeCol}" stroke="${capeAcc}" stroke-width="2"/>
-        <path d="M90 64 C122 40 132 72 116 104 C104 100 96 92 88 82 Z" fill="${capeCol}" stroke="${capeAcc}" stroke-width="2"/>`;
+    if (cape.style === 'angel_wings' || cape.style === 'phoenix_wings') {
+      const wFill = cape.style === 'phoenix_wings' ? '#f97316' : capeCol;
+      backSvg = `<path d="M54 64 C22 40 12 72 28 104 C40 100 48 92 56 82 Z" fill="${wFill}" stroke="${capeAcc}" stroke-width="2"/>
+        <path d="M90 64 C122 40 132 72 116 104 C104 100 96 92 88 82 Z" fill="${wFill}" stroke="${capeAcc}" stroke-width="2"/>`;
+    } else if (cape.style === 'crystal_wings') {
+      backSvg = `<polygon points="54,68 18,46 34,82 14,102 52,88" fill="${capeCol}" stroke="${capeAcc}" stroke-width="2" opacity="0.88"/>
+        <polygon points="90,68 126,46 110,82 130,102 92,88" fill="${capeCol}" stroke="${capeAcc}" stroke-width="2" opacity="0.88"/>`;
+    } else if (cape.style === 'jetpack') {
+      backSvg = `<rect x="44" y="60" width="56" height="34" rx="7" fill="${capeCol}" stroke="${capeAcc}" stroke-width="2"/>
+        <polygon points="50,94 58,94 54,116" fill="${capeAcc}"/><polygon points="86,94 94,94 90,116" fill="${capeAcc}"/>`;
     } else if (cape.style === 'dragon_wings') {
       backSvg = `<path d="M54 66 L14 44 L22 78 L16 98 L40 88 L56 84 Z" fill="${capeCol}" stroke="${capeAcc}" stroke-width="2"/>
         <path d="M90 66 L130 44 L122 78 L128 98 L104 88 L88 84 Z" fill="${capeCol}" stroke="${capeAcc}" stroke-width="2"/>`;
@@ -694,6 +701,11 @@ function renderHeroSvg(gs) {
     else if (hat.style === 'helmet') hatSvg = `<path d="M54 44 L54 28 Q72 14 90 28 L90 44 Z" fill="${hc}" stroke="${ha}" stroke-width="2"/><rect x="60" y="34" width="24" height="5" rx="2" fill="#0f172a"/>`;
     else if (hat.style === 'beanie') hatSvg = `<path d="M54 36 Q72 14 90 36 Z" fill="${hc}"/><rect x="53" y="31" width="38" height="6" rx="3" fill="${ha}"/><circle cx="72" cy="17" r="5" fill="${ha}"/>`;
     else if (hat.style === 'tiara') hatSvg = `<path d="M56 34 Q72 22 88 34" fill="none" stroke="${ha}" stroke-width="3"/><polygon points="72,18 67,29 77,29" fill="${hc}" stroke="${ha}" stroke-width="1.5"/>`;
+    else if (hat.style === 'straw_hat') hatSvg = `<polygon points="72,14 40,36 104,36" fill="${hc}" stroke="${ha}" stroke-width="1.8"/><rect x="54" y="31" width="36" height="4" fill="${ha}"/>`;
+    else if (hat.style === 'cat_ears') hatSvg = `<polygon points="55,34 51,15 66,28" fill="${hc}" stroke="${ha}" stroke-width="1.5"/><polygon points="89,34 93,15 78,28" fill="${hc}" stroke="${ha}" stroke-width="1.5"/>`;
+    else if (hat.style === 'bunny_ears') hatSvg = `<ellipse cx="62" cy="16" rx="5.5" ry="16" transform="rotate(-10 62 16)" fill="${hc}" stroke="${ha}" stroke-width="1.5"/><ellipse cx="82" cy="16" rx="5.5" ry="16" transform="rotate(10 82 16)" fill="${hc}" stroke="${ha}" stroke-width="1.5"/>`;
+    else if (hat.style === 'chef_hat') hatSvg = `<rect x="56" y="24" width="32" height="12" fill="${hc}" stroke="${ha}" stroke-width="1.5"/><circle cx="62" cy="20" r="8" fill="${hc}"/><circle cx="72" cy="16" r="10" fill="${hc}"/><circle cx="82" cy="20" r="8" fill="${hc}"/>`;
+    else if (hat.style === 'feather_crown') hatSvg = `<path d="M52 34 L48 16 L60 26 L66 10 L72 24 L78 10 L84 26 L96 16 L92 34 Z" fill="${ha}" stroke="${hc}" stroke-width="1.6"/>`;
     else hatSvg = `<ellipse cx="72" cy="35" rx="26" ry="6" fill="${hc}"/><path d="M56 35 L60 18 L84 18 L88 35 Z" fill="${hc}"/><rect x="58" y="29" width="28" height="4" fill="${ha}"/>`;
   }
 
@@ -972,7 +984,29 @@ function openModal(name) {
     filterRow.appendChild(unEq);
     body.appendChild(filterRow);
 
-    const shown = selectedCostumeFilter === 'owned' ? slotOwned : slotAll;
+    const shownBase = selectedCostumeFilter === 'owned' ? slotOwned : slotAll;
+    // Biome filter + search bar for effortless browsing across 380 modular costumes!
+    const searchRow = document.createElement('div');
+    searchRow.className = 'row';
+    searchRow.style.marginBottom = '10px';
+    const bSel = document.createElement('select');
+    bSel.style.flex = '1';
+    bSel.innerHTML = `<option value="all">🗺️ Semua Daerah (${slotAll.length})</option>` +
+      Object.entries(D.BIOME_NAMES).map(([bk, bn]) => `<option value="${bk}">${bn}</option>`).join('') +
+      `<option value="boss">👑 Khusus Boss</option><option value="chest">🧰 Khusus Peti</option>`;
+    bSel.value = selectedCostumeBiome;
+    bSel.onchange = (e) => { selectedCostumeBiome = e.target.value; openModal('costume'); };
+    const sInp = document.createElement('input');
+    sInp.type = 'text'; sInp.placeholder = '🔍 Cari nama/tema...'; sInp.value = costumeSearchQuery; sInp.style.flex = '1';
+    sInp.oninput = (e) => { costumeSearchQuery = e.target.value; openModal('costume'); };
+    searchRow.appendChild(bSel); searchRow.appendChild(sInp);
+    body.appendChild(searchRow);
+    const q = costumeSearchQuery.trim().toLowerCase();
+    const shown = shownBase.filter(c => {
+      if (selectedCostumeBiome !== 'all' && c.biome !== selectedCostumeBiome) return false;
+      if (q && !(c.name.toLowerCase().includes(q) || c.theme.toLowerCase().includes(q) || c.desc.toLowerCase().includes(q))) return false;
+      return true;
+    });
     const list = document.createElement('div'); list.className = 'grid-list';
     if (!shown.length) {
       list.innerHTML = `<div class="item-card" style="grid-column:1/-1;"><div class="name">Belum ada kostum di slot ini</div><div class="sub">Tebang pohon, tambang batu/kristal, buka peti harta karun, kalahkan musuh atau boss untuk mendapatkan kostum! Klik <strong>📖 Semua</strong> untuk melihat daftar & lokasi drop.</div></div>`;
@@ -1200,7 +1234,7 @@ function openModal(name) {
   }
   else if (name === 'music') {
     const bs = game.getBgmState();
-    $('m-title').textContent = '🎵 Pilihan Musik & BGM (12 Lagu)';
+    $('m-title').textContent = `🎵 Pilihan Musik & BGM (${game.BGM_CATALOG.length} Lagu)`;
     const topBox = document.createElement('div');
     topBox.className = 'item-card';
     topBox.style.marginBottom = '12px';
@@ -1210,10 +1244,10 @@ function openModal(name) {
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
         <div>
           <div class="name" style="color:#5eead4;">Sedang Diputar: ${curMeta.name}</div>
-          <div class="sub">Musik Default: <strong>${defMeta.name}</strong> · Mode: <strong>${bs.mode === 'auto' ? '🔀 Otomatis (+Boss)' : '🔒 Kunci 1 Lagu'}</strong></div>
+          <div class="sub">Mode: <strong>${bs.mode === 'auto' ? '🔀 Otomatis sesuai Tempat & Boss' : '🔒 Kunci 1 Lagu'}</strong> · Default: <strong>${defMeta.name}</strong></div>
         </div>
         <div class="row">
-          <button class="btn btn-sm ${bs.mode === 'auto' ? 'btn-gold' : 'btn-dark'}" id="mu-auto">🔀 Mode Otomatis</button>
+          <button class="btn btn-sm ${bs.mode === 'auto' ? 'btn-gold' : 'btn-dark'}" id="mu-auto">🔀 Otomatis per Map & Boss</button>
           <button class="btn btn-dark btn-sm" id="mu-mute">${bs.muted ? '🔇 Unmute' : '🔊 Mute'}</button>
         </div>
       </div>
@@ -1221,7 +1255,7 @@ function openModal(name) {
       <input type="range" id="mu-vol" min="0" max="1" step="0.05" value="${bs.vol}" />`;
     body.appendChild(topBox);
 
-    $('mu-auto').onclick = () => { game.setBgmMode('auto'); toast('🔀 Mode Otomatis aktif (pakai Musik Default + ganti saat Boss)'); openModal('music'); };
+    $('mu-auto').onclick = () => { game.setBgmMode('auto'); toast('🔀 Mode Otomatis: musik berganti sesuai bioma & boss!'); openModal('music'); };
     $('mu-mute').onclick = () => { game.setMuted(!bs.muted); toast(!bs.muted ? '🔇 Suara Dimatikan' : '🔊 Suara Aktif'); openModal('music'); };
     $('mu-vol').oninput = (e) => { game.setBgmVolume(parseFloat(e.target.value)); };
 
@@ -1264,8 +1298,8 @@ function openModal(name) {
       });
       body.appendChild(list);
     };
-    renderGroup('⚡ Lagu Semangat, Ceria & Epik (Baru)', game.BGM_CATALOG.filter(t => t.group === 'energetic'));
-    renderGroup('🎼 Lagu Suasana, Boss & Klasik', game.BGM_CATALOG.filter(t => t.group === 'classic'));
+    renderGroup('🗺️ Lagu per Bioma & Tempat (Otomatis Berganti saat Jelajah)', game.BGM_CATALOG.filter(t => t.group === 'biome'));
+    renderGroup('👑 Lagu Boss per Daerah & Pilihan Tempur', game.BGM_CATALOG.filter(t => t.group === 'boss'));
   }
   else if (name === 'pause') {
     const bs = game.getBgmState();
@@ -1285,7 +1319,7 @@ function openModal(name) {
       <input type="range" id="p-vol" min="0" max="1" step="0.05" value="${bs.vol}" />
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
         <button class="btn" id="p-save">💾 Simpan</button>
-        <button class="btn btn-gold" id="p-music">🎵 Daftar 12 Lagu</button>
+        <button class="btn btn-gold" id="p-music">🎵 Daftar ${game.BGM_CATALOG.length} Lagu</button>
         <button class="btn btn-pwa" id="p-install" style="${isRunningStandalone() ? 'display:none' : ''}">📲 Download App (PWA)</button>
         <button class="btn btn-dark" id="p-layout">🎛️ Atur Tombol</button>
         <button class="btn btn-dark" id="p-mute">${bs.muted ? '🔇 Unmute' : '🔊 Mute'}</button>
@@ -1327,7 +1361,7 @@ function openModal(name) {
     const dv = game.getDev();
     body.innerHTML = `
       <div class="row" style="flex-wrap:wrap;margin-bottom:10px;">
-        <button class="btn btn-gold btn-sm" id="dv-costumes">👗 Buka 160 Kostum</button>
+        <button class="btn btn-gold btn-sm" id="dv-costumes">👗 Buka ${D.COSTUME_ORDER.length} Kostum</button>
         <button class="btn btn-gold btn-sm" id="dv-mounts">🐴 Buka 3 Mount</button>
         <button class="btn btn-sm" id="dv-spells">👑 Buka Semua Jurus</button>
         <button class="btn btn-sm" id="dv-coins">+50K Koin</button>

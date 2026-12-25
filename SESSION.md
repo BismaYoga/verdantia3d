@@ -5,8 +5,18 @@
 > **3D Reference Gallery:** `https://bisma1821.tail5d542c.ts.net/game3d/refs/`  
 > **Directory:** `/root/verdantia-3d/` *(100% terpisah dari `/root/openworld-game/` / `/game`)*  
 > **Port:** `127.0.0.1:8094` (`verdantia-3d.service`)  
-> **PWA Cache:** `verdantia3d-pwa-v23`  
+> **PWA Cache:** `verdantia3d-pwa-v24`  
 > **Last Updated:** `2026-12-25` (UTC)
+
+## Pembaruan v24 (`2026-12-25`, `fd431ff1-efda-406b-b5ac-584cbe4b3688`)
+1. **BGM Dinamis Otomatis per Bioma/Tempat & Boss per Daerah (Total 21 Lagu CC0) (`bgm/*`, `engine-3d.js`, `index.html`):**
+   - Mengunduh **9 lagu CC0 baru khusus bioma & boss** (`sakura_theme.mp3`, `sakura_boss.mp3`, `tundra_snow.mp3`, `crystal_realm.mp3`, `undersea_realm.mp3`, `dragon_boss.mp3`, `boss_epic2.mp3`, `swamp_mystery.mp3`, & `bali_tropical.ogg` dengan fallback MP3 otomatis untuk Safari iOS) sehingga total tersedia **21 lagu BGM**.
+   - **Berubah Otomatis Menyesuaikan 15 Tempat (`BIOME_BGM_MAP`):** Desa (`festival_dance`), Padang (`heroic_quest` / pilihan Default), Hutan (`overworld_jrpg`), Danau (`choco_run`), Gurun (`desert`), Vulkanik (`battle`), Tundra (`tundra_snow`), Rawa (`swamp_mystery`), Astral & Galaksi (`night`), Pulau Bali (`bali_tropical`), Negeri Sakura (`sakura_theme`), Ngarai Kristal (`crystal_realm`), Bawah Laut (`undersea_realm`), & Istana Naga (`fast_quest`), lengkap dengan **fade-in halus** & notifikasi `🎵 ...`.
+   - **Lagu Boss Otomatis Menyesuaikan Tempat/Realm (`pickBossBgmForPlace`):** Boss Naga & Vulkanik (`dragon_boss`), Boss Bali & Sakura (`sakura_boss`), Boss Tundra/Rawa/Kristal/Bawah Laut (`epic_rock`), Boss Astral/Galaksi/Dewa Lv.700+ (`boss_epic2`), serta Boss Klasik (`boss` / `hero_battle`).
+2. **Ekspansi Lemari Kostum Menjadi 380 Item Pakaian Modular (`76` Tema × `5` Slot Terpisah) (`game-data.js`, `models-3d.js`, `index.html`):**
+   - Menambahkan **44 koleksi baru** (total **76 tema = 380 pakaian modular** tersebar di semua 15 bioma + Boss/Peti/Musuh/Tebang Pohon/Tambang Batu/Panen Berry): Petani Caping, Koki Istana, Penjaga Desa, Kelinci Padang, Pengelana Kucing, Peri Matahari, Druid Purba, Elf Pemanah, Pertapa Burung Hantu, Pemancing, Roh Air, Ksatria Angsa, Sultan Oasis, Anubis, Perompak Pasir, Penguasa Phoenix, Ksatria Obsidian, Penyihir Api, Viking Utara, Kelinci Salju, Malaikat Gletser, Penyihir Rawa, Tabib Kabut, Ksatria Bisa, Peramal Bintang, Ksatria Gerhana, Kucing Astral, Penari Pendet Bali, Mistis Rangda, Anak Pantai Bali, Miko Sakura, Ronin Kelopak, Shogun Agung, Penambang Berlian, Peri Kristal, Putri Samudra, Bajak Laut Hantu, Cyber Starlord, Valkyrie Galaksi, Garda Istana Naga, Naga Giok, Dewa Petir, Dewi Bulan, & Penjaga Waktu.
+   - Menambahkan **5 gaya Topi 3D baru** (`straw_hat` caping/kasa, `cat_ears` kuping kucing, `bunny_ears` kuping kelinci panjang, `chef_hat` topi koki, `feather_crown` gelungan/mahkota bulu) & **3 gaya Sayap/Punggung 3D baru** (`phoenix_wings` sayap api Phoenix, `crystal_wings` sayap kristal prisma, `jetpack` dual-thruster berapi animasi) — total **17 gaya topi & 9 gaya sayap/punggung 3D**!
+   - Menambahkan **Filter Daerah/Bioma + Kotak Pencarian 🔍** di modal **`👗 Lemari Kostum (380 Pakaian)`**. Cache PWA: **`verdantia3d-pwa-v24`**.
 
 ## Pembaruan v23 (`2026-12-25`, `fd431ff1-efda-406b-b5ac-584cbe4b3688`)
 1. **7 Lagu BGM RPG CC0 Semangat Baru + Pemutar & Pengatur Musik Default (Total 12 Lagu) (`bgm/*.mp3`, `engine-3d.js`, `index.html`, `server.js`):**

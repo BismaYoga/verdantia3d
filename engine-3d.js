@@ -81,20 +81,59 @@ const bgmBase = () => (location.pathname.startsWith('/game3d') ? '/game3d/bgm/' 
    REAL RECORDED CC0 AUDIO ENGINE + EPIC ORCHESTRAL MP3 BGM
    ========================================================= */
 const BGM_CATALOG = [
-  { id: 'heroic_quest',   file: 'heroic_quest.mp3',   name: '⚔️ Petualangan Semangat',   vibe: 'Upbeat & Heroik (Rekomendasi Default)', group: 'energetic' },
-  { id: 'overworld_jrpg', file: 'overworld_jrpg.mp3', name: '🌍 JRPG Overworld Klasik',  vibe: 'Ceria, Megah & Penuh Energi',           group: 'energetic' },
-  { id: 'festival_dance', file: 'festival_dance.mp3', name: '🎪 Festival Desa Ceria',    vibe: 'Rancak, Meriah & Ritmis',               group: 'energetic' },
-  { id: 'epic_rock',      file: 'epic_rock.mp3',      name: '🎸 JRPG Rock Epik',         vibe: 'Gitar Rock Kencang & Memacu Adrenalin', group: 'energetic' },
-  { id: 'hero_battle',    file: 'hero_battle.mp3',    name: '🔥 Semangat Tempur A',      vibe: 'Klasik JRPG Cepat & Heroik',            group: 'energetic' },
-  { id: 'fast_quest',     file: 'fast_quest.mp3',     name: '⚡ Aksi Cepat Fantasi',     vibe: 'Tempo Cepat & Penuh Aksi',              group: 'energetic' },
-  { id: 'choco_run',      file: 'choco_run.mp3',      name: '🏃 Lari Ceria Upbeat',      vibe: 'Ringan, Cepat & Bikin Semangat',        group: 'energetic' },
-  { id: 'battle',         file: 'battle.mp3',         name: '🛡️ Orkestra Pertempuran',  vibe: 'Orkestra Tempur Dramatis',              group: 'classic' },
-  { id: 'boss',           file: 'boss.mp3',           name: '👑 Boss Epik Orkestra',     vibe: 'Megah & Menegangkan (Boss Fight)',      group: 'classic' },
-  { id: 'desert',         file: 'desert.mp3',         name: '🏜️ Gurun Eksotis',         vibe: 'Nuansa Padang Pasir & Timur Tengah',    group: 'classic' },
-  { id: 'night',          file: 'night.mp3',          name: '🌌 Malam & Galaksi',        vibe: 'Misterius & Kosmik',                    group: 'classic' },
-  { id: 'adventure',      file: 'adventure.mp3',      name: '🍃 Santai / Melow',         vibe: 'Tenang & Santai (BGM Lama)',            group: 'classic' },
+  // Regional Biome & Boss Tracks (used automatically in Auto mode!)
+  { id: 'heroic_quest',   file: 'heroic_quest.mp3',   name: '⚔️ Petualangan Semangat',   vibe: 'Padang & Jelajah Upbeat Heroik',        group: 'biome' },
+  { id: 'festival_dance', file: 'festival_dance.mp3', name: '🎪 Festival Desa Ceria',    vibe: 'Desa Rimbun — Rancak & Meriah',         group: 'biome' },
+  { id: 'overworld_jrpg', file: 'overworld_jrpg.mp3', name: '🌲 Hutan Overworld JRPG',   vibe: 'Hutan Bisikan — Megah & Semangat',      group: 'biome' },
+  { id: 'choco_run',      file: 'choco_run.mp3',      name: '💧 Danau Ceria Upbeat',     vibe: 'Danau Kristal — Ringan & Cepat',        group: 'biome' },
+  { id: 'desert',         file: 'desert.mp3',         name: '🏜️ Gurun Eksotis',         vibe: 'Gurun Surya — Nuansa Padang Pasir',     group: 'biome' },
+  { id: 'battle',         file: 'battle.mp3',         name: '🌋 Puncak Vulkanik',        vibe: 'Vulkanik — Orkestra Dramatis',          group: 'biome' },
+  { id: 'tundra_snow',    file: 'tundra_snow.mp3',    name: '❄️ Salju Tundra',           vibe: 'Reruntuhan Beku — Sejuk & Magis',       group: 'biome' },
+  { id: 'swamp_mystery',  file: 'swamp_mystery.mp3',  name: '☠️ Misteri Rawa Gelap',     vibe: 'Rawa Beracun — Misterius & Seru',       group: 'biome' },
+  { id: 'bali_tropical',  file: 'bali_tropical.ogg',  name: '🏝️ Pulau Bali Tropis',      vibe: 'Bali Tropis — Pantai & Ceria',          group: 'biome', fallback: 'choco_run' },
+  { id: 'sakura_theme',   file: 'sakura_theme.mp3',   name: '🌸 Negeri Sakura',          vibe: 'Negeri Sakura — Nuansa Jepang',         group: 'biome' },
+  { id: 'crystal_realm',  file: 'crystal_realm.mp3',  name: '💎 Ngarai Kristal',         vibe: 'Ngarai Kristal — Berkilau & Fantasi',   group: 'biome' },
+  { id: 'undersea_realm', file: 'undersea_realm.mp3', name: '🌊 Kerajaan Bawah Laut',    vibe: 'Samudra — Dalam & Mengalir',            group: 'biome' },
+  { id: 'night',          file: 'night.mp3',          name: '🌌 Astral & Alam Galaksi',  vibe: 'Astral & Galaksi — Kosmik Megah',       group: 'biome' },
+  { id: 'fast_quest',     file: 'fast_quest.mp3',     name: '🏯 Istana Naga (Jelajah)',  vibe: 'Istana Naga — Tempo Cepat & Penuh Aksi',group: 'biome' },
+  // Boss & High-Energy Battle Tracks
+  { id: 'boss',           file: 'boss.mp3',           name: '👑 Boss Epik Orkestra',     vibe: 'Boss Klasik — Orkestra Megah',          group: 'boss' },
+  { id: 'hero_battle',    file: 'hero_battle.mp3',    name: '🔥 Boss Semangat Tempur',   vibe: 'Boss Padang/Hutan/Gurun — JRPG Cepat',  group: 'boss' },
+  { id: 'sakura_boss',    file: 'sakura_boss.mp3',    name: '🌸 Boss Bali & Sakura',     vibe: 'Boss Barong/Shogun/Kitsune — Anime',    group: 'boss' },
+  { id: 'epic_rock',      file: 'epic_rock.mp3',      name: '🎸 Boss Rock Epik',         vibe: 'Boss Es/Rawa/Kristal/Laut — Rock',      group: 'boss' },
+  { id: 'dragon_boss',    file: 'dragon_boss.mp3',    name: '🐉 Boss Naga & Vulkanik',   vibe: 'Boss Naga & Lava — Epik Berapi-api',    group: 'boss' },
+  { id: 'boss_epic2',     file: 'boss_epic2.mp3',     name: '🌌 Boss Dewa & Galaksi',    vibe: 'Boss Astral/Galaksi/Lv.700+ — Final',   group: 'boss' },
+  { id: 'adventure',      file: 'adventure.mp3',      name: '🍃 Santai / Melow',         vibe: 'Tenang & Santai (Opsional)',            group: 'boss' },
 ];
 const BGM_FILE_MAP = Object.fromEntries(BGM_CATALOG.map(t => [t.id, t.file]));
+const BGM_META_MAP = Object.fromEntries(BGM_CATALOG.map(t => [t.id, t]));
+const BIOME_BGM_MAP = {
+  village:       'festival_dance',
+  meadow:        'heroic_quest',
+  forest:        'overworld_jrpg',
+  lake:          'choco_run',
+  desert:        'desert',
+  volcano:       'battle',
+  tundra:        'tundra_snow',
+  swamp:         'swamp_mystery',
+  astral:        'night',
+  bali:          'bali_tropical',
+  sakura:        'sakura_theme',
+  crystal:       'crystal_realm',
+  undersea:      'undersea_realm',
+  galaxy:        'night',
+  dragon_palace: 'fast_quest',
+};
+function pickBossBgmForPlace(boss, biome) {
+  const bt = String(boss?.type || '').toLowerCase();
+  const lvl = boss?.level || boss?.spec?.level || 1;
+  if (biome === 'dragon_palace' || biome === 'volcano' || bt.includes('dragon') || bt.includes('drake') || bt.includes('magma') || bt.includes('inferno') || bt.includes('volcan')) return 'dragon_boss';
+  if (biome === 'bali' || biome === 'sakura' || bt.includes('barong') || bt.includes('rangda') || bt.includes('sakura') || bt.includes('kitsune') || bt.includes('shogun')) return 'sakura_boss';
+  if (biome === 'astral' || biome === 'galaxy' || lvl >= 700 || bt.includes('void') || bt.includes('galaxy') || bt.includes('cosmos') || bt.includes('multiverse') || bt.includes('omega')) return 'boss_epic2';
+  if (biome === 'tundra' || biome === 'swamp' || biome === 'crystal' || biome === 'undersea' || bt.includes('frost') || bt.includes('hydra') || bt.includes('crystal') || bt.includes('ocean') || bt.includes('leviathan')) return 'epic_rock';
+  if (bt === 'boss' || lvl >= 25) return 'boss';
+  return 'hero_battle';
+}
 const SFX_MANIFEST = {
   sword1:    ['sword1.wav'],
   sword2:    ['sword2.wav'],
@@ -138,7 +177,11 @@ class AudioEngine {
     })();
   }
   resolveBgmKey(name) {
-    if (BGM_FILE_MAP[name]) return name;
+    if (BGM_FILE_MAP[name]) {
+      const meta = BGM_META_MAP[name];
+      if (meta && meta.file.endsWith('.ogg') && !this.canOgg && meta.fallback) return meta.fallback;
+      return name;
+    }
     if (!name) return 'heroic_quest';
     const s = String(name).toLowerCase();
     if (s.includes('boss') || s.includes('dragon') || s.includes('omega') || s.includes('coloss')) return 'boss';
@@ -170,10 +213,19 @@ class AudioEngine {
     if (this.activeBgm && this.activeBgm !== next) {
       const prev = this.activeBgm;
       try { prev.pause(); } catch (_) {}
+      next.volume = 0.04;
     }
     this.activeBgm = next;
-    next.volume = this.muted ? 0 : this.bgmTargetVol;
     if (next.paused) next.play().catch(() => {});
+  }
+  tickFade(dt) {
+    if (!this.activeBgm || this.muted) return;
+    const tgt = this.bgmTargetVol;
+    if (Math.abs(this.activeBgm.volume - tgt) > 0.01) {
+      this.activeBgm.volume = clamp(this.activeBgm.volume + (tgt - this.activeBgm.volume) * Math.min(1, dt * 3.5), 0, 1);
+    } else {
+      this.activeBgm.volume = tgt;
+    }
   }
   unlock() {
     this.unlocked = true;
@@ -3554,11 +3606,23 @@ export function startVerdantia3D(ui) {
       ambGeo.attributes.position.needsUpdate = true;
     }
     const nearBoss = enemies.find(e => e.spec.isBoss && dist(player.x, player.y, e.x, e.y) < 920);
-    if (bgmMode !== 'auto') audio.setTrack(bgmMode);
-    else if (nearBoss) audio.setTrack(BOSS_BGM_MAP[nearBoss.type] || 'boss');
-    else if (currentBiome === 'desert') audio.setTrack('desert');
-    else if (currentBiome === 'galaxy' || currentBiome === 'astral' || currentBiome === 'dragon_palace') audio.setTrack('night');
-    else audio.setTrack(defaultBgm || 'heroic_quest');
+    let desiredTrack = defaultBgm || 'heroic_quest';
+    if (bgmMode !== 'auto') {
+      desiredTrack = bgmMode;
+    } else if (nearBoss) {
+      desiredTrack = pickBossBgmForPlace(nearBoss, currentBiome);
+    } else {
+      desiredTrack = BIOME_BGM_MAP[currentBiome] || defaultBgm || 'heroic_quest';
+      // If user explicitly picked a non-default exploration song on meadow, honor it!
+      if (currentBiome === 'meadow' && defaultBgm && defaultBgm !== 'heroic_quest') desiredTrack = defaultBgm;
+    }
+    const prevTrack = audio.track;
+    audio.setTrack(desiredTrack);
+    audio.tickFade(dt);
+    if (started && prevTrack !== audio.track && bgmMode === 'auto') {
+      const m = BGM_META_MAP[audio.track];
+      if (m) ui.toast(`🎵 ${m.name}`);
+    }
   }
 
   function updateHeroAura(model, dt, lvl, weapon, cloakCol, skillTimer, skillCol, phaseOff = 0) {
@@ -3742,10 +3806,12 @@ export function startVerdantia3D(ui) {
     if (ca) {
       const intense = (skillAnimTimer > 0 || isDashing || celebT > 0) ? 1 : 0;
       const moveFactor = isDashing ? 1.85 : intense ? 1.55 : isMoving ? 1.0 : 0.38;
-      if (ca.style === 'angel_wings' && ca.wingL && ca.wingR) {
-        // Majestic dual-joint feathered angel wing flap (root + trailing primary feather tip!)
-        const freq = isDashing ? 11.5 : intense ? 9.5 : isMoving ? 6.2 : 2.7;
-        const amp = isDashing ? 0.56 : intense ? 0.62 : isMoving ? 0.42 : 0.22;
+      if ((ca.style === 'angel_wings' || ca.style === 'phoenix_wings' || ca.style === 'crystal_wings') && ca.wingL && ca.wingR) {
+        // Majestic dual-joint feathered angel / blazing phoenix / crystal prism wing flap!
+        const isPhx = ca.style === 'phoenix_wings';
+        const isCry = ca.style === 'crystal_wings';
+        const freq = isDashing ? 11.5 : intense ? 9.5 : isMoving ? (isPhx ? 7.2 : 6.2) : (isCry ? 3.4 : 2.7);
+        const amp = isDashing ? 0.56 : intense ? 0.62 : isMoving ? 0.42 : (isCry ? 0.18 : 0.22);
         const flap = Math.sin(tNow * freq) * amp;
         const tipLag = Math.sin(tNow * freq - 0.72) * (amp * 0.68);
         const sweepBack = isDashing ? 0.45 : isMoving ? 0.22 : 0.08;
@@ -3760,6 +3826,12 @@ export function startVerdantia3D(ui) {
           ca.tipR.rotation.z = -tipLag * 0.42;
         }
         m.capePivot.rotation.x = isDashing ? 0.22 : 0.04;
+      } else if (ca.style === 'jetpack' && ca.jetL && ca.jetR) {
+        // Pulsing Sci-Fi / Galaxy Jetpack Thruster Flames!
+        const fl = (isDashing ? 1.85 : intense ? 1.65 : isMoving ? 1.2 : 0.55) + Math.sin(tNow * 28) * 0.22;
+        ca.jetL.scale.set(1, fl, 1);
+        ca.jetR.scale.set(1, fl * (0.94 + Math.cos(tNow * 31) * 0.08), 1);
+        m.capePivot.rotation.x = isDashing ? 0.28 : 0.04;
       } else if (ca.style === 'dragon_wings' && ca.wingL && ca.wingR) {
         // Powerful leathery dragon wingbeats with wrist-claw fold/unfold follow-through!
         const freq = isDashing ? 10.5 : intense ? 8.8 : isMoving ? 5.6 : 2.4;

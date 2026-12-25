@@ -633,6 +633,51 @@ export function createHatMesh(cos) {
   } else if (st === 'tiara') {
     addMesh(g, getGeo('ch_tbd', () => new THREE.TorusGeometry(0.36, 0.036, 6, 16, Math.PI)), m2, 0, 0.26, 0).rotation.set(Math.PI / 2, 0, 0);
     anim.gem = addMesh(g, getGeo('ch_tgm', () => new THREE.OctahedronGeometry(0.12, 0)), m2, 0, 0.4, 0.35, false);
+  } else if (st === 'straw_hat') {
+    // Wide Iconic Conical Straw Hat / Caping / Ronin Kasa!
+    addMesh(g, getGeo('ch_strc', () => new THREE.ConeGeometry(0.72, 0.34, 16)), m1, 0, 0.42, 0);
+    addMesh(g, getGeo('ch_strr', () => new THREE.TorusGeometry(0.36, 0.045, 6, 16)), m2, 0, 0.31, 0).rotation.x = Math.PI / 2;
+  } else if (st === 'cat_ears') {
+    // Cute Animated Cat / Anubis Ears!
+    for (const sx of [-1, 1]) {
+      const eg = new THREE.Group(); eg.position.set(sx * 0.23, 0.3, 0.04);
+      const e = addMesh(eg, getGeo('ch_cte', () => new THREE.ConeGeometry(0.12, 0.32, 4)), m1, 0, 0.14, 0);
+      e.rotation.z = sx * -0.26;
+      const ei = addMesh(eg, getGeo('ch_cti', () => new THREE.ConeGeometry(0.068, 0.2, 4)), m2, 0, 0.12, 0.06);
+      ei.rotation.z = sx * -0.26;
+      g.add(eg);
+      if (sx < 0) anim.earL = eg; else anim.earR = eg;
+    }
+  } else if (st === 'bunny_ears') {
+    // Tall Playful Bouncing Bunny Ears!
+    for (const sx of [-1, 1]) {
+      const eg = new THREE.Group(); eg.position.set(sx * 0.17, 0.34, 0.02);
+      const e = addMesh(eg, getGeo('ch_bne', () => new THREE.CapsuleGeometry(0.085, 0.42, 4, 8)), m1, 0, 0.26, 0);
+      e.rotation.z = sx * -0.14;
+      const ei = addMesh(eg, getGeo('ch_bni', () => new THREE.CapsuleGeometry(0.045, 0.3, 4, 6)), m2, 0, 0.24, 0.055);
+      ei.rotation.z = sx * -0.14;
+      g.add(eg);
+      if (sx < 0) anim.earL = eg; else anim.earR = eg;
+    }
+  } else if (st === 'chef_hat') {
+    // Puffy Tall Royal Chef Toque!
+    addMesh(g, getGeo('ch_chfb', () => new THREE.CylinderGeometry(0.32, 0.34, 0.26, 12)), m1, 0, 0.38, 0);
+    addMesh(g, getGeo('ch_chfr', () => new THREE.TorusGeometry(0.34, 0.04, 6, 14)), m2, 0, 0.28, 0).rotation.x = Math.PI / 2;
+    const puff = new THREE.Group(); puff.position.set(0, 0.56, 0);
+    addMesh(puff, getGeo('ch_chfp', () => new THREE.SphereGeometry(0.28, 10, 8)), m1, 0, 0.06, 0);
+    addMesh(puff, getGeo('ch_chfp2', () => new THREE.SphereGeometry(0.2, 8, 6)), m1, -0.18, 0.02, 0.06);
+    addMesh(puff, getGeo('ch_chfp2', () => new THREE.SphereGeometry(0.2, 8, 6)), m1, 0.18, 0.02, 0.06);
+    g.add(puff); anim.pom = puff;
+  } else if (st === 'feather_crown') {
+    // Ceremonial Bali Gelungan / Phoenix / Valkyrie Feathered Crown!
+    addMesh(g, getGeo('ch_fcb', () => new THREE.TorusGeometry(0.36, 0.06, 6, 16)), m2, 0, 0.26, 0).rotation.x = Math.PI / 2;
+    const fan = new THREE.Group(); fan.position.set(0, 0.34, -0.02);
+    for (let i = -3; i <= 3; i++) {
+      const f = addMesh(fan, getGeo('ch_fcf', () => new THREE.ConeGeometry(0.068, 0.46, 5)), i % 2 === 0 ? m2 : m1, i * 0.085, 0.18 - Math.abs(i) * 0.03, -0.04, false);
+      f.rotation.z = -i * 0.22;
+    }
+    g.add(fan); anim.feather = fan;
+    anim.gem = addMesh(g, getGeo('ch_fcg', () => new THREE.OctahedronGeometry(0.095, 0)), m1, 0, 0.34, 0.36, false);
   } else {
     addMesh(g, getGeo('ch_adb', () => new THREE.CylinderGeometry(0.56, 0.58, 0.06, 14)), m1, 0, 0.28, 0);
     addMesh(g, getGeo('ch_adc', () => new THREE.CylinderGeometry(0.28, 0.35, 0.32, 12)), m1, 0, 0.44, 0);
@@ -653,14 +698,15 @@ export function createCapeMesh(cos, fallbackCol) {
     style: st,
     wingL: null, wingR: null, tipL: null, tipR: null,
     capeUpper: null, capeLower: null, scarfL: null, scarfR: null,
-    haloRing: null, haloInner: null, haloOrbs: null,
+    haloRing: null, haloInner: null, haloOrbs: null, jetL: null, jetR: null,
   };
 
-  if (st === 'angel_wings') {
-    // SCULPTED REALISTIC FEATHERED ANGEL WINGS (multi-feather fan + articulated inner/outer wing joints!)
-    const fWhite = stdMat('#f8fafc', { emissive: acc, emInt: 0.22, side: THREE.DoubleSide });
-    const fGold = stdMat(acc, { emissive: acc, emInt: 0.55, side: THREE.DoubleSide });
-    const fBase = stdMat(col === '#fef3c7' ? '#fffbeb' : col, { emissive: acc, emInt: 0.16, side: THREE.DoubleSide });
+  if (st === 'angel_wings' || st === 'phoenix_wings') {
+    // SCULPTED REALISTIC FEATHERED ANGEL / BLAZING PHOENIX WINGS!
+    const isPhx = st === 'phoenix_wings';
+    const fWhite = stdMat(isPhx ? '#f97316' : '#f8fafc', { emissive: isPhx ? '#ea580c' : acc, emInt: isPhx ? 0.85 : 0.22, side: THREE.DoubleSide });
+    const fGold = stdMat(acc, { emissive: acc, emInt: isPhx ? 1.1 : 0.55, side: THREE.DoubleSide });
+    const fBase = stdMat(isPhx ? '#dc2626' : (col === '#fef3c7' ? '#fffbeb' : col), { emissive: isPhx ? '#f97316' : acc, emInt: isPhx ? 0.7 : 0.16, side: THREE.DoubleSide });
     const featherGeo = makeExtrudeBlade('aw_fth', [[0, 0], [0.095, 0.14], [0.11, 0.58], [0.055, 0.92], [0, 1.02], [-0.055, 0.92], [-0.1, 0.54], [-0.08, 0.12]], 0.022);
     const armBoneGeo = getGeo('aw_arm', () => new THREE.CapsuleGeometry(0.055, 0.52, 4, 6));
     const coverGeo = getGeo('aw_cov', () => new THREE.SphereGeometry(0.16, 8, 6));
@@ -788,6 +834,46 @@ export function createCapeMesh(cos, fallbackCol) {
     };
     anim.wingL = buildFairyWing(-1);
     anim.wingR = buildFairyWing(1);
+  } else if (st === 'crystal_wings') {
+    // SCULPTED FLOATING CRYSTAL PRISM WINGS (6 faceted diamond shards per wing!)
+    const cMat1 = stdMat(col, { trans: true, op: 0.82, emissive: col, emInt: 0.55, side: THREE.DoubleSide });
+    const cMat2 = stdMat(acc, { trans: true, op: 0.86, emissive: acc, emInt: 0.95, side: THREE.DoubleSide });
+    const shardGeo = getGeo('cw_shd', () => new THREE.OctahedronGeometry(0.18, 0));
+    const buildCrystalWing = (sx) => {
+      const root = new THREE.Group(); root.position.set(sx * 0.15, 0.06, -0.08);
+      const innerShards = [[0.22, 0.24, -0.45, 0.65, 2.2], [0.36, 0.04, -0.95, 0.6, 2.0], [0.26, -0.22, -1.65, 0.55, 1.8]];
+      innerShards.forEach(([fx, fy, rz, scx, scy], i) => {
+        const s = addMesh(root, shardGeo, i === 0 ? cMat2 : cMat1, sx * fx, fy, -0.04, false);
+        s.rotation.z = sx * rz; s.scale.set(scx, scy, 0.35);
+      });
+      const tip = new THREE.Group(); tip.position.set(sx * 0.44, 0.26, -0.06);
+      const outerShards = [[0.24, 0.28, -0.82, 0.72, 2.9], [0.38, 0.02, -1.25, 0.76, 3.2], [0.28, -0.26, -1.78, 0.66, 2.6]];
+      outerShards.forEach(([fx, fy, rz, scx, scy], i) => {
+        const s = addMesh(tip, shardGeo, i === 1 ? cMat2 : cMat1, sx * fx, fy, 0, false);
+        s.rotation.z = sx * rz; s.scale.set(scx, scy, 0.32);
+      });
+      root.add(tip); g.add(root);
+      return { root, tip };
+    };
+    const L = buildCrystalWing(-1), R = buildCrystalWing(1);
+    anim.wingL = L.root; anim.tipL = L.tip;
+    anim.wingR = R.root; anim.tipR = R.tip;
+  } else if (st === 'jetpack') {
+    // SCI-FI / GALAXY DUAL-THRUSTER JETPACK with animated plasma flames!
+    const packMat = stdMat(col);
+    const trimMat = stdMat(acc, { emissive: acc, emInt: 0.75 });
+    const flameMat = stdMat('#38bdf8', { trans: true, op: 0.85, emissive: acc, emInt: 1.5 });
+    addMesh(g, getGeo('jp_core', () => new THREE.BoxGeometry(0.42, 0.5, 0.2)), packMat, 0, -0.14, -0.06);
+    addMesh(g, getGeo('jp_bar', () => new THREE.BoxGeometry(0.54, 0.1, 0.14)), trimMat, 0, -0.02, -0.08, false);
+    const thrGeo = getGeo('jp_thr', () => new THREE.CylinderGeometry(0.1, 0.13, 0.56, 8));
+    const flGeo = getGeo('jp_flm', () => new THREE.ConeGeometry(0.095, 0.48, 7));
+    for (const sx of [-1, 1]) {
+      addMesh(g, thrGeo, packMat, sx * 0.2, -0.18, -0.12);
+      addMesh(g, getGeo('jp_nz', () => new THREE.TorusGeometry(0.11, 0.025, 5, 10)), trimMat, sx * 0.2, -0.45, -0.12, false).rotation.x = Math.PI / 2;
+      const fl = addMesh(g, flGeo, flameMat, sx * 0.2, -0.68, -0.12, false);
+      fl.rotation.x = Math.PI;
+      if (sx < 0) anim.jetL = fl; else anim.jetR = fl;
+    }
   } else if (st === 'halo_ring') {
     // Rotating Divine Back Halo Ring + Counter-Rotating Inner Rune + 6 Floating Orbs!
     const outer = new THREE.Group(); outer.position.set(0, -0.02, -0.24);
