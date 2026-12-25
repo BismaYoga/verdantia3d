@@ -401,11 +401,37 @@ export function startVerdantia3D(ui) {
   }
 
   const propsByChunk = new Map();
-  for (const p of world.props) {
+  for (let idx = 0; idx < world.props.length; idx++) {
+    const p = world.props[idx];
+    p._idx = idx;
     const cx = Math.floor(p.x / TILE / CHUNK_TILES), cy = Math.floor(p.y / TILE / CHUNK_TILES);
     const k = `${cx},${cy}`;
     if (!propsByChunk.has(k)) propsByChunk.set(k, []);
     propsByChunk.get(k).push(p);
+  }
+  const propInstanceMap = new Map(); // prop._idx -> { ims, idx, parts, px, baseY, pz, rotY, sc }
+  const shakingProps = new Set();
+  const respawningProps = new Set();
+
+  function updatePropInstanceMatrix(p, shakeAmt = 0) {
+    const rec = propInstanceMap.get(p._idx);
+    if (!rec) return;
+    const hidden = p.hp <= 0;
+    const tiltX = shakeAmt > 0 ? Math.sin(globalTime * 55 + p._idx) * shakeAmt * 0.24 : 0;
+    const tiltZ = shakeAmt > 0 ? Math.cos(globalTime * 48 + p._idx) * shakeAmt * 0.24 : 0;
+    const effSc = hidden ? 0 : rec.sc;
+    for (let j = 0; j < rec.parts.length; j++) {
+      const part = rec.parts[j];
+      const ox = part.x || 0, oz = part.z || 0;
+      const rx = ox * Math.cos(rec.rotY) - oz * Math.sin(rec.rotY);
+      const rz = ox * Math.sin(rec.rotY) + oz * Math.cos(rec.rotY);
+      _dummy.position.set(rec.px + rx * effSc, rec.baseY + (part.y || 0) * effSc, rec.pz + rz * effSc);
+      _dummy.rotation.set((part.rx || 0) + tiltX, rec.rotY + (part.ry || 0), (part.rz || 0) + tiltZ);
+      _dummy.scale.setScalar(effSc);
+      _dummy.updateMatrix();
+      rec.ims[j].setMatrixAt(rec.idx, _dummy.matrix);
+      rec.ims[j].instanceMatrix.needsUpdate = true;
+    }
   }
 
   const terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0.04, flatShading: true });
@@ -479,32 +505,44 @@ export function startVerdantia3D(ui) {
       }
     }
 
+    const chunkPropIds = [];
     const NO_SHADOW_TYPES = new Set(['flower', 'sunflower', 'lotus_flower', 'star_flower', 'crystal_flower', 'anemone', 'ember_fern', 'cattail', 'red_mushroom', 'fern_bush', 'dead_bush', 'sea_kelp']);
     for (const [type, arr] of byType) {
       const parts = instDefs[type];
       const count = arr.length;
+      const ims = [];
       for (const part of parts) {
         const im = new THREE.InstancedMesh(part.geo, part.mat, count);
         im.castShadow = gfx.shadows && !NO_SHADOW_TYPES.has(type);
         im.receiveShadow = true;
-        for (let i = 0; i < count; i++) {
-          const p = arr[i];
-          const tx = Math.floor(p.x / TILE), ty = Math.floor(p.y / TILE);
-          const baseY = getTerrainHeight(p.x, p.y) - 0.05;
-          const rotY = hash2D(tx, ty, 31) * Math.PI * 2;
-          const sc = 0.88 + hash2D(tx, ty, 67) * 0.26;
+        ims.push(im);
+        group.add(im);
+      }
+      for (let i = 0; i < count; i++) {
+        const p = arr[i];
+        const tx = Math.floor(p.x / TILE), ty = Math.floor(p.y / TILE);
+        const px3 = toX3(p.x), pz3 = toZ3(p.y);
+        const baseY = getTerrainHeight(p.x, p.y) - 0.05;
+        const rotY = hash2D(tx, ty, 31) * Math.PI * 2;
+        const sc = 0.88 + hash2D(tx, ty, 67) * 0.26;
+        const effSc = p.hp <= 0 ? 0 : sc;
+        propInstanceMap.set(p._idx, { ims, idx: i, parts, px: px3, baseY, pz: pz3, rotY, sc });
+        chunkPropIds.push(p._idx);
+        for (let j = 0; j < parts.length; j++) {
+          const part = parts[j];
           const ox = part.x || 0, oz = part.z || 0;
           const rx = ox * Math.cos(rotY) - oz * Math.sin(rotY);
           const rz = ox * Math.sin(rotY) + oz * Math.cos(rotY);
-          _dummy.position.set(toX3(p.x) + rx * sc, baseY + (part.y || 0) * sc, toZ3(p.y) + rz * sc);
+          _dummy.position.set(px3 + rx * effSc, baseY + (part.y || 0) * effSc, pz3 + rz * effSc);
           _dummy.rotation.set(part.rx || 0, rotY + (part.ry || 0), part.rz || 0);
-          _dummy.scale.setScalar(sc);
+          _dummy.scale.setScalar(effSc);
           _dummy.updateMatrix();
-          im.setMatrixAt(i, _dummy.matrix);
+          ims[j].setMatrixAt(i, _dummy.matrix);
         }
+      }
+      for (const im of ims) {
         im.instanceMatrix.needsUpdate = true;
         im.computeBoundingSphere();
-        group.add(im);
       }
     }
 
@@ -557,7 +595,7 @@ export function startVerdantia3D(ui) {
     }
 
     chunkGroup.add(group);
-    return { group, animatedProps, terrainGeo };
+    return { group, animatedProps, terrainGeo, chunkPropIds };
   }
 
   function scheduleChunks(immediateCenter = false) {
@@ -595,6 +633,7 @@ export function startVerdantia3D(ui) {
       if (!needed.has(key)) {
         chunkGroup.remove(ch.group);
         if (ch.terrainGeo) ch.terrainGeo.dispose();
+        if (ch.chunkPropIds) for (const pid of ch.chunkPropIds) propInstanceMap.delete(pid);
         loadedChunks.delete(key);
       }
     }
@@ -679,7 +718,7 @@ export function startVerdantia3D(ui) {
     const effType = (p.type === 'pine' && tileT === T_SNOW) ? 'snow_pine' : p.type;
     const sc = instDefs[effType] ? (0.88 + hash2D(tx, ty, 67) * 0.26) : 1;
     const baseR = PROP_COLL_R[effType] ?? Math.max(10, p.r * 0.9);
-    addStaticCollider({ kind: 'c', x: p.x, y: p.y, r: baseR * sc });
+    addStaticCollider({ kind: 'c', x: p.x, y: p.y, r: baseR * sc, prop: p });
   }
 
   const npcVisuals = [], shrineVisuals = [], chestVisuals = [], campVisuals = [], altarVisuals = [], houseVisuals = [];
@@ -789,6 +828,7 @@ export function startVerdantia3D(ui) {
           if (!arr) continue;
           for (let i = 0; i < arr.length; i++) {
             const c = arr[i];
+            if (c.prop && c.prop.hp <= 0) continue; // Chopped / mined prop is passable until it regrows!
             if (c.kind === 'c') pushOutCircle(ent, c.x, c.y, c.r, entR);
             else pushOutBox(ent, c.x0, c.y0, c.x1, c.y1, entR);
           }
@@ -1146,6 +1186,79 @@ export function startVerdantia3D(ui) {
     return best;
   }
 
+  const WOOD_PROPS = new Set(['pine', 'oak', 'palm', 'frangipani', 'sakura_tree', 'banana_tree', 'bamboo_cluster', 'fallen_log', 'tree_stump', 'driftwood', 'charred_tree']);
+  const BERRY_PROPS = new Set(['berry', 'wild_bush', 'frozen_bush', 'pink_bush', 'glow_shroom', 'toxic_bulb']);
+  const ORE_PROPS = new Set(['ore', 'crystal_spire', 'ice_crystal', 'prism_cluster', 'obsidian_spike']);
+
+  function markPropChopped(p, respawnSec = 45, grantLocal = false) {
+    if (!p) return;
+    p.hp = 0;
+    p.shake = 0;
+    p.respawn = respawnSec;
+    shakingProps.delete(p);
+    respawningProps.add(p);
+    updatePropInstanceMatrix(p, 0);
+    if (!grantLocal) return;
+    if (WOOD_PROPS.has(p.type)) {
+      gs.wood = (gs.wood || 0) + 2; gs.coins += 4; gs.xp += 6;
+      spawnFloatText(p.x, p.y, '+2 🪵 Kayu', '#fcd34d');
+    } else if (BERRY_PROPS.has(p.type)) {
+      gs.berries = (gs.berries || 0) + 2; gs.coins += 3;
+      spawnFloatText(p.x, p.y, '+2 🍒 Berry', '#fda4af');
+    } else if (ORE_PROPS.has(p.type)) {
+      gs.ore = (gs.ore || 0) + 2; gs.coins += 8; gs.xp += 8;
+      spawnFloatText(p.x, p.y, '+2 ⛏️ Bijih', '#93c5fd');
+    } else if (p.type === 'cactus' || p.type === 'agave') {
+      gs.berries = (gs.berries || 0) + 1; gs.coins += 5;
+      spawnFloatText(p.x, p.y, '+1 🍒 +5 🪙', '#4ade80');
+    } else {
+      gs.ore = (gs.ore || 0) + 1; gs.coins += 6;
+      spawnFloatText(p.x, p.y, '+1 ⛏️ +6 🪙', '#cbd5e1');
+    }
+    saveProgress();
+  }
+
+  function harvestNearbyProps(range) {
+    const seen = new Set();
+    const cx0 = Math.floor((player.x - range - 48) / COLL_CELL);
+    const cx1 = Math.floor((player.x + range + 48) / COLL_CELL);
+    const cy0 = Math.floor((player.y - range - 48) / COLL_CELL);
+    const cy1 = Math.floor((player.y + range + 48) / COLL_CELL);
+    let hitProp = false;
+    for (let cy = cy0; cy <= cy1; cy++) {
+      for (let cx = cx0; cx <= cx1; cx++) {
+        const arr = staticColliders.get(`${cx},${cy}`);
+        if (!arr) continue;
+        for (let i = 0; i < arr.length; i++) {
+          const p = arr[i].prop;
+          if (!p || seen.has(p._idx)) continue;
+          seen.add(p._idx);
+          if (p.hp <= 0 || p.hp > 90) continue;
+          const d = dist(player.x, player.y, p.x, p.y);
+          if (d > range + (p.r || 16) * 0.9) continue;
+          let diff = Math.abs(Math.atan2(p.x - player.x, p.y - player.y) - player.yaw);
+          if (diff > Math.PI) diff = Math.PI * 2 - diff;
+          if (diff < 1.35 || d < (p.r || 16) + 34) {
+            p.hp--;
+            p.shake = 0.24;
+            shakingProps.add(p);
+            hitProp = true;
+            const col = ORE_PROPS.has(p.type) || p.type === 'lavaRock' ? '#93c5fd'
+              : BERRY_PROPS.has(p.type) ? '#fb7185'
+              : (p.type === 'cactus' || p.type === 'agave') ? '#4ade80' : '#d97706';
+            spawnFxBurst(p.x, p.y, col, p.hp <= 0 ? 10 : 5);
+            audio.sfxTone(ORE_PROPS.has(p.type) || p.type === 'rock' ? 420 : 190, 0.07, 'triangle', 0.11, 110);
+            if (p.hp <= 0) {
+              markPropChopped(p, 45, true);
+              if (wsReady()) wsSend({ type: 'prop_chop', idx: p._idx });
+            }
+          }
+        }
+      }
+    }
+    return hitProp;
+  }
+
   function doAttack() {
     if (!started || paused || player.atkCd > 0) return;
     audio.unlock();
@@ -1169,6 +1282,7 @@ export function startVerdantia3D(ui) {
         if (!e.spec.isBoss && !e.net) moveWithCollisions(e, Math.sin(ang) * 24, Math.cos(ang) * 24, Math.min(24, (e.spec.r || 18) * 0.75), true);
       }
     }
+    if (harvestNearbyProps(st.range + 16)) hitAny = true;
     if (hitAny) camShake = Math.max(camShake, 0.16);
   }
 
@@ -1348,6 +1462,18 @@ export function startVerdantia3D(ui) {
           if (Array.isArray(m.structures)) m.structures.forEach(addStructureLocal);
           if (Array.isArray(m.players)) syncNearbyPeers(m.players);
           if (Array.isArray(m.enemies)) syncRoomEnemies(m.enemies);
+          if (Array.isArray(m.harvestedProps)) {
+            for (const hp of m.harvestedProps) {
+              const p = world.props[hp.idx];
+              if (p) markPropChopped(p, Math.max(2, hp.remSec || 30), false);
+            }
+          }
+        } else if (m.type === 'prop_chopped' && Number.isInteger(m.idx)) {
+          const p = world.props[m.idx];
+          if (p && p.hp > 0) {
+            markPropChopped(p, 45, false);
+            if (dist(player.x, player.y, p.x, p.y) < 1200) spawnFxBurst(p.x, p.y, '#d97706', 8);
+          }
         } else if (m.type === 'room_state' && Array.isArray(m.players)) {
           syncNearbyPeers(m.players);
         } else if (m.type === 'room_enemies' && Array.isArray(m.enemies)) {
@@ -1751,6 +1877,20 @@ export function startVerdantia3D(ui) {
 
     for (const al of world.bossAltars) if (al.cd > 0) al.cd = Math.max(0, al.cd - dt);
 
+    // Regrow chopped trees, bushes & mined ores after respawn timer
+    if (respawningProps.size > 0) {
+      for (const p of [...respawningProps]) {
+        p.respawn -= dt;
+        if (p.respawn <= 0) {
+          p.hp = p.maxHp || 3;
+          p.respawn = 0;
+          respawningProps.delete(p);
+          updatePropInstanceMatrix(p, 0);
+          if (dist(player.x, player.y, p.x, p.y) < 1200) spawnFxBurst(p.x, p.y, '#4ade80', 4);
+        }
+      }
+    }
+
     spawnTimer -= dt;
     if (spawnTimer <= 0) {
       spawnTimer = 3.2;
@@ -1939,6 +2079,15 @@ export function startVerdantia3D(ui) {
     for (const nv of npcVisuals) if (nv.visual.root.visible) { nv.visual.marker.rotation.y += dt * 2.2; }
     for (const ch of loadedChunks.values()) for (const mp of ch.animatedProps) if (mp.userData.ring) mp.userData.ring.rotation.y += dt * 0.8;
 
+    // Animate chopping shake on hit trees/rocks
+    if (shakingProps.size > 0) {
+      for (const p of [...shakingProps]) {
+        p.shake -= dt;
+        if (p.shake <= 0) { p.shake = 0; shakingProps.delete(p); updatePropInstanceMatrix(p, 0); }
+        else updatePropInstanceMatrix(p, p.shake / 0.24);
+      }
+    }
+
     for (let i = fxList.length - 1; i >= 0; i--) {
       const fx = fxList[i]; fx.life -= dt;
       const t = 1 - Math.max(0, fx.life / fx.maxLife);
@@ -1982,7 +2131,7 @@ export function startVerdantia3D(ui) {
     return {
       name: gs.name, level: gs.level, xp: gs.xp, xpNeed: st.xpNeed,
       hp: Math.round(player.hp), maxHp: st.maxHp, stamina: Math.round(player.stamina), maxStamina: player.maxStamina,
-      coins: gs.coins, ore: gs.ore, potions: gs.potions, biome: BIOME_NAMES[currentBiome] || currentBiome,
+      coins: gs.coins, ore: gs.ore, wood: gs.wood || 0, potions: gs.potions, biome: BIOME_NAMES[currentBiome] || currentBiome,
       mount: gs.activeMount ? MOUNTS[gs.activeMount] : null,
       skillCds: [...player.skillCds], spellSlots: [...gs.spellSlots], healCd: player.healCd,
       online: onlineCount, fps: fpsVal, gfxKey,

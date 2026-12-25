@@ -190,6 +190,7 @@ function getOrCreateRoom(code) {
       altarBosses: {},
       altarCooldowns: {},
       enemies: new Map(),
+      harvestedProps: new Map(), // propIdx -> respawnAtMs
       nextEnemyId: 1,
       lastSpawnAt: 0,
       structures: [],
@@ -411,6 +412,13 @@ function handleMessage(client, text) {
     for (const other of room.players.values()) existing.push(publicPlayerSummary(other));
     room.players.set(client.id, client);
 
+    const nowMs = Date.now();
+    const harvestedProps = [];
+    for (const [pIdx, exp] of room.harvestedProps) {
+      if (exp <= nowMs) room.harvestedProps.delete(pIdx);
+      else harvestedProps.push({ idx: pIdx, remSec: Math.ceil((exp - nowMs) / 1000) });
+    }
+
     wsSend(client, {
       type: 'welcome',
       id: client.id,
@@ -421,6 +429,7 @@ function handleMessage(client, text) {
       boss: room.boss,
       altarBosses: Object.values(room.altarBosses || {}),
       enemies: getNearbyEnemiesFor(room, client),
+      harvestedProps,
       structures: room.structures,
     });
     broadcastRoom(room, { type: 'peer_join', player: publicPlayerSummary(client), count: room.players.size }, client.id);
@@ -559,6 +568,18 @@ function handleMessage(client, text) {
     if (st.ownerId !== client.id && st.ownerName !== client.name) return;
     room.structures.splice(idx, 1);
     broadcastRoom(room, { type: 'structure_removed', id }, client.id);
+    return;
+  }
+
+  if (msg.type === 'prop_chop') {
+    const idx = Number(msg.idx);
+    if (!Number.isInteger(idx) || idx < 0 || idx > 30000) return;
+    room.harvestedProps.set(idx, Date.now() + 45000);
+    if (room.harvestedProps.size > 600) {
+      const oldest = room.harvestedProps.keys().next().value;
+      if (oldest !== undefined) room.harvestedProps.delete(oldest);
+    }
+    broadcastRoom(room, { type: 'prop_chopped', idx, byId: client.id }, client.id);
     return;
   }
 

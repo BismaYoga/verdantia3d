@@ -209,6 +209,7 @@
     <div class="bar bar-xp"><i id="b-xp" style="width:0%"></i></div>
     <div class="hud-meta">
       <span id="h-coins">🪙 120</span>
+      <span id="h-wood">🪵 8</span>
       <span id="h-ore">⛏️ 8</span>
       <span id="h-online">👥 1</span>
       <span id="h-fps" style="color:#5eead4">60 FPS</span>
@@ -325,6 +326,7 @@ const ui = {
     $('b-st').style.width = `${Math.max(0, Math.min(100, (s.stamina / Math.max(1, s.maxStamina)) * 100))}%`;
     $('b-xp').style.width = `${Math.max(0, Math.min(100, (s.xp / Math.max(1, s.xpNeed)) * 100))}%`;
     $('h-coins').textContent = `🪙 ${s.coins.toLocaleString()}`;
+    $('h-wood').textContent = `🪵 ${s.wood ?? 0}`;
     $('h-ore').textContent = `⛏️ ${s.ore}`;
     $('h-online').textContent = `👥 ${s.online}`;
     $('h-fps').textContent = `${s.fps} FPS`;

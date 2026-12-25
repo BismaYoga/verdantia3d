@@ -5,8 +5,15 @@
 > **3D Reference Gallery:** `https://bisma1821.tail5d542c.ts.net/game3d/refs/`  
 > **Directory:** `/root/verdantia-3d/` *(100% terpisah dari `/root/openworld-game/` / `/game`)*  
 > **Port:** `127.0.0.1:8094` (`verdantia-3d.service`)  
-> **PWA Cache:** `verdantia3d-pwa-v6`  
+> **PWA Cache:** `verdantia3d-pwa-v7`  
 > **Last Updated:** `2026-12-25` (UTC)
+
+## Pembaruan v7 (`2026-12-25`, `fd431ff1-efda-406b-b5ac-584cbe4b3688`)
+- **Tebang Pohon, Tambang Bijih & Panen Sumber Daya 3D (`engine-3d.js`, `server.js`, `index.html`):**
+  - Menyerang (`SERANG` / `Spasi`) di dekat pohon (`oak`, `pine`, `palm`, `sakura_tree`, `frangipani`, `banana_tree`, `bamboo_cluster`, `fallen_log`, `tree_stump`, `driftwood`, `charred_tree`), semak (`berry`, `wild_bush`, `frozen_bush`, `pink_bush`, `glow_shroom`, `toxic_bulb`), batu/bijih/kristal (`rock`, `ore`, `lavaRock`, `crystal_spire`, `ice_crystal`, `prism_cluster`, `obsidian_spike`), dan flora gurun (`cactus`, `agave`, `sand_pot`) kini mengguncang model 3D (`InstancedMesh` shake), memunculkan partikel & SFX, lalu menumbangkannya saat HP habis.
+  - Memberikan drop sumber daya langsung (`+2 🪵 Kayu`, `+2 ⛏️ Bijih`, `+2 🍒 Berry`, koin & XP), menampilkan indikator **`🪵` Kayu** di HUD, menghilangkan kolisi sementara agar area tebang bisa dilewati, dan **tumbuh kembali otomatis setelah 45 detik**.
+  - **Sinkronisasi Multiplayer (`prop_chop` / `prop_chopped` / `welcome.harvestedProps`):** pohon/batu yang ditebang pemain langsung ikut hilang pada pemain lain dan pemain yang baru bergabung di room yang sama.
+  - Cache PWA dinaikkan ke **`verdantia3d-pwa-v7`**.
 
 ## Pembaruan v6 (`2026-12-25`, `fd431ff1-efda-406b-b5ac-584cbe4b3688`)
 1. **Sinkronisasi Musuh & Boss Multiplayer Co-op (`server.js`, `engine-3d.js`):**
