@@ -16,4 +16,4 @@ node server.js
 
 ## Catatan
 - Data akun (`data/users.json`) dan kunci rahasia (`data/secret.key`) di-ignore via `.gitignore`.
-- Cache PWA saat ini: `verdantia3d-pwa-v13`.
+- Cache PWA saat ini: `verdantia3d-pwa-v14`.

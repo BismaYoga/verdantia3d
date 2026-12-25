@@ -5,8 +5,15 @@
 > **3D Reference Gallery:** `https://bisma1821.tail5d542c.ts.net/game3d/refs/`  
 > **Directory:** `/root/verdantia-3d/` *(100% terpisah dari `/root/openworld-game/` / `/game`)*  
 > **Port:** `127.0.0.1:8094` (`verdantia-3d.service`)  
-> **PWA Cache:** `verdantia3d-pwa-v13`  
+> **PWA Cache:** `verdantia3d-pwa-v14`  
 > **Last Updated:** `2026-12-25` (UTC)
+
+## Pembaruan v14 (`2026-12-25`, `fd431ff1-efda-406b-b5ac-584cbe4b3688`)
+- **Animasi Tempur, Senjata & Jurus Meniru Penuh Versi 2D (`engine-3d.js`, `sw.js`):**
+  - **Kombo Melee 3-Hit + Sabitan Sabit 3D (`spawnFxSlash`):** serangan dasar kini meniru sistem **3-hit combo 2D** (ayunan bolak-balik, pukulan ke-3 `1.42× DMG` dengan sabit emas lebih lebar + lunge ke depan), plus **semua 15 efek signature senjata 2D** (`slime`, `boar`, `wolf`, `treant`, `crab`, `scorpion`, `mummy`, `golem`, `drake`, `frost`, `swamp`, `astral`, `bali`, `sakura`, `crystal`).
+  - **VFX 3D Khusus untuk Seluruh 54 Jurus Dasar & Boss:** menambahkan efek 3D `spawnFxBeam` (laser menembus), `spawnFxBolt` (petir menyambar dari langit & chain lightning 4 loncatan), `spawnFxCone` (gelombang kipas + knockback), `spawnPlayerMeteor` (lingkaran target → meteor jatuh & meledak), `spawnPlayerZone` (pusaran penyedot & genangan racun/DoT), `spawnAfterimage` (bayangan dash/langkah bayangan), proyektil meledak AoE, serta animasi **pose rapal sihir** (kedua tangan terangkat) saat mengeluarkan jurus.
+  - **Animasi Musuh & Peer Lebih Hidup:** musuh memantul/gepeng (*hit squash & recoil*) saat terkena pukul, berdenyut saat `🔥 AMUK`, serta memainkan **animasi tumbang & lenyap saat mati** (`dyingEnemies`). Aksi pemain lain (`peer_action`) juga menampilkan sabit ayunan, bayangan dash, dan laser jurus.
+  - Cache PWA dinaikkan ke **`verdantia3d-pwa-v14`**.
 
 ## Pembaruan v13 (`2026-12-25`, `fd431ff1-efda-406b-b5ac-584cbe4b3688`)
 1. **Jurus Khusus Boss 3D & Fase Amuk (`🔥 AMUK`) Tersinkron Multiplayer (`server.js`, `engine-3d.js`, `index.html`):**
