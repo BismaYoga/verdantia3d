@@ -1330,6 +1330,11 @@ const server = http.createServer(async (req, res) => {
     sendFile(res, path.join(DIR, p.slice(1)), 'image/jpeg', 'public, max-age=86400');
     return;
   }
+  if (/^\/sfx\/[a-z0-9_]+\.(wav|ogg)$/.test(p)) {
+    const ct = p.endsWith('.ogg') ? 'audio/ogg' : 'audio/wav';
+    sendFile(res, path.join(DIR, p.slice(1)), ct, 'public, max-age=86400');
+    return;
+  }
 
   // Rooms listing
   if (req.method === 'GET' && p === '/api/rooms') {

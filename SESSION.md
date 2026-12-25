@@ -5,8 +5,15 @@
 > **3D Reference Gallery:** `https://bisma1821.tail5d542c.ts.net/game3d/refs/`  
 > **Directory:** `/root/verdantia-3d/` *(100% terpisah dari `/root/openworld-game/` / `/game`)*  
 > **Port:** `127.0.0.1:8094` (`verdantia-3d.service`)  
-> **PWA Cache:** `verdantia3d-pwa-v18`  
+> **PWA Cache:** `verdantia3d-pwa-v19`  
 > **Last Updated:** `2026-12-25` (UTC)
+
+## Pembaruan v19 (`2026-12-25`, `fd431ff1-efda-406b-b5ac-584cbe4b3688`)
+1. **Fix Error Startup `Cannot access 'ambGeo' before initialization` (`engine-3d.js`):** memindahkan deklarasi `ambGeo`, `ambPoints`, `loadedChunks`, `chunkQueue`, & `queuedKeys` ke atas `applyGfxPreset(gfxKey)` agar tidak lagi terkena TDZ saat membuka game.
+2. **Ganti Semua Sound Effect dengan 34 File Audio CC0 Nyata (`sfx/*.wav`, `sfx/*.ogg`, `server.js`, `engine-3d.js`, `sw.js`):**
+   - Mengunduh dan mengkurasi **34 file audio CC0 nyata** (total hanya ~694 KB, dukungan ganda `.ogg` + `.wav` untuk kompatibilitas 100% Chrome/Android/Firefox/Safari iOS) dari OpenGameArt *RPG Sound Pack* & *80 CC0 RPG SFX*.
+   - Mengganti seluruh suara *sawtooth synth* lama dengan suara asli: **ayunan pedang 3-combo (`sword1/2/3`)**, **tebasan baja kena musuh (`hit/hit2/crit`)**, **dash (`dash`)**, **rapal sihir & api (`magic/spell/fire`)**, **ledakan meteor/boss (`boom`)**, **tebang pohon (`chop/chop2`)**, **tambang batu/bijih (`mine/mine2`)**, **minum ramuan (`heal`)**, **peti/koin (`coin`)**, **naik level & menang boss (`levelup/victory`)**, **auman & jurus boss (`boss_roar/boss_cast`)**, **monster mati (`mob_die`)**, & **terkena serangan (`hurt`)** dengan variasi pitch alami.
+   - Cache PWA dinaikkan ke **`verdantia3d-pwa-v19`**.
 
 ## Pembaruan v18 (`2026-12-25`, `fd431ff1-efda-406b-b5ac-584cbe4b3688`)
 - **Optimasi FPS Maksimal Menyeluruh (`models-3d.js`, `engine-3d.js`, `index.html`, `sw.js`):**

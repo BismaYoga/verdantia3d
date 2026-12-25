@@ -71,33 +71,113 @@ const MAP_BIOME_LABELS = [
 ];
 
 const apiBase = () => (location.pathname.startsWith('/game3d') ? '/game3d/api' : '/api');
+const sfxBase = () => (location.pathname.startsWith('/game3d') ? '/game3d/sfx/' : '/sfx/');
 
 /* =========================================================
-   AUDIO & BGM SYNTHESIZER
+   REAL RECORDED CC0 AUDIO ENGINE + BGM SYNTHESIZER
    ========================================================= */
+const SFX_MANIFEST = {
+  sword1:    ['sword1.wav'],
+  sword2:    ['sword2.wav'],
+  sword3:    ['sword3.wav'],
+  equip:     ['sword_draw.wav'],
+  hit:       ['hit.ogg', 'hit.wav'],
+  hit2:      ['hit2.ogg', 'hit.wav'],
+  crit:      ['crit.ogg', 'sword_draw.wav'],
+  dash:      ['dash.wav'],
+  magic:     ['magic.wav'],
+  spell:     ['spell.ogg', 'spell.wav'],
+  fire:      ['fire.ogg', 'magic.wav'],
+  boom:      ['boom.ogg', 'boom.wav'],
+  chop:      ['chop.ogg', 'wood.wav'],
+  chop2:     ['chop2.ogg', 'wood.wav'],
+  mine:      ['mine.ogg', 'mine.wav'],
+  mine2:     ['mine2.ogg', 'mine.wav'],
+  heal:      ['heal.wav'],
+  coin:      ['coin.wav'],
+  levelup:   ['levelup.ogg', 'levelup.wav'],
+  victory:   ['victory.ogg', 'levelup.wav'],
+  boss_roar: ['boss_roar.ogg', 'boss_roar.wav'],
+  boss_cast: ['boss_cast.ogg', 'boss_cast.wav'],
+  mob_die:   ['mob_die.ogg', 'mob_die.wav'],
+  hurt:      ['hurt.ogg', 'hurt.wav'],
+};
+
 class AudioEngine {
-  constructor() { this.ctx = null; this.master = null; this.timer = null; this.step = 0; this.track = 'adventure'; this.muted = false; this.nextTime = 0; }
+  constructor() {
+    this.ctx = null; this.master = null; this.sfxGain = null;
+    this.timer = null; this.step = 0; this.track = 'adventure'; this.muted = false; this.nextTime = 0;
+    this.buffers = new Map();
+    this.loading = new Set();
+    this.lastPlayed = new Map();
+    this.preloaded = false;
+    this.canOgg = (() => {
+      try { return !!document.createElement('audio').canPlayType('audio/ogg; codecs="vorbis"'); } catch (_) { return false; }
+    })();
+  }
   unlock() {
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
       this.ctx = new AC();
       this.master = this.ctx.createGain();
-      this.master.gain.value = this.muted ? 0 : 0.15;
+      this.master.gain.value = this.muted ? 0 : 0.14;
       this.master.connect(this.ctx.destination);
+      this.sfxGain = this.ctx.createGain();
+      this.sfxGain.gain.value = this.muted ? 0 : 0.72;
+      this.sfxGain.connect(this.ctx.destination);
     }
     if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+    if (!this.preloaded) {
+      this.preloaded = true;
+      for (const key of Object.keys(SFX_MANIFEST)) this.loadSfx(key);
+    }
     if (!this.timer) { this.nextTime = this.ctx.currentTime + 0.06; this.timer = setInterval(() => this.tick(), 65); }
   }
-  setMuted(m) { this.muted = m; if (this.master && this.ctx) this.master.gain.setTargetAtTime(m ? 0 : 0.15, this.ctx.currentTime, 0.05); }
+  loadSfx(key) {
+    if (!this.ctx || this.buffers.has(key) || this.loading.has(key)) return;
+    const files = SFX_MANIFEST[key];
+    if (!files || !files.length) return;
+    this.loading.add(key);
+    const chosen = (this.canOgg || files.length === 1) ? files[0] : files[files.length - 1];
+    fetch(sfxBase() + chosen)
+      .then((r) => r.ok ? r.arrayBuffer() : null)
+      .then((ab) => (ab && this.ctx ? this.ctx.decodeAudioData(ab) : null))
+      .then((buf) => { if (buf) this.buffers.set(key, buf); })
+      .catch(() => {
+        if (files.length > 1 && chosen !== files[files.length - 1]) {
+          fetch(sfxBase() + files[files.length - 1])
+            .then((r) => r.ok ? r.arrayBuffer() : null)
+            .then((ab) => (ab && this.ctx ? this.ctx.decodeAudioData(ab) : null))
+            .then((buf) => { if (buf) this.buffers.set(key, buf); })
+            .catch(() => {});
+        }
+      });
+  }
+  playSfx(key, vol = 0.52, pitchJitter = 0.07) {
+    if (this.muted || !this.ctx || this.ctx.state !== 'running' || !this.sfxGain) return;
+    const now = performance.now();
+    if (now - (this.lastPlayed.get(key) || 0) < 42) return;
+    this.lastPlayed.set(key, now);
+    const buf = this.buffers.get(key);
+    if (!buf) { this.loadSfx(key); return; }
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    if (pitchJitter > 0) src.playbackRate.value = 1 + (Math.random() * 2 - 1) * pitchJitter;
+    const g = this.ctx.createGain();
+    g.gain.value = vol;
+    src.connect(g);
+    g.connect(this.sfxGain);
+    src.start(0);
+  }
+  setMuted(m) {
+    this.muted = m;
+    if (this.master && this.ctx) this.master.gain.setTargetAtTime(m ? 0 : 0.14, this.ctx.currentTime, 0.05);
+    if (this.sfxGain && this.ctx) this.sfxGain.gain.setTargetAtTime(m ? 0 : 0.72, this.ctx.currentTime, 0.05);
+  }
   setTrack(name) { const k = BGM_TRACKS[name] ? name : 'adventure'; if (this.track !== k) { this.track = k; this.step = 0; } }
   sfxTone(freq, dur = 0.08, type = 'triangle', vol = 0.13, endFreq = null) {
-    if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
-    const t = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
-    o.type = type; o.frequency.setValueAtTime(freq, t);
-    if (endFreq) o.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), t + dur);
-    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    o.connect(g); g.connect(this.ctx.destination); o.start(t); o.stop(t + dur + 0.02);
+    this.playSfx(freq > 450 ? 'levelup' : freq < 180 ? 'boom' : 'magic', Math.min(0.6, vol * 2.5));
   }
   tick() {
     if (this.muted || !this.ctx || this.ctx.state !== 'running' || !this.master) return;
@@ -235,6 +315,10 @@ export function startVerdantia3D(ui) {
 
   let lastChunkKey = '';
   let dynDprScale = 1.0;
+  let ambGeo = null, ambPoints = null;
+  const loadedChunks = new Map(); // "cx,cy" -> { group, animatedProps, terrainGeo }
+  const chunkQueue = [];
+  const queuedKeys = new Set();
   function applyRendererDpr() {
     const baseDpr = Math.min(window.devicePixelRatio || 1, gfx.maxDpr);
     const effDpr = Math.max(0.55, baseDpr * dynDprScale);
@@ -259,11 +343,11 @@ export function startVerdantia3D(ui) {
     camera.updateProjectionMatrix();
     fxOverlay.width = window.innerWidth;
     fxOverlay.height = window.innerHeight;
-    if (typeof ambGeo !== 'undefined' && ambGeo) {
+    if (ambGeo && ambPoints) {
       ambGeo.setDrawRange(0, gfx.ambCount || 0);
       ambPoints.visible = (gfx.ambCount || 0) > 0;
     }
-    if (prevKey !== gfxKey && typeof loadedChunks !== 'undefined' && loadedChunks.size > 0) {
+    if (prevKey !== gfxKey && loadedChunks.size > 0) {
       for (const [k, ch] of loadedChunks) {
         chunkGroup.remove(ch.group);
         if (ch.terrainGeo) ch.terrainGeo.dispose();
@@ -314,7 +398,7 @@ export function startVerdantia3D(ui) {
 
   // 1-Draw-Call Ambient Biome Particles (sakura petals, fireflies, snow, bubbles, embers)
   const AMB_COUNT = 110;
-  const ambGeo = new THREE.BufferGeometry();
+  ambGeo = new THREE.BufferGeometry();
   const ambPos = new Float32Array(AMB_COUNT * 3);
   const ambSeed = new Float32Array(AMB_COUNT);
   for (let i = 0; i < AMB_COUNT; i++) {
@@ -325,7 +409,7 @@ export function startVerdantia3D(ui) {
   }
   ambGeo.setAttribute('position', new THREE.BufferAttribute(ambPos, 3));
   const ambMat = new THREE.PointsMaterial({ color: 0xfef08a, size: 0.34, transparent: true, opacity: 0.78, depthWrite: false });
-  const ambPoints = new THREE.Points(ambGeo, ambMat);
+  ambPoints = new THREE.Points(ambGeo, ambMat);
   ambGeo.setDrawRange(0, gfx.ambCount || 0);
   ambPoints.visible = (gfx.ambCount || 0) > 0;
   scene.add(ambPoints);
@@ -370,9 +454,6 @@ export function startVerdantia3D(ui) {
      INSTANCED + BUDGETED CHUNK STREAMING (1 chunk / frame!)
      + CONTINUOUS WATERTIGHT TERRAIN HEIGHTFIELD
      ========================================================= */
-  const loadedChunks = new Map(); // "cx,cy" -> { group, animatedProps, terrainGeo }
-  const chunkQueue = []; // [{ cx, cy, key }]
-  const queuedKeys = new Set();
 
   function tileHeight(t, tx, ty) {
     if (t === T_WATER || t === T_TROPICAL_WATER) return -0.75;
@@ -1122,6 +1203,7 @@ export function startVerdantia3D(ui) {
       player.hp -= dmg;
       camShake = Math.max(camShake, isBossHit ? 0.34 : 0.14);
       spawnFloatText(player.x, player.y, `-${dmg}`, '#f87171');
+      audio.playSfx('hurt', isBossHit ? 0.56 : 0.4, 0.08);
     }
     if (applyPoison) {
       player.poisonTimer = Math.max(player.poisonTimer, 4.0);
@@ -1202,7 +1284,7 @@ export function startVerdantia3D(ui) {
     const col = cast.color || '#f97316';
     const dmg = Math.max(1, cast.dmg || (e ? e.dmg : 40));
     spawnFloatText(bx, by, `⚡ ${cast.skillName || 'JURUS BOSS'}!`, col);
-    audio.sfxTone(210, 0.22, 'sawtooth', 0.14, 95);
+    audio.playSfx('boss_cast', 0.56, 0.08);
 
     if (cast.pattern === 'pillar_barrage') {
       const pts = Array.isArray(cast.targets) && cast.targets.length ? cast.targets : [{ x: cast.tx || player.x, y: cast.ty || player.y }];
@@ -1476,6 +1558,7 @@ export function startVerdantia3D(ui) {
     const dmg = Math.max(1, Math.round(rawDmg));
     e.hitTimer = 0.16;
     spawnFloatText(e.x, e.y, `${isCrit ? '⚡' : ''}${dmg}`, isCrit ? '#fde047' : '#ffffff');
+    if (source === 'player') audio.playSfx(isCrit ? 'crit' : (Math.random() < 0.5 ? 'hit' : 'hit2'), isCrit ? 0.56 : 0.44, 0.09);
     if (e.net && wsReady()) {
       // Optimistic HP display + authoritative server hit
       e.hp = Math.max(0, e.hp - dmg);
@@ -1543,8 +1626,9 @@ export function startVerdantia3D(ui) {
       const subMsg = rewardParts.length ? rewardParts.join(' · ') : `Dikalahkan${killerName ? ' oleh ' + killerName : ''}!`;
       ui.showRealmBanner('🏆', `${spec.label} DIKALAHKAN!`, subMsg);
       ui.toast(`🎁 ${subMsg}`);
-      audio.sfxTone(523, 0.28, 'triangle', 0.22, 1046);
+      audio.playSfx('victory', 0.68, 0.03);
     } else {
+      audio.playSfx('mob_die', 0.42, 0.1);
       const sigW = ENEMY_WEAPON_DROP[type];
       if (sigW && ITEMS[sigW]) {
         if (!gs.bag[sigW] || Math.random() < 0.35) { gs.bag[sigW] = (gs.bag[sigW] || 0) + 1; ui.toast(`🎁 Drop: ${ITEMS[sigW].icon} ${ITEMS[sigW].name}!`); }
@@ -1561,7 +1645,7 @@ export function startVerdantia3D(ui) {
     while (gs.xp >= needed && gs.level < 9999) {
       gs.xp -= needed; gs.level++; player.hp = calcStats().maxHp;
       ui.toast(`⬆️ NAIK LEVEL ${gs.level}!`); spawnFxPillar(player.x, player.y, 2.2, '#fde047', 0.8);
-      audio.sfxTone(440, 0.25, 'sine', 0.18, 880); needed = calcStats().xpNeed;
+      audio.playSfx('levelup', 0.62, 0.03); needed = calcStats().xpNeed;
     }
     saveProgress(!!spec.isBoss);
   }
@@ -1641,7 +1725,8 @@ export function startVerdantia3D(ui) {
               : BERRY_PROPS.has(p.type) ? '#fb7185'
               : (p.type === 'cactus' || p.type === 'agave') ? '#4ade80' : '#d97706';
             spawnFxBurst(p.x, p.y, col, p.hp <= 0 ? 10 : 5);
-            audio.sfxTone(ORE_PROPS.has(p.type) || p.type === 'rock' ? 420 : 190, 0.07, 'triangle', 0.11, 110);
+            const isMineral = ORE_PROPS.has(p.type) || p.type === 'rock' || p.type === 'lavaRock';
+            audio.playSfx(isMineral ? (Math.random() < 0.5 ? 'mine' : 'mine2') : (Math.random() < 0.5 ? 'chop' : 'chop2'), 0.5, 0.1);
             if (p.hp <= 0) {
               markPropChopped(p, 45, true);
               if (wsReady()) wsSend({ type: 'prop_chop', idx: p._idx });
@@ -1665,7 +1750,7 @@ export function startVerdantia3D(ui) {
     const baseCd = dev.noCd && isDevAccount() ? 0.08 : st.atkCd;
     player.atkCd = player.combo === 2 ? baseCd * 1.25 : baseCd;
     player.swingTimer = 0.24;
-    audio.sfxTone(player.combo === 2 ? 210 : player.combo === 1 ? 310 : 270, 0.09, 'sawtooth', 0.1, 130);
+    audio.playSfx(player.combo === 2 ? 'sword3' : player.combo === 1 ? 'sword2' : 'sword1', player.combo === 2 ? 0.62 : 0.48, 0.08);
 
     const target = findNearestEnemy(st.range + 115);
     if (target) player.yaw = Math.atan2(target.x - player.x, target.y - player.y);
@@ -1747,7 +1832,7 @@ export function startVerdantia3D(ui) {
     spawnAfterimage(player.x, player.y, player.yaw, gs.cloak || '#38bdf8', 0.3);
     spawnFxBurst(player.x, player.y, '#e2e8f0', 5);
     if (wsReady()) wsSend({ type: 'action', kind: 'dash', angle: Number(player.yaw.toFixed(2)), x: Math.round(player.x), y: Math.round(player.y) });
-    audio.sfxTone(360, 0.1, 'triangle', 0.09, 620);
+    audio.playSfx('dash', 0.5, 0.08);
   }
 
   function doPotion() {
@@ -1758,7 +1843,7 @@ export function startVerdantia3D(ui) {
     else if (gs.berries > 0) { gs.berries--; player.hp = Math.min(st.maxHp, player.hp + Math.round(st.maxHp * 0.06)); player.healCd = 2.5; ui.toast('🍒 +6% HP'); }
     else { ui.toast('Ramuan habis!'); return; }
     spawnFxPillar(player.x, player.y, 1.8, '#4ade80', 0.5);
-    audio.sfxTone(520, 0.16, 'sine', 0.13, 780);
+    audio.playSfx('heal', 0.58, 0.05);
   }
 
   function castSkillSlot(slotIdx) {
@@ -1775,7 +1860,9 @@ export function startVerdantia3D(ui) {
     const angle = player.yaw;
     const dmg = Math.round(st.atk * st.magicMult * (sp.mult || 1.2));
     const id = sp.id;
-    audio.sfxTone(460, 0.2, 'sawtooth', 0.1, 220);
+    const isFireSp = /fire|meteor|magma|flame|solar|dragon|inferno|ember|lava|sun/.test(id);
+    const isArcSp = /beam|bolt|lightning|prism|crystal|astral|galaxy|void|chrono|star|thunder/.test(id);
+    audio.playSfx(id === 'heal_aura' ? 'heal' : isFireSp ? 'fire' : isArcSp ? 'spell' : 'magic', 0.56, 0.07);
     if (wsReady()) wsSend({ type: 'action', kind: 'magic', spellId: id, angle: Number(angle.toFixed(2)), x: Math.round(player.x), y: Math.round(player.y), tx: Math.round(tx), ty: Math.round(ty), color: sp.color });
 
     // === 2D-FAITHFUL ANIMATIONS FOR ALL 54 BASE & BOSS SKILLS ===
@@ -1984,7 +2071,7 @@ export function startVerdantia3D(ui) {
       gs.coins += cv.data.coins; gs.ore += cv.data.ore; gs.potions += cv.data.potions;
       spawnFxBurst(cv.data.x, cv.data.y, '#fde047', 10);
       ui.toast(`🧰 Peti! +${cv.data.coins} Koin, +${cv.data.ore} Bijih, +${cv.data.potions} Ramuan`);
-      audio.sfxTone(659, 0.2, 'triangle', 0.16, 987); saveProgress(); return;
+      audio.playSfx('coin', 0.58, 0.05); saveProgress(); return;
     }
     for (const sv of shrineVisuals) if (!gs.shrines[sv.data.id] && dist(player.x, player.y, sv.data.x, sv.data.y) < 185) {
       gs.shrines[sv.data.id] = true; spawnFxPillar(sv.data.x, sv.data.y, 2.8, sv.data.color, 1.0);
@@ -2117,6 +2204,7 @@ export function startVerdantia3D(ui) {
           const e = upsertNetEnemy(m.enemy);
           if (e && e.spec.isBoss) {
             spawnFxPillar(e.x, e.y, 3.6, e.spec.accent || '#fde047', 1.2);
+            audio.playSfx('boss_roar', 0.65, 0.05);
             ui.toast(`💀 ${e.spec.label} (Lv.${e.level}) disummon${m.by ? ' oleh ' + m.by : ''}!`);
           }
         } else if (m.type === 'boss_cast') {
@@ -2126,6 +2214,7 @@ export function startVerdantia3D(ui) {
           if (e) {
             e.enraged = true;
             spawnFxPillar(e.x, e.y, 3.8, '#f43f5e', 0.9);
+            audio.playSfx('boss_roar', 0.7, 0.05);
             ui.toast(`🔥 ${e.spec.label} MEMASUKI FASE AMUK (+35% DMG)!`);
           }
         } else if (m.type === 'enemy_damaged' && m.id) {
@@ -2832,7 +2921,7 @@ export function startVerdantia3D(ui) {
         if (tg.kind === 'pillar') spawnFxPillar(tg.x, tg.y, Math.max(1.8, tg.r3 * 0.72), tg.color, 0.7);
         spawnFxRing(tg.x, tg.y, tg.r3, tg.color, 0.5);
         spawnFxBurst(tg.x, tg.y, tg.color, 9);
-        audio.sfxTone(140, 0.18, 'sawtooth', 0.14, 60);
+        audio.playSfx('boom', 0.56, 0.08);
         if (dist(player.x, player.y, tg.x, tg.y) <= tg.radiusPx + PLAYER_R) {
           damageLocalPlayer(tg.dmg, true, tg.poison);
         }
@@ -2927,7 +3016,7 @@ export function startVerdantia3D(ui) {
         spawnFxPillar(mt.x, mt.y, Math.max(1.8, mt.r3 * 0.65), mt.color, 0.55);
         spawnFxRing(mt.x, mt.y, mt.r3, mt.color, 0.45);
         spawnFxBurst(mt.x, mt.y, mt.color, 10);
-        audio.sfxTone(150, 0.16, 'sawtooth', 0.12, 65);
+        audio.playSfx('boom', 0.58, 0.08);
         hitAreaEnemies(mt.x, mt.y, mt.radiusPx, mt.dmg, { crit: true });
       }
     }
