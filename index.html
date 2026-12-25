@@ -4,10 +4,14 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
 <meta name="theme-color" content="#0f766e" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Verdantia 3D" />
 <title>Verdantia 3D — Open World RPG</title>
 <script>if (location.pathname === '/game3d') location.replace('/game3d/' + location.search + location.hash);</script>
 <link rel="manifest" href="./manifest.json" />
 <link rel="icon" href="./icon-192.png" />
+<link rel="apple-touch-icon" href="./icon-192.png" />
 <style>
   :root {
     --bg: rgba(9, 17, 26, 0.86);
@@ -45,6 +49,7 @@
   .btn { border: 0; border-radius: 12px; padding: 10px 13px; font-weight: 700; font-size: 13px; cursor: pointer; color: #fff; background: linear-gradient(135deg, #0d9488, #0284c7); transition: transform .08s; }
   .btn:active { transform: scale(0.96); }
   .btn-gold { background: linear-gradient(135deg, #d97706, #eab308); color: #0f172a; }
+  .btn-pwa { background: linear-gradient(135deg, #10b981, #059669); color: #ecfdf5; border: 1px solid rgba(110,231,183,0.65); }
   .btn-dark { background: rgba(30,41,59,0.92); border: 1px solid var(--line); color: var(--text); }
   .btn-red { background: linear-gradient(135deg, #dc2626, #b91c1c); }
   .btn-sm { padding: 7px 10px; font-size: 12px; border-radius: 9px; }
@@ -186,6 +191,7 @@
     </div>
     <div style="margin-top:13px;display:flex;flex-direction:column;gap:7px;">
       <button class="btn btn-gold" id="btn-play">▶ MULAI PETUALANGAN 3D</button>
+      <button class="btn btn-pwa" id="btn-install-lobby">📲 Download App (PWA)</button>
       <div class="row">
         <a class="btn btn-dark" style="flex:1;text-align:center;text-decoration:none;font-size:12px;" href="/game3d/refs/" target="_blank">🖼️ Referensi 3D</a>
         <a class="btn btn-dark" style="flex:1;text-align:center;text-decoration:none;font-size:12px;" href="/game/">↩ Versi 2D</a>
@@ -640,7 +646,7 @@ function openModal(name) {
 
     // Quick region compass chips
     const regRow = document.createElement('div'); regRow.className = 'tabs'; regRow.style.width = '100%';
-    [['🏘️ Desa',80.5,80.5,'#fef08a'],['🏝️ Bali',196,84,'#5eead4'],['🌸 Sakura',80,186,'#fbcfe8'],['💎 Kristal',196,196,'#7dd3fc'],['🌊 Laut',274,108,'#22d3ee'],['🌌 Galaksi',110,276,'#c084fc'],['🐉 Naga',284,284,'#fb923c']].forEach(([lbl, tx, ty, col]) => {
+    [['🏘️ Desa',80.5,82.6,'#fef08a'],['🏝️ Bali',196,84,'#5eead4'],['🌸 Sakura',80,186,'#fbcfe8'],['💎 Kristal',196,196,'#7dd3fc'],['🌊 Laut',274,108,'#22d3ee'],['🌌 Galaksi',110,276,'#c084fc'],['🐉 Naga',284,284,'#fb923c']].forEach(([lbl, tx, ty, col]) => {
       const b = document.createElement('button'); b.className = 'tab'; b.textContent = `🎯 ${lbl}`;
       b.onclick = () => { game.setCompass({ x: tx * D.TILE, y: ty * D.TILE, label: lbl, color: col }); toast(`🎯 Kompas diarahkan ke ${lbl}`); closeAllModals(); };
       regRow.appendChild(b);
@@ -712,6 +718,7 @@ function openModal(name) {
       <select id="p-bgm"><option value="auto">Otomatis per Bioma & Boss</option><option value="adventure">Adventure</option><option value="battle">Battle</option><option value="night">Night</option><option value="desert">Desert</option><option value="boss">Boss</option></select>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
         <button class="btn" id="p-save">💾 Simpan</button>
+        <button class="btn btn-pwa" id="p-install" style="${isRunningStandalone() ? 'display:none' : ''}">📲 Download App (PWA)</button>
         <button class="btn btn-dark" id="p-layout">🎛️ Atur Tombol</button>
         <button class="btn btn-dark" id="p-mute">🔊 Mute / Unmute</button>
         <a class="btn btn-dark" style="text-decoration:none" href="/game3d/refs/" target="_blank">🖼️ Referensi 3D</a>
@@ -723,9 +730,26 @@ function openModal(name) {
     $('p-zoom').oninput = (e) => game.setZoom(parseFloat(e.target.value));
     $('p-bgm').onchange = (e) => game.setBgmMode(e.target.value);
     $('p-save').onclick = () => { game.saveProgress(true); toast('💾 Disimpan!'); };
+    $('p-install').onclick = () => triggerPwaInstall();
     $('p-layout').onclick = () => { closeAllModals(); toggleLayoutEditor(true); };
     let muted = false;
     $('p-mute').onclick = () => { muted = !muted; game.setMuted(muted); toast(muted ? '🔇 Mute' : '🔊 Suara Aktif'); };
+  }
+  else if (name === 'pwa_help') {
+    $('m-title').textContent = '📲 Install Verdantia 3D (PWA)';
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+    body.innerHTML = `
+      <div class="item-card" style="gap:9px;font-size:13px;line-height:1.5;">
+        <div class="name" style="color:#5eead4;">Pasang Verdantia 3D seperti Aplikasi Native (Full-Screen)</div>
+        ${isIOS
+          ? `<div>1. Ketuk ikon <strong>Bagikan (Share ⬆️)</strong> di bagian bawah/atas Safari.<br>2. Pilih <strong>"Tambah ke Layar Utama" (Add to Home Screen)</strong>.<br>3. Ketuk <strong>Tambah</strong> — ikon Verdantia 3D langsung muncul di layar utama!</div>`
+          : isMobile
+            ? `<div>1. Ketuk menu browser <strong>⋮</strong> (pojok kanan atas Chrome/Edge).<br>2. Pilih <strong>"Install app"</strong> atau <strong>"Tambahkan ke layar utama"</strong>.<br>3. Ketuk <strong>Install</strong> untuk membuka layar penuh tanpa address bar.</div>`
+            : `<div>1. Klik ikon <strong>Install (⊕ / 💻↓)</strong> di sisi kanan address bar Chrome/Edge.<br>2. Atau buka menu <strong>⋮ → Cast, save, and share → Install Verdantia 3D</strong>.<br>3. Aplikasi langsung berjalan di jendela tersendiri.</div>`
+        }
+        <div class="sub">💡 Tips: Jika baru saja menutup popup install browser, muat ulang halaman sekali agar tombol install otomatis aktif kembali.</div>
+      </div>`;
   }
   else if (name === 'dev' && game.isDevAccount()) {
     $('m-title').textContent = '🛠️ Developer Panel (@bisma)';
@@ -748,14 +772,67 @@ function openModal(name) {
     $('dv-god').onclick = () => { dv.god = !dv.god; openModal('dev'); };
     $('dv-nocd').onclick = () => { dv.noCd = !dv.noCd; openModal('dev'); };
     $('dv-lset').onclick = () => { gs.level = Math.max(1, parseInt($('dv-lvl').value) || 1); game.saveProgress(true); toast(`Level diset ke ${gs.level}`); };
-    [['🏘️ Desa',80.5,80.5],['🌲 Hutan',35,35],['💧 Danau',34,122],['🏜️ Gurun',120,120],['🌋 Vulkanik',130,28],['❄️ Tundra',22,42],['☠️ Rawa',80,140],['🌌 Astral',132,132],['🏝️ Bali (Pura)',196,84],['🌸 Sakura',80,186],['💎 Kristal',196,196],['🌊 Bawah Laut',274,108],['🌌 Galaksi',110,276],['🐉 Istana Naga',284,284]].forEach(([lbl, tx, ty]) => {
+    [['🏘️ Desa',80.5,82.6],['🌲 Hutan',35,35],['💧 Danau',34,122],['🏜️ Gurun',120,120],['🌋 Vulkanik',130,28],['❄️ Tundra',22,42],['☠️ Rawa',80,140],['🌌 Astral',132,132],['🏝️ Bali (Pura)',196,84],['🌸 Sakura',80,186],['💎 Kristal',196,196],['🌊 Bawah Laut',274,108],['🌌 Galaksi',110,276],['🐉 Istana Naga',284,284]].forEach(([lbl, tx, ty]) => {
       const b = document.createElement('button'); b.className = 'btn btn-dark btn-sm'; b.textContent = lbl;
       b.onclick = () => { game.teleport(tx * D.TILE, ty * D.TILE); closeAllModals(); }; $('dv-tp').appendChild(b);
     });
   }
 }
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+/* =========================================================
+   PWA INSTALL / DOWNLOAD BUTTON & SERVICE WORKER
+   ========================================================= */
+let deferredInstallPrompt = null;
+function isRunningStandalone() {
+  try {
+    return window.matchMedia('(display-mode: standalone)').matches
+      || window.matchMedia('(display-mode: fullscreen)').matches
+      || !!window.navigator.standalone;
+  } catch (_) { return false; }
+}
+function updateInstallButtons() {
+  const show = !isRunningStandalone();
+  const lb = $('btn-install-lobby');
+  if (lb) lb.style.display = show ? 'block' : 'none';
+  const pb = $('p-install');
+  if (pb) pb.style.display = show ? 'inline-block' : 'none';
+}
+async function triggerPwaInstall() {
+  if (isRunningStandalone()) { toast('✅ Verdantia 3D sudah terpasang!'); return; }
+  if (deferredInstallPrompt) {
+    try {
+      deferredInstallPrompt.prompt();
+      const res = await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      if (res && res.outcome === 'accepted') {
+        toast('🎉 Verdantia 3D sedang dipasang!');
+        updateInstallButtons();
+      } else {
+        toast('Install dibatalkan.');
+      }
+      return;
+    } catch (_) { deferredInstallPrompt = null; }
+  }
+  openModal('pwa_help');
+}
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  updateInstallButtons();
+});
+window.addEventListener('appinstalled', () => {
+  deferredInstallPrompt = null;
+  updateInstallButtons();
+  toast('🎉 Verdantia 3D berhasil dipasang sebagai App!');
+});
+$('btn-install-lobby').onclick = () => triggerPwaInstall();
+updateInstallButtons();
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
 </script>
 </body>
 </html>

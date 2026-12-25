@@ -5,8 +5,25 @@
 > **3D Reference Gallery:** `https://bisma1821.tail5d542c.ts.net/game3d/refs/`  
 > **Directory:** `/root/verdantia-3d/` *(100% terpisah dari `/root/openworld-game/` / `/game`)*  
 > **Port:** `127.0.0.1:8094` (`verdantia-3d.service`)  
-> **PWA Cache:** `verdantia3d-pwa-v2`  
+> **PWA Cache:** `verdantia3d-pwa-v5`  
 > **Last Updated:** `2026-12-25` (UTC)
+
+## Pembaruan v5 (`2026-12-25`, `fd431ff1-efda-406b-b5ac-584cbe4b3688`)
+1. **Perbaikan Tembus Terrain (Continuous Watertight Heightfield & Camera Anti-Clip):**
+   - Mengubah mesh terrain di `engine-3d.js` agar setiap sudut tile memakai ketinggian bersama (`cornerHeight`), menghilangkan celah/retakan antar-tile sekaligus membentuk lereng halus.
+   - Menambahkan sampling ketinggian barycentric akurat (`getTerrainHeight` & `getSurfaceY`) untuk seluruh hero, musuh, peer multiplayer, sekutu summon, pohon/props, rumah, sumur desa, kuil, peti, api unggun, altar boss, struktur istana, FX, proyektil, dan ghost mode bangun.
+   - Menambahkan **camera anti-terrain clipping** (sampling ketinggian tanah di posisi kamera & titik tengah) agar kamera tidak pernah masuk/tembus ke bawah permukaan terrain.
+2. **Sistem Kolisi Solid (`Spatial Hash Grid` O(1) + Sub-stepping):**
+   - Menambahkan deteksi & resolusi kolisi halus (*sliding*) untuk **pohon** (`oak`, `pine`, `snow_pine`, `palm`, `frangipani`, `sakura_tree`), **semak/batu/bijih/kaktus/karang/kristal**, **rumah desa**, **Sumur Desa**, **lampu/peti/papan jalan**, **NPC**, **Kuil**, **Altar Boss**, **Api Unggun**, **Peti**, **Landmark** (`pura_meru`, `bale_bengong`, `barong_statue`, dll.), serta **struktur istana** (`wall`, `tower`, `altar`, `crystal`, `lamp`, `statue`; `gate` tembus pemain & menahan musuh; `floor` & `flower` bisa dilewati).
+   - Gerbang ikonik (`candi_bentar`, `torii_gate`, `dragon_gate`) menggunakan kolisi pada **2 pilar samping** sehingga bagian tengah gerbang tetap bisa dilewati dengan mulus.
+   - Spawn/respawn/teleport Desa digeser ke `(80.5, 82.6)` di luar Sumur Desa + otomatis menjalankan `resolveCollisions` agar tidak pernah terjebak di dalam objek saat load/teleport/dash.
+3. **Tombol Download / Install App (PWA):**
+   - Menambahkan tombol **`📲 Download App (PWA)`** di **Lobby** (`#btn-install-lobby`) dan **Menu Pengaturan (`⏸️`)** (`#p-install`) lengkap dengan handler `beforeinstallprompt`, `appinstalled`, meta tag iOS Web App, serta modal panduan install otomatis (`pwa_help`) jika browser belum memunculkan prompt native.
+   - Cache PWA dinaikkan ke **`verdantia3d-pwa-v5`**.
+
+## Pembaruan v3–v4 (`2026-12-25`, `88db4b1d`)
+- **`v3` (`721f7ab`):** Memperbaiki bug TDZ saat boot yang sempat menghalangi tombol mulai game.
+- **`v4` (`e7dba87`):** Memperkaya vegetasi 3D, *ground micro-foliage* (rumput, pakis, padi, kelopak, kerang, teratai), properti desa (sumur, lampu, peti kayu, papan arah), detail landmark, dan partikel bioma ambien.
 
 ## Pembaruan v2 (`2026-12-25`)
 1. **5 Sheet Referensi Aset 3D (`/root/verdantia-3d/refs/`):**

@@ -156,7 +156,7 @@ export function startVerdantia3D(ui) {
       spellSlots: ['arcane', 'fireball', 'heal_aura'],
       openedChests: [], structures: [],
       scrolls: { wolf_spirit: 1, healer_wisp: 1 },
-      x: 80.5 * TILE, y: 80.5 * TILE,
+      x: 80.5 * TILE, y: 82.6 * TILE,
     };
   }
   let gs = defaultSave();
@@ -169,7 +169,7 @@ export function startVerdantia3D(ui) {
   const isDevAccount = () => !!(authUser && authUser.username === 'bisma');
 
   const player = {
-    x: gs.x || 80.5 * TILE, y: gs.y || 80.5 * TILE, yaw: 0,
+    x: gs.x || 80.5 * TILE, y: gs.y || 82.6 * TILE, yaw: 0,
     hp: gs.hp || 160, maxHp: 160, stamina: 100, maxStamina: 100, oxygen: 100,
     atkCd: 0, dashCd: 0, dashTimer: 0, healCd: 0, skillCds: [0, 0, 0],
     swingTimer: 0, hurtTimer: 0, poisonTimer: 0, slowTimer: 0,
@@ -342,6 +342,7 @@ export function startVerdantia3D(ui) {
 
   /* =========================================================
      INSTANCED + BUDGETED CHUNK STREAMING (1 chunk / frame!)
+     + CONTINUOUS WATERTIGHT TERRAIN HEIGHTFIELD
      ========================================================= */
   const loadedChunks = new Map(); // "cx,cy" -> { group, animatedProps, terrainGeo }
   const chunkQueue = []; // [{ cx, cy, key }]
@@ -351,12 +352,52 @@ export function startVerdantia3D(ui) {
     if (t === T_WATER || t === T_TROPICAL_WATER) return -0.75;
     if (t === T_SHALLOW) return -0.32;
     if (t === T_LAVA) return -0.45;
-    if (t === T_BRIDGE || t === T_PLAZA || t === T_ROAD || t === T_PETAL_PATH) return 0.06;
-    if (t === T_WHITE_SAND || t === T_SAND) return 0.05 + hash2D(tx, ty, 3) * 0.14;
-    if (t === T_RICE) return 0.24 + (Math.floor(ty / 4) % 2) * 0.22;
-    if (t === T_STONE || t === T_BASALT) return 0.2 + hash2D(tx, ty, 9) * 0.42;
-    if (t === T_CRYSTAL) return 0.18 + hash2D(tx, ty, 13) * 0.34;
-    return 0.02 + hash2D(tx, ty, 5) * 0.16;
+    if (t === T_BRIDGE) return 0.14;
+    if (t === T_PLAZA || t === T_ROAD || t === T_PETAL_PATH) return 0.08;
+    if (t === T_WHITE_SAND || t === T_SAND) return 0.06 + hash2D(tx, ty, 3) * 0.12;
+    if (t === T_RICE) return 0.22 + (Math.floor(ty / 4) % 2) * 0.2;
+    if (t === T_STONE || t === T_BASALT) return 0.2 + hash2D(tx, ty, 9) * 0.36;
+    if (t === T_CRYSTAL) return 0.18 + hash2D(tx, ty, 13) * 0.3;
+    return 0.04 + hash2D(tx, ty, 5) * 0.12;
+  }
+
+  // Shared corner vertex height (averages 4 adjacent tiles -> zero cracks, smooth slopes!)
+  function cornerHeight(vx, vy) {
+    const x0 = clamp(vx - 1, 0, MAP_W - 1), x1 = clamp(vx, 0, MAP_W - 1);
+    const y0 = clamp(vy - 1, 0, MAP_H - 1), y1 = clamp(vy, 0, MAP_H - 1);
+    const t00 = world.tiles[y0 * MAP_W + x0], t10 = world.tiles[y0 * MAP_W + x1];
+    const t01 = world.tiles[y1 * MAP_W + x0], t11 = world.tiles[y1 * MAP_W + x1];
+    // Keep bridge corners elevated cleanly above water
+    if (t00 === T_BRIDGE || t10 === T_BRIDGE || t01 === T_BRIDGE || t11 === T_BRIDGE) return 0.14;
+    return (
+      tileHeight(t00, x0, y0) +
+      tileHeight(t10, x1, y0) +
+      tileHeight(t01, x0, y1) +
+      tileHeight(t11, x1, y1)
+    ) * 0.25;
+  }
+
+  // Exact barycentric terrain height matching buildChunk's triangle split!
+  function getTerrainHeight(wx, wy) {
+    const gx = clamp(wx / TILE, 0, MAP_W - 0.001);
+    const gy = clamp(wy / TILE, 0, MAP_H - 0.001);
+    const tx = Math.floor(gx), ty = Math.floor(gy);
+    const fx = gx - tx, fz = gy - ty;
+    const h00 = cornerHeight(tx, ty);
+    const h10 = cornerHeight(tx + 1, ty);
+    const h01 = cornerHeight(tx, ty + 1);
+    const h11 = cornerHeight(tx + 1, ty + 1);
+    // Matches indices: (0,0)-(0,1)-(1,0) when fx+fz <= 1, else (1,0)-(0,1)-(1,1)
+    if (fx + fz <= 1) return h00 + fx * (h10 - h00) + fz * (h01 - h00);
+    return h11 + (1 - fx) * (h01 - h11) + (1 - fz) * (h10 - h11);
+  }
+
+  function getSurfaceY(wx, wy, flying = false) {
+    const th = getTerrainHeight(wx, wy);
+    const t = world.getTile(Math.floor(wx / TILE), Math.floor(wy / TILE));
+    if (world.isWaterTile(t)) return flying ? Math.max(-0.08, th) : Math.max(-0.52, th);
+    if (t === T_LAVA) return flying ? Math.max(-0.12, th) : Math.max(-0.36, th);
+    return th;
   }
 
   const propsByChunk = new Map();
@@ -387,9 +428,12 @@ export function startVerdantia3D(ui) {
         const pal = world.TILE_PALETTE[t] || [80, 160, 74];
         const v = (world.tileVar[idx] - 1.5) * 7;
         const r = clamp((pal[0] + v) / 255, 0, 1), g = clamp((pal[1] + v) / 255, 0, 1), b = clamp((pal[2] + v) / 255, 0, 1);
-        const h = tileHeight(t, tx, ty);
+        const h00 = cornerHeight(tx, ty);
+        const h10 = cornerHeight(tx + 1, ty);
+        const h11 = cornerHeight(tx + 1, ty + 1);
+        const h01 = cornerHeight(tx, ty + 1);
         const wx0 = toX3(tx * TILE), wx1 = wx0 + TILE_3D, wz0 = toZ3(ty * TILE), wz1 = wz0 + TILE_3D;
-        positions.push(wx0, h, wz0, wx1, h, wz0, wx1, h, wz1, wx0, h, wz1);
+        positions.push(wx0, h00, wz0, wx1, h10, wz0, wx1, h11, wz1, wx0, h01, wz1);
         colors.push(r, g, b, r, g, b, r, g, b, r, g, b);
         indices.push(vi, vi + 3, vi + 1, vi + 1, vi + 3, vi + 2);
         vi += 4;
@@ -428,7 +472,7 @@ export function startVerdantia3D(ui) {
         byType.get(effType).push(p);
       } else {
         const m = createLandmarkModel(p);
-        m.position.set(toX3(p.x), Math.max(0, tileHeight(tileT, tx, ty)), toZ3(p.y));
+        m.position.set(toX3(p.x), getTerrainHeight(p.x, p.y) - 0.04, toZ3(p.y));
         m.rotation.y = hash2D(tx, ty, 55) * Math.PI * 2;
         group.add(m);
         if (m.userData.ring || m.userData.float) animatedProps.push(m);
@@ -445,7 +489,7 @@ export function startVerdantia3D(ui) {
         for (let i = 0; i < count; i++) {
           const p = arr[i];
           const tx = Math.floor(p.x / TILE), ty = Math.floor(p.y / TILE);
-          const baseY = Math.max(0, tileHeight(world.getTile(tx, ty), tx, ty));
+          const baseY = getTerrainHeight(p.x, p.y) - 0.05;
           const rotY = hash2D(tx, ty, 31) * Math.PI * 2;
           const sc = 0.88 + hash2D(tx, ty, 67) * 0.26;
           const ox = part.x || 0, oz = part.z || 0;
@@ -477,18 +521,20 @@ export function startVerdantia3D(ui) {
         const r1 = hash2D(tx, ty, 191);
         if (r1 > 0.42 * folDensity) continue;
         const t = world.tiles[ty * MAP_W + tx];
-        const baseY = tileHeight(t, tx, ty);
-        const wx = toX3((tx + 0.18 + hash2D(tx, ty, 193) * 0.64) * TILE);
-        const wz = toZ3((ty + 0.18 + hash2D(tx, ty, 197) * 0.64) * TILE);
+        const lwx = (tx + 0.18 + hash2D(tx, ty, 193) * 0.64) * TILE;
+        const lwy = (ty + 0.18 + hash2D(tx, ty, 197) * 0.64) * TILE;
+        const baseY = getTerrainHeight(lwx, lwy);
+        const wx = toX3(lwx);
+        const wz = toZ3(lwy);
         const sc = 0.72 + hash2D(tx, ty, 199) * 0.55;
         const rot = hash2D(tx, ty, 211) * Math.PI * 2;
-        if (t === T_GRASS || t === T_FOREST || t === T_TROPICAL) pushFol(r1 < 0.12 ? 'fern' : 'grass_tuft', wx, wz, Math.max(0, baseY), sc, rot);
-        else if (t === T_RICE) pushFol('rice_stalk', wx, wz, baseY, sc, rot);
-        else if (t === T_SAKURA || t === T_PETAL_PATH) pushFol('petal_pile', wx, wz, baseY, sc, rot);
-        else if (t === T_WHITE_SAND) pushFol(r1 < 0.14 ? 'shell' : 'pebble', wx, wz, baseY, sc, rot);
-        else if (t === T_SAND || t === T_STONE || t === T_BASALT) pushFol('pebble', wx, wz, baseY, sc, rot);
-        else if (t === T_SHALLOW && r1 < 0.16) pushFol('lily_pad', wx, wz, 0, sc, rot);
-        else if ((t === T_ASTRAL || t === T_SWAMP) && r1 < 0.18) pushFol('astral_shroom', wx, wz, baseY, sc, rot);
+        if (t === T_GRASS || t === T_FOREST || t === T_TROPICAL) pushFol(r1 < 0.12 ? 'fern' : 'grass_tuft', wx, wz, baseY - 0.02, sc, rot);
+        else if (t === T_RICE) pushFol('rice_stalk', wx, wz, baseY - 0.02, sc, rot);
+        else if (t === T_SAKURA || t === T_PETAL_PATH) pushFol('petal_pile', wx, wz, baseY + 0.02, sc, rot);
+        else if (t === T_WHITE_SAND) pushFol(r1 < 0.14 ? 'shell' : 'pebble', wx, wz, baseY - 0.02, sc, rot);
+        else if (t === T_SAND || t === T_STONE || t === T_BASALT) pushFol('pebble', wx, wz, baseY - 0.02, sc, rot);
+        else if (t === T_SHALLOW && r1 < 0.16) pushFol('lily_pad', wx, wz, -0.02, sc, rot);
+        else if ((t === T_ASTRAL || t === T_SWAMP) && r1 < 0.18) pushFol('astral_shroom', wx, wz, baseY - 0.02, sc, rot);
       }
     }
     for (const [fk, arr] of folBuckets) {
@@ -568,54 +614,210 @@ export function startVerdantia3D(ui) {
 
   /* =========================================================
      STATIC LANDMARKS WITH STRICT PER-CLIENT DISTANCE CULLING
+     + SPATIAL HASH COLLISION SYSTEM (Trees, Props, Houses, Landmarks, Structures)
      ========================================================= */
+  const PLAYER_R = 14;
+  const COLL_CELL = 128;
+  const staticColliders = new Map();
+  const addStaticCollider = (col) => {
+    let x0, y0, x1, y1;
+    if (col.kind === 'b') { x0 = col.x0; y0 = col.y0; x1 = col.x1; y1 = col.y1; }
+    else { x0 = col.x - col.r; y0 = col.y - col.r; x1 = col.x + col.r; y1 = col.y + col.r; }
+    const cx0 = Math.floor(x0 / COLL_CELL), cx1 = Math.floor(x1 / COLL_CELL);
+    const cy0 = Math.floor(y0 / COLL_CELL), cy1 = Math.floor(y1 / COLL_CELL);
+    for (let cy = cy0; cy <= cy1; cy++) {
+      for (let cx = cx0; cx <= cx1; cx++) {
+        const k = `${cx},${cy}`;
+        let arr = staticColliders.get(k);
+        if (!arr) { arr = []; staticColliders.set(k, arr); }
+        arr.push(col);
+      }
+    }
+  };
+
+  // Register solid world props (trees, bushes, rocks, ores, landmarks, gate pillars)
+  const PROP_COLL_R = {
+    oak: 16, pine: 18, snow_pine: 18, palm: 13, frangipani: 14, sakura_tree: 16,
+    berry: 17, cactus: 12, rock: 20, ore: 20, lavaRock: 21,
+    crystal_spire: 22, coral_tree: 18,
+    pura_meru: 54, bale_bengong: 38, barong_statue: 20,
+    bali_umbrella: 10, bali_lamp: 13, toro_lamp: 13,
+    ruin: 20, rune_stone: 20, sea_pillar: 20,
+    mini_planet: 18, dragon_pillar: 18, dragon_brazier: 17,
+  };
+  const GATE_PILLARS = {
+    candi_bentar: { off: 1.62 / UNIT_SCALE, r: 18 },
+    torii_gate:   { off: 1.48 / UNIT_SCALE, r: 9 },
+    dragon_gate:  { off: 2.05 / UNIT_SCALE, r: 13 },
+  };
+  for (const p of world.props) {
+    if (!p.r || p.r <= 0 || p.type === 'flower') continue;
+    const tx = Math.floor(p.x / TILE), ty = Math.floor(p.y / TILE);
+    const gate = GATE_PILLARS[p.type];
+    if (gate) {
+      // Two solid side pillars -> player can walk cleanly through the center archway!
+      const rotY = hash2D(tx, ty, 55) * Math.PI * 2;
+      const cosR = Math.cos(rotY), sinR = Math.sin(rotY);
+      for (const s of [-1, 1]) {
+        const dx = s * gate.off * cosR;
+        const dy = -s * gate.off * sinR;
+        addStaticCollider({ kind: 'c', x: p.x + dx, y: p.y + dy, r: gate.r });
+      }
+      continue;
+    }
+    const tileT = world.getTile(tx, ty);
+    const effType = (p.type === 'pine' && tileT === T_SNOW) ? 'snow_pine' : p.type;
+    const sc = instDefs[effType] ? (0.88 + hash2D(tx, ty, 67) * 0.26) : 1;
+    const baseR = PROP_COLL_R[effType] ?? Math.max(10, p.r * 0.9);
+    addStaticCollider({ kind: 'c', x: p.x, y: p.y, r: baseR * sc });
+  }
+
   const npcVisuals = [], shrineVisuals = [], chestVisuals = [], campVisuals = [], altarVisuals = [], houseVisuals = [];
   for (const h of world.houses) {
+    const cx = h.x + h.w / 2, cy = h.y + h.h / 2;
     const m = createHouseModel(h, UNIT_SCALE);
-    m.position.set(toX3(h.x + h.w / 2), 0.06, toZ3(h.y + h.h / 2));
+    m.position.set(toX3(cx), getTerrainHeight(cx, cy) - 0.04, toZ3(cy));
     staticGroup.add(m);
-    houseVisuals.push({ x: h.x + h.w / 2, y: h.y + h.h / 2, obj: m });
+    houseVisuals.push({ x: cx, y: cy, obj: m });
+    addStaticCollider({ kind: 'b', x0: h.x - 4, y0: h.y - 4, x1: h.x + h.w + 4, y1: h.y + h.h + 4 });
   }
   // Cozy Village Supporting Assets (Wishing Well, Plaza Lampposts, Merchant Crates & Barrels, Road Signposts)
   {
+    const wx = 80.5 * TILE, wy = 80.5 * TILE;
     const well = createVillageCenterModel();
-    well.position.set(toX3(80.5 * TILE), 0.06, toZ3(80.5 * TILE));
+    well.position.set(toX3(wx), getTerrainHeight(wx, wy) - 0.03, toZ3(wy));
     staticGroup.add(well);
-    houseVisuals.push({ x: 80.5 * TILE, y: 80.5 * TILE, obj: well });
+    houseVisuals.push({ x: wx, y: wy, obj: well });
+    addStaticCollider({ kind: 'c', x: wx, y: wy, r: 40 });
     const supportSpecs = [
-      ['lamppost', 76.2, 76.2, 0.8], ['lamppost', 84.8, 76.2, -0.8], ['lamppost', 76.2, 84.8, 2.3], ['lamppost', 84.8, 84.8, -2.3],
-      ['crate_cluster', 77.2, 82.6, 0.4], ['crate_cluster', 84.2, 78.8, -0.5], ['crate_cluster', 75.5, 75.6, 1.2],
-      ['signpost', 80.5, 73.2, 0], ['signpost', 80.5, 87.8, Math.PI], ['signpost', 73.2, 80.5, 1.57], ['signpost', 87.8, 80.5, -1.57],
+      ['lamppost', 76.2, 76.2, 0.8, 8], ['lamppost', 84.8, 76.2, -0.8, 8], ['lamppost', 76.2, 84.8, 2.3, 8], ['lamppost', 84.8, 84.8, -2.3, 8],
+      ['crate_cluster', 77.2, 82.6, 0.4, 24], ['crate_cluster', 84.2, 78.8, -0.5, 24], ['crate_cluster', 75.5, 75.6, 1.2, 24],
+      ['signpost', 80.5, 73.2, 0, 8], ['signpost', 80.5, 87.8, Math.PI, 8], ['signpost', 73.2, 80.5, 1.57, 8], ['signpost', 87.8, 80.5, -1.57, 8],
     ];
-    for (const [kind, tx, ty, rot] of supportSpecs) {
+    for (const [kind, tx, ty, rot, rad] of supportSpecs) {
+      const sx = tx * TILE, sy = ty * TILE;
       const m = createVillageSupportProp(kind);
-      m.position.set(toX3(tx * TILE), 0.06, toZ3(ty * TILE));
+      m.position.set(toX3(sx), getTerrainHeight(sx, sy) - 0.03, toZ3(sy));
       m.rotation.y = rot;
       staticGroup.add(m);
-      houseVisuals.push({ x: tx * TILE, y: ty * TILE, obj: m });
+      houseVisuals.push({ x: sx, y: sy, obj: m });
+      addStaticCollider({ kind: 'c', x: sx, y: sy, r: rad });
     }
   }
   for (const n of world.npcs) {
-    const m = createNpcModel(n); m.root.position.set(toX3(n.x), 0.06, toZ3(n.y));
+    const m = createNpcModel(n); m.root.position.set(toX3(n.x), getTerrainHeight(n.x, n.y), toZ3(n.y));
     staticGroup.add(m.root); npcVisuals.push({ data: n, visual: m });
+    addStaticCollider({ kind: 'c', x: n.x, y: n.y, r: 12 });
   }
   for (const s of world.shrines) {
-    const m = createShrineModel(s); m.group.position.set(toX3(s.x), 0.06, toZ3(s.y));
+    const m = createShrineModel(s); m.group.position.set(toX3(s.x), getTerrainHeight(s.x, s.y) - 0.03, toZ3(s.y));
     staticGroup.add(m.group); shrineVisuals.push({ data: s, visual: m });
+    addStaticCollider({ kind: 'c', x: s.x, y: s.y, r: 46 });
   }
   for (const c of world.chests) {
-    const m = createChestModel(); m.group.position.set(toX3(c.x), 0.06, toZ3(c.y));
+    const m = createChestModel(); m.group.position.set(toX3(c.x), getTerrainHeight(c.x, c.y) - 0.02, toZ3(c.y));
     c.opened = (gs.openedChests || []).includes(c.id);
     if (c.opened) m.lid.rotation.x = -1.2;
     staticGroup.add(m.group); chestVisuals.push({ data: c, visual: m });
+    addStaticCollider({ kind: 'c', x: c.x, y: c.y, r: 15 });
   }
   for (const cf of world.campfires) {
-    const m = createCampfireModel(); m.group.position.set(toX3(cf.x), 0.06, toZ3(cf.y));
+    const m = createCampfireModel(); m.group.position.set(toX3(cf.x), getTerrainHeight(cf.x, cf.y) - 0.02, toZ3(cf.y));
     staticGroup.add(m.group); campVisuals.push({ data: cf, visual: m });
+    addStaticCollider({ kind: 'c', x: cf.x, y: cf.y, r: 18 });
   }
   for (const al of world.bossAltars) {
-    const m = createAltarModel(al); m.group.position.set(toX3(al.x), 0.06, toZ3(al.y));
+    const m = createAltarModel(al); m.group.position.set(toX3(al.x), getTerrainHeight(al.x, al.y) - 0.03, toZ3(al.y));
     staticGroup.add(m.group); altarVisuals.push({ data: al, visual: m });
+    addStaticCollider({ kind: 'c', x: al.x, y: al.y, r: 50 });
+  }
+
+  function pushOutCircle(ent, cx, cy, cr, entR) {
+    const dx = ent.x - cx, dy = ent.y - cy;
+    const minD = cr + entR;
+    const d2 = dx * dx + dy * dy;
+    if (d2 >= minD * minD) return;
+    if (d2 < 0.0001) { ent.y += minD; return; }
+    const d = Math.sqrt(d2);
+    const push = minD - d;
+    ent.x += (dx / d) * push;
+    ent.y += (dy / d) * push;
+  }
+
+  function pushOutBox(ent, x0, y0, x1, y1, entR) {
+    const clx = clamp(ent.x, x0, x1), cly = clamp(ent.y, y0, y1);
+    const dx = ent.x - clx, dy = ent.y - cly;
+    const d2 = dx * dx + dy * dy;
+    if (d2 >= entR * entR) return;
+    if (d2 < 0.0001) {
+      const dL = ent.x - x0, dR = x1 - ent.x, dT = ent.y - y0, dB = y1 - ent.y;
+      const m = Math.min(dL, dR, dT, dB);
+      if (m === dL) ent.x = x0 - entR;
+      else if (m === dR) ent.x = x1 + entR;
+      else if (m === dT) ent.y = y0 - entR;
+      else ent.y = y1 + entR;
+      return;
+    }
+    const d = Math.sqrt(d2);
+    const push = entR - d;
+    ent.x += (dx / d) * push;
+    ent.y += (dy / d) * push;
+  }
+
+  const STRUCT_HALF = { wall: 24, gate: 24, tower: 20, altar: 19, crystal: 15, statue: 15, lamp: 7 };
+  function resolveCollisions(ent, entR, isEnemy = false) {
+    for (let pass = 0; pass < 2; pass++) {
+      ent.x = clamp(ent.x, 128, WORLD_W - 128);
+      ent.y = clamp(ent.y, 128, WORLD_H - 128);
+      const cx0 = Math.floor((ent.x - entR - 60) / COLL_CELL);
+      const cx1 = Math.floor((ent.x + entR + 60) / COLL_CELL);
+      const cy0 = Math.floor((ent.y - entR - 60) / COLL_CELL);
+      const cy1 = Math.floor((ent.y + entR + 60) / COLL_CELL);
+      for (let cy = cy0; cy <= cy1; cy++) {
+        for (let cx = cx0; cx <= cx1; cx++) {
+          const arr = staticColliders.get(`${cx},${cy}`);
+          if (!arr) continue;
+          for (let i = 0; i < arr.length; i++) {
+            const c = arr[i];
+            if (c.kind === 'c') pushOutCircle(ent, c.x, c.y, c.r, entR);
+            else pushOutBox(ent, c.x0, c.y0, c.x1, c.y1, entR);
+          }
+        }
+      }
+      // Dynamic castle structures
+      if (structMeshes.size > 0) {
+        for (const entry of structMeshes.values()) {
+          const s = entry.data;
+          if (s.type === 'floor') continue;
+          if (s.type === 'gate' && !isEnemy) continue;
+          if (Math.abs(s.x - ent.x) > 84 + entR || Math.abs(s.y - ent.y) > 84 + entR) continue;
+          const hw = STRUCT_HALF[s.type] || 16;
+          if (s.type === 'wall' || s.type === 'gate' || s.type === 'tower' || s.type === 'altar') {
+            pushOutBox(ent, s.x - hw, s.y - hw, s.x + hw, s.y + hw, entR);
+          } else {
+            pushOutCircle(ent, s.x, s.y, hw, entR);
+          }
+        }
+      }
+    }
+  }
+
+  function moveWithCollisions(ent, dx, dy, entR, isEnemy = false) {
+    const total = Math.hypot(dx, dy);
+    if (total < 0.0001) return;
+    const steps = Math.max(1, Math.min(20, Math.ceil(total / 16)));
+    const sx = dx / steps, sy = dy / steps;
+    for (let i = 0; i < steps; i++) {
+      const ox = ent.x, oy = ent.y;
+      ent.x += sx; ent.y += sy;
+      if (isEnemy && world.isSolidTile(world.getTile(Math.floor(ent.x / TILE), Math.floor(ent.y / TILE)))) {
+        const txOk = !world.isSolidTile(world.getTile(Math.floor((ox + sx) / TILE), Math.floor(oy / TILE)));
+        const tyOk = !world.isSolidTile(world.getTile(Math.floor(ox / TILE), Math.floor((oy + sy) / TILE)));
+        ent.x = txOk ? ox + sx : ox;
+        ent.y = tyOk ? oy + sy : oy;
+      }
+      resolveCollisions(ent, entR, isEnemy);
+    }
   }
 
   let cullTimer = 0;
@@ -644,7 +846,7 @@ export function startVerdantia3D(ui) {
     const id = st.id || `${st.type}_${Math.round(st.x)}_${Math.round(st.y)}`;
     if (structMeshes.has(id)) return;
     const mesh = createStructModel(st.type);
-    mesh.position.set(toX3(st.x), 0.06, toZ3(st.y));
+    mesh.position.set(toX3(st.x), getTerrainHeight(st.x, st.y) - 0.02, toZ3(st.y));
     structGroup.add(mesh);
     structMeshes.set(id, { data: { ...st, id }, mesh });
   }
@@ -662,7 +864,7 @@ export function startVerdantia3D(ui) {
   function spawnFloatText(x, y, text, color = '#fde047') {
     const f = floatPool[floatCursor];
     floatCursor = (floatCursor + 1) % floatPool.length;
-    f.active = true; f.x = x; f.y = y; f.h = 2.4; f.text = text; f.color = color; f.life = 0.85; f.maxLife = 0.85;
+    f.active = true; f.x = x; f.y = y; f.h = getSurfaceY(x, y) + 2.4; f.text = text; f.color = color; f.life = 0.85; f.maxLife = 0.85;
   }
 
   function renderOverlay2D(dt) {
@@ -674,7 +876,7 @@ export function startVerdantia3D(ui) {
     fxCtx.textAlign = 'center';
     for (const e of enemies) {
       if (!e.visual.group.visible) continue;
-      _v3.set(toX3(e.x), e.visual.baseScale * 2.25 + 0.55, toZ3(e.y)).project(camera);
+      _v3.set(toX3(e.x), e.visual.group.position.y + e.visual.baseScale * 2.25 + 0.55, toZ3(e.y)).project(camera);
       if (_v3.z > 1 || _v3.z < -1) continue;
       const sx = (_v3.x * 0.5 + 0.5) * w, sy = (-_v3.y * 0.5 + 0.5) * h;
       if (sx < -80 || sx > w + 80 || sy < -40 || sy > h + 40) continue;
@@ -692,7 +894,7 @@ export function startVerdantia3D(ui) {
     fxCtx.font = '700 11px system-ui';
     for (const pr of peers.values()) {
       if (!pr.model.root.visible) continue;
-      _v3.set(pr.model.root.position.x, 2.55, pr.model.root.position.z).project(camera);
+      _v3.set(pr.model.root.position.x, pr.model.root.position.y + 2.55, pr.model.root.position.z).project(camera);
       if (_v3.z > 1 || _v3.z < -1) continue;
       const sx = (_v3.x * 0.5 + 0.5) * w, sy = (-_v3.y * 0.5 + 0.5) * h;
       fxCtx.fillStyle = 'rgba(10,16,24,0.7)';
@@ -754,9 +956,10 @@ export function startVerdantia3D(ui) {
     const maxHp = Math.round(spec.hp * mult);
     const dmg = Math.round(spec.dmg * (spec.isBoss ? 1 : (1 + (level - 1) * 0.12)));
     const visual = createEnemyModel(type, spec);
-    visual.group.position.set(toX3(x), 0.05, toZ3(y));
-    entityGroup.add(visual.group);
     const e = { id: nextEid++, type, spec, level, x, y, hp: maxHp, maxHp, dmg, spd: spec.spd || 80, atkCd: randRange(0.4, 1.0), slowTimer: 0, altarId, visual, yaw: 0, phase: Math.random() * Math.PI * 2 };
+    if (!spec.isBoss) resolveCollisions(e, Math.min(24, (spec.r || 18) * 0.75), true);
+    visual.group.position.set(toX3(e.x), getSurfaceY(e.x, e.y), toZ3(e.y));
+    entityGroup.add(visual.group);
     enemies.push(e);
     return e;
   }
@@ -797,21 +1000,22 @@ export function startVerdantia3D(ui) {
   function spawnFxRing(x, y, radius3d, color, dur = 0.45) {
     if (fxList.length > 60) return;
     const mesh = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false }));
-    mesh.rotation.x = -Math.PI / 2; mesh.position.set(toX3(x), 0.16, toZ3(y)); mesh.scale.setScalar(radius3d * 0.4);
+    mesh.rotation.x = -Math.PI / 2; mesh.position.set(toX3(x), getSurfaceY(x, y) + 0.16, toZ3(y)); mesh.scale.setScalar(radius3d * 0.4);
     fxGroup.add(mesh); fxList.push({ mesh, life: dur, maxLife: dur, kind: 'ring', baseS: radius3d });
   }
   function spawnFxPillar(x, y, radius3d, color, dur = 0.65) {
     if (fxList.length > 60) return;
     const mesh = new THREE.Mesh(pillarGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.58, side: THREE.DoubleSide, depthWrite: false }));
-    mesh.position.set(toX3(x), 4.8, toZ3(y)); mesh.scale.set(radius3d, 1, radius3d);
+    mesh.position.set(toX3(x), getSurfaceY(x, y) + 4.75, toZ3(y)); mesh.scale.set(radius3d, 1, radius3d);
     fxGroup.add(mesh); fxList.push({ mesh, life: dur, maxLife: dur, kind: 'pillar', baseS: radius3d });
   }
   function spawnFxBurst(x, y, color, count = 6) {
     const cap = Math.min(count, Math.max(0, 64 - fxList.length));
     const mat = basicMat(color);
+    const baseY = getSurfaceY(x, y) + 1.0;
     for (let i = 0; i < cap; i++) {
       const m = new THREE.Mesh(ptGeo, mat);
-      m.position.set(toX3(x), 1.0, toZ3(y));
+      m.position.set(toX3(x), baseY, toZ3(y));
       fxGroup.add(m);
       const ang = Math.random() * Math.PI * 2, sp = randRange(3, 8);
       fxList.push({ mesh: m, life: 0.42, maxLife: 0.42, kind: 'pt', vx: Math.cos(ang) * sp, vy: randRange(3, 6.5), vz: Math.sin(ang) * sp, sharedMat: true });
@@ -893,7 +1097,7 @@ export function startVerdantia3D(ui) {
         damageEnemy(e, dmg, isCrit, 'player');
         hitAny = true;
         if (st.lifesteal > 0) player.hp = Math.min(st.maxHp, player.hp + Math.round(dmg * st.lifesteal));
-        if (!e.spec.isBoss) { const ang = Math.atan2(e.x - player.x, e.y - player.y); e.x += Math.sin(ang) * 24; e.y += Math.cos(ang) * 24; }
+        if (!e.spec.isBoss) { const ang = Math.atan2(e.x - player.x, e.y - player.y); moveWithCollisions(e, Math.sin(ang) * 24, Math.cos(ang) * 24, Math.min(24, (e.spec.r || 18) * 0.75), true); }
       }
     }
     if (hitAny) camShake = Math.max(camShake, 0.16);
@@ -946,8 +1150,8 @@ export function startVerdantia3D(ui) {
     if (sp.id === 'blade_orbit') { player.orbitTimer = 6.0; if (orbitBladesMesh) orbitBladesMesh.visible = true; return; }
     if (sp.aim === 'dash') {
       const ang = Math.atan2(tx - player.x, ty - player.y);
-      player.x = clamp(player.x + Math.sin(ang) * Math.min(sp.range || 260, 260), 200, WORLD_W - 200);
-      player.y = clamp(player.y + Math.cos(ang) * Math.min(sp.range || 260, 260), 200, WORLD_H - 200);
+      const stepD = Math.min(sp.range || 260, 260);
+      moveWithCollisions(player, Math.sin(ang) * stepD, Math.cos(ang) * stepD, PLAYER_R, false);
       spawnFxPillar(player.x, player.y, 2.4, sp.color, 0.45);
       for (const e of [...enemies]) if (dist(player.x, player.y, e.x, e.y) < (sp.aoeR || 100) + 40) damageEnemy(e, dmgBase, Math.random() < st.crit, 'player');
       camShake = 0.24; return;
@@ -974,7 +1178,7 @@ export function startVerdantia3D(ui) {
       const off = count === 1 ? 0 : ((i / (count - 1)) - 0.5) * (sp.coneSpread || 0.55);
       const ang = baseAng + off;
       const mesh = new THREE.Mesh(pGeo, pMat);
-      mesh.position.set(toX3(player.x), 1.15, toZ3(player.y));
+      mesh.position.set(toX3(player.x), getSurfaceY(player.x, player.y) + 1.15, toZ3(player.y));
       fxGroup.add(mesh);
       projectiles.push({ mesh, x: player.x, y: player.y, vx: Math.sin(ang) * 560, vy: Math.cos(ang) * 560, dmg: dmgBase, color: sp.color, life: 1.0 });
     }
@@ -1037,6 +1241,7 @@ export function startVerdantia3D(ui) {
     gs.coins -= spec.price;
     const st = { id, type: buildType, x: gx, y: gy };
     addStructureLocal(st);
+    resolveCollisions(player, PLAYER_R, false);
     gs.structures = gs.structures || []; gs.structures.push(st);
     if (wsReady()) wsSend({ type: 'build_place', struct: st });
     spawnFxBurst(gx, gy, '#fde047', 6);
@@ -1146,7 +1351,7 @@ export function startVerdantia3D(ui) {
       const d = await r.json();
       if (d.ok && d.user) {
         authUser = d.user;
-        if (d.user.save) { gs = Object.assign(defaultSave(), d.user.save); player.x = gs.x || 80.5 * TILE; player.y = gs.y || 80.5 * TILE; player.hp = gs.hp || calcStats().maxHp; }
+        if (d.user.save) { gs = Object.assign(defaultSave(), d.user.save); player.x = gs.x || 80.5 * TILE; player.y = gs.y || 82.6 * TILE; player.hp = gs.hp || calcStats().maxHp; resolveCollisions(player, PLAYER_R, false); }
         if (d.user.layout) { try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(d.user.layout)); } catch (_) {} }
         if (d.user.bgm) bgmMode = d.user.bgm;
         if (Number.isFinite(d.user.zoom)) viewZoom = clamp(d.user.zoom, 0.65, 1.55);
@@ -1166,7 +1371,7 @@ export function startVerdantia3D(ui) {
     if (!r.ok || !d.ok) throw new Error(d.error || 'Gagal autentikasi');
     authToken = d.token; authUser = d.user;
     localStorage.setItem(TOKEN_KEY, authToken);
-    if (d.user.save) { gs = Object.assign(defaultSave(), d.user.save); player.x = gs.x || 80.5 * TILE; player.y = gs.y || 80.5 * TILE; player.hp = gs.hp || calcStats().maxHp; }
+    if (d.user.save) { gs = Object.assign(defaultSave(), d.user.save); player.x = gs.x || 80.5 * TILE; player.y = gs.y || 82.6 * TILE; player.hp = gs.hp || calcStats().maxHp; resolveCollisions(player, PLAYER_R, false); }
     else { gs.name = d.user.displayName || username; gs.cloak = cloak || gs.cloak; }
     rebuildHeroVisual();
     return d.user;
@@ -1311,6 +1516,7 @@ export function startVerdantia3D(ui) {
     if (!started || paused) return;
     audio.unlock();
     if (buildMode && e.button === 0) {
+      _gPlane.constant = -getTerrainHeight(player.x, player.y);
       _ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
       _ray.setFromCamera(_ndc, camera);
       if (_ray.ray.intersectPlane(_gPlane, _hit3)) placeStructureAt(fromX3(_hit3.x), fromZ3(_hit3.z));
@@ -1320,12 +1526,13 @@ export function startVerdantia3D(ui) {
   });
   window.addEventListener('pointermove', (e) => {
     if (buildMode) {
+      _gPlane.constant = -getTerrainHeight(player.x, player.y);
       _ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
       _ray.setFromCamera(_ndc, camera);
       if (_ray.ray.intersectPlane(_gPlane, _hit3)) {
         const gx = Math.round(fromX3(_hit3.x) / BUILD_GRID) * BUILD_GRID;
         const gy = Math.round(fromZ3(_hit3.z) / BUILD_GRID) * BUILD_GRID;
-        buildGhost.position.set(toX3(gx), 0.75, toZ3(gy));
+        buildGhost.position.set(toX3(gx), getTerrainHeight(gx, gy) + 0.75, toZ3(gy));
       }
     }
     if (camDragPid !== e.pointerId) return;
@@ -1410,8 +1617,7 @@ export function startVerdantia3D(ui) {
       const rgtX = Math.cos(camYaw), rgtZ = -Math.sin(camYaw);
       const mx = fwdX * (-iy) + rgtX * ix, mz = fwdZ * (-iy) + rgtZ * ix;
       const spd = st.spd * (player.dashTimer > 0 ? 2.6 : 1);
-      player.x = clamp(player.x + mx * spd * dt, 128, WORLD_W - 128);
-      player.y = clamp(player.y + mz * spd * dt, 128, WORLD_H - 128);
+      moveWithCollisions(player, mx * spd * dt, mz * spd * dt, PLAYER_R, false);
       // Smooth yaw interpolation
       const targetYaw = Math.atan2(mx, mz);
       let diff = targetYaw - player.yaw;
@@ -1430,7 +1636,8 @@ export function startVerdantia3D(ui) {
     if (curTile === T_LAVA && !(mount && mount.flyLava) && !(isDevAccount() && dev.god)) player.hp -= st.maxHp * 0.08 * dt;
 
     if (player.hp <= 0) {
-      player.hp = st.maxHp; player.x = 80.5 * TILE; player.y = 80.5 * TILE;
+      player.hp = st.maxHp; player.x = 80.5 * TILE; player.y = 82.6 * TILE;
+      resolveCollisions(player, PLAYER_R, false);
       player.poisonTimer = 0; player.slowTimer = 0;
       ui.toast('💫 Bangkit di Desa Rimbun!');
     }
@@ -1450,7 +1657,9 @@ export function startVerdantia3D(ui) {
       if (d < aggro && d > stopR) {
         const ang = Math.atan2(player.x - e.x, player.y - e.y);
         const spd = e.spd * (e.slowTimer > 0 ? 0.55 : 1);
-        e.x += Math.sin(ang) * spd * dt; e.y += Math.cos(ang) * spd * dt; e.yaw = ang;
+        const eRad = e.spec.isBoss ? Math.min(36, (e.spec.r || 36) * 0.75) : Math.min(22, (e.spec.r || 18) * 0.75);
+        moveWithCollisions(e, Math.sin(ang) * spd * dt, Math.cos(ang) * spd * dt, eRad, !e.spec.isBoss);
+        e.yaw = ang;
       }
       if (d <= stopR + 18 && e.atkCd <= 0) {
         e.atkCd = e.spec.isBoss ? 1.15 : 1.3;
@@ -1470,8 +1679,8 @@ export function startVerdantia3D(ui) {
       const gx = target ? target.x : player.x + Math.cos(globalTime + i * 2) * 85;
       const gy = target ? target.y : player.y + Math.sin(globalTime + i * 2) * 85;
       const d = dist(al.x, al.y, gx, gy);
-      if (d > 58) { const ang = Math.atan2(gx - al.x, gy - al.y); al.x += Math.sin(ang) * al.spec.spd * dt; al.y += Math.cos(ang) * al.spec.spd * dt; al.model.root.rotation.y = ang; }
-      al.model.root.position.set(toX3(al.x), 0.05, toZ3(al.y));
+      if (d > 58) { const ang = Math.atan2(gx - al.x, gy - al.y); moveWithCollisions(al, Math.sin(ang) * al.spec.spd * dt, Math.cos(ang) * al.spec.spd * dt, 12, false); al.model.root.rotation.y = ang; }
+      al.model.root.position.set(toX3(al.x), getSurfaceY(al.x, al.y), toZ3(al.y));
       if (al.cd <= 0) {
         if (al.spec.healer) { player.hp = Math.min(st.maxHp, player.hp + 14); spawnFxRing(player.x, player.y, 1.8, '#4ade80', 0.4); al.cd = 2.5; }
         else if (target && d < 120) { damageEnemy(target, al.spec.dmg, false, 'player'); al.cd = 0.9; }
@@ -1481,7 +1690,7 @@ export function startVerdantia3D(ui) {
     for (let i = projectiles.length - 1; i >= 0; i--) {
       const pr = projectiles[i]; pr.life -= dt;
       pr.x += pr.vx * dt; pr.y += pr.vy * dt;
-      pr.mesh.position.set(toX3(pr.x), 1.15, toZ3(pr.y));
+      pr.mesh.position.set(toX3(pr.x), getSurfaceY(pr.x, pr.y) + 1.15, toZ3(pr.y));
       let hit = false;
       for (const e of [...enemies]) {
         if (dist(pr.x, pr.y, e.x, e.y) < (e.spec.r || 20) + 34) { damageEnemy(e, pr.dmg, false, 'player'); spawnFxBurst(pr.x, pr.y, pr.color, 5); hit = true; break; }
@@ -1557,13 +1766,12 @@ export function startVerdantia3D(ui) {
   }
 
   function updateVisuals(dt) {
+    const heroBaseH = getSurfaceY(player.x, player.y, !!activeMountVisual);
     if (heroModel) {
       const sc = isDevAccount() ? dev.scale : 1;
       heroModel.root.scale.setScalar(sc);
       const rideY = activeMountVisual ? 1.15 : 0;
-      const curTile = world.getTile(Math.floor(player.x / TILE), Math.floor(player.y / TILE));
-      const baseH = Math.max(-0.18, tileHeight(curTile, Math.floor(player.x / TILE), Math.floor(player.y / TILE)));
-      heroModel.root.position.set(toX3(player.x), baseH + (activeMountVisual ? Math.sin(globalTime * 4) * 0.2 + 0.35 : 0), toZ3(player.y));
+      heroModel.root.position.set(toX3(player.x), heroBaseH + (activeMountVisual ? Math.sin(globalTime * 4) * 0.16 + 0.42 : 0), toZ3(player.y));
       heroModel.root.rotation.y = player.yaw;
       heroModel.body.position.y = rideY + (player.walking ? Math.abs(Math.sin(player.walkPhase)) * 0.09 : Math.sin(globalTime * 2.6) * 0.03);
       const wp = player.walking ? Math.sin(player.walkPhase) : 0;
@@ -1583,7 +1791,9 @@ export function startVerdantia3D(ui) {
     for (const e of enemies) {
       if (!e.visual.group.visible) continue;
       const m = e.visual;
-      m.group.position.set(toX3(e.x), Math.sin(globalTime * 3.5 + e.phase) * (e.spec.isBoss ? 0.2 : 0.08) + 0.04, toZ3(e.y));
+      const eBaseH = getSurfaceY(e.x, e.y, !!e.spec.isBoss);
+      const bob = Math.abs(Math.sin(globalTime * 3.5 + e.phase)) * (e.spec.isBoss ? 0.22 : 0.08);
+      m.group.position.set(toX3(e.x), eBaseH + bob, toZ3(e.y));
       m.group.rotation.y = e.yaw;
       if (m.ring) m.ring.rotation.z += dt * 1.4;
       if (m.extraSpin) m.extraSpin.rotation.y += dt * 1.8;
@@ -1592,7 +1802,8 @@ export function startVerdantia3D(ui) {
 
     for (const pr of peers.values()) {
       const d = pr.data;
-      _v3b.set(toX3(d.x || 0), 0.05, toZ3(d.y || 0));
+      const pBaseH = getSurfaceY(d.x || 0, d.y || 0, !!pr.mountId);
+      _v3b.set(toX3(d.x || 0), pBaseH + (pr.mountId ? 0.35 : 0), toZ3(d.y || 0));
       pr.model.root.position.lerp(_v3b, 0.24);
       if (Number.isFinite(d.angle)) pr.model.root.rotation.y = d.angle;
       pr.model.root.scale.setScalar(clamp(d.scale || 1, 0.5, 3));
@@ -1623,9 +1834,17 @@ export function startVerdantia3D(ui) {
     const sx = camShake > 0 ? (Math.random() - 0.5) * camShake * 1.4 : 0;
     const sz = camShake > 0 ? (Math.random() - 0.5) * camShake * 1.4 : 0;
     camShake = Math.max(0, camShake - dt * 1.6);
-    camera.position.set(px + Math.sin(camYaw) * hDist + sx, vDist + 1.45, pz + Math.cos(camYaw) * hDist + sz);
-    camera.lookAt(px, 1.38, pz);
-    if (gfx.shadows) { sunLight.position.set(px + 20, 36, pz + 16); sunLight.target.position.set(px, 0, pz); }
+    const camX = px + Math.sin(camYaw) * hDist + sx;
+    const camZ = pz + Math.cos(camYaw) * hDist + sz;
+    const camGround = Math.max(
+      getTerrainHeight(fromX3(camX), fromZ3(camZ)),
+      getTerrainHeight(fromX3((px + camX) * 0.5), fromZ3((pz + camZ) * 0.5)),
+      -0.15
+    );
+    const camY = Math.max(heroBaseH + vDist + 1.45, camGround + 1.05);
+    camera.position.set(camX, camY, camZ);
+    camera.lookAt(px, heroBaseH + 1.38, pz);
+    if (gfx.shadows) { sunLight.position.set(px + 20, heroBaseH + 36, pz + 16); sunLight.target.position.set(px, heroBaseH, pz); }
   }
 
   function getHudSnapshot() {
@@ -1655,12 +1874,14 @@ export function startVerdantia3D(ui) {
     fxOverlay.width = window.innerWidth; fxOverlay.height = window.innerHeight;
   });
 
+  resolveCollisions(player, PLAYER_R, false);
   scheduleChunks(true);
   updateVisibilityCulling();
   requestAnimationFrame(frame);
 
   return {
     D, world, getState: () => gs, getPlayer: () => player, getDev: () => dev, isDevAccount, calcStats,
+    getTerrainHeight, resolveCollisions, moveWithCollisions,
     getMapPeers: () => {
       const m = new Map();
       for (const p of mapPeers) m.set(p.id, p);
@@ -1672,6 +1893,7 @@ export function startVerdantia3D(ui) {
     setGfxPreset: (k) => { applyGfxPreset(k); scheduleChunks(true); updateVisibilityCulling(); },
     startGame(name, cloak, room = 'PUBLIK') {
       audio.unlock(); if (name) gs.name = name; if (cloak) gs.cloak = cloak;
+      resolveCollisions(player, PLAYER_R, false);
       started = true; paused = false; rebuildHeroVisual(); scheduleChunks(true); updateVisibilityCulling();
       connectWs(room); saveProgress(!!authToken);
     },
@@ -1729,6 +1951,7 @@ export function startVerdantia3D(ui) {
     },
     teleport: (wx, wy) => {
       player.x = clamp(wx, 192, WORLD_W - 192); player.y = clamp(wy, 192, WORLD_H - 192);
+      resolveCollisions(player, PLAYER_R, false);
       lastChunkKey = ''; scheduleChunks(true); updateVisibilityCulling();
       spawnFxPillar(player.x, player.y, 2.2, '#38bdf8', 0.6);
     },
