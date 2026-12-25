@@ -5,8 +5,12 @@
 > **3D Reference Gallery:** `https://bisma1821.tail5d542c.ts.net/game3d/refs/`  
 > **Directory:** `/root/verdantia-3d/` *(100% terpisah dari `/root/openworld-game/` / `/game`)*  
 > **Port:** `127.0.0.1:8094` (`verdantia-3d.service`)  
-> **PWA Cache:** `verdantia3d-pwa-v28`  
+> **PWA Cache:** `verdantia3d-pwa-v29`  
 > **Last Updated:** `2026-12-25` (UTC)
+
+## Pembaruan v29 (`2026-12-25`, `fd431ff1-efda-406b-b5ac-584cbe4b3688`)
+- **Fix Tuntas Garis Hitam Diagonal Berulang di Rumput & Air (`models-3d.js`, `engine-3d.js`, `sw.js`):**
+  - Menemukan akar penyebab pasti: formula deterministik linear `(i * 37 + 13) % 128, (i * 59 + 17) % 128` di `getTerrainTex()` (dan `19/29` di `getWaterTex()`) membentuk kisi diagonal 45° matematis (`(37+59)*i mod 128`). Mengganti keduanya dengan PRNG isotropik sejati (`mulberry32`) + wrapping halus di keempat tepi sehingga 0% garis diagonal, sekaligus mengganti `BasicShadowMap` di preset `Seimbang` menjadi `PCFShadowMap`. Cache PWA: **`verdantia3d-pwa-v29`**.
 
 ## Pembaruan v28 (`2026-12-25`, `fd431ff1-efda-406b-b5ac-584cbe4b3688`)
 1. **8 Companion Pet Permanen 3D + Bonus Pasif + Sinkronisasi Multiplayer (`game-data.js`, `models-3d.js`, `engine-3d.js`, `server.js`, `index.html`):**

@@ -510,7 +510,7 @@ export function startVerdantia3D(ui) {
     renderer.toneMapping = gfxKey === 'high' ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
     renderer.toneMappingExposure = gfxKey === 'high' ? 1.04 : 1.0;
     renderer.shadowMap.enabled = gfx.shadows;
-    renderer.shadowMap.type = gfxKey === 'high' ? THREE.PCFSoftShadowMap : THREE.BasicShadowMap;
+    renderer.shadowMap.type = gfxKey === 'high' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     sunLight.castShadow = gfx.shadows;
     if (sunLight.shadow.mapSize.width !== gfx.shadowSize) {
       sunLight.shadow.mapSize.set(gfx.shadowSize, gfx.shadowSize);

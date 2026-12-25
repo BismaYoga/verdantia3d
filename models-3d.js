@@ -149,10 +149,10 @@ function getCraterTex(base = '#a78bfa') {
 }
 
 export function getWaterTex() {
-  const t = makeTex('water_caustic_v1', 64, (ctx, s) => {
+  const t = makeTex('water_caustic_v2', 64, (ctx, s) => {
     ctx.fillStyle = '#0ea5e9';
     ctx.fillRect(0, 0, s, s);
-    // Soft wave bands + sparkling caustic highlights (tileable!)
+    // Soft wave bands + organically scattered caustic highlights (tileable, zero lattice!)
     ctx.strokeStyle = 'rgba(224,242,254,0.42)';
     ctx.lineWidth = 2.2;
     for (let y = 6; y < s; y += 16) {
@@ -163,10 +163,17 @@ export function getWaterTex() {
       }
       ctx.stroke();
     }
+    let seed = 0x51a7c3;
+    const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let z = Math.imul(seed ^ (seed >>> 15), 1 | seed); z ^= z + Math.imul(z ^ (z >>> 7), 61 | z); return ((z ^ (z >>> 14)) >>> 0) / 4294967296; };
     ctx.fillStyle = 'rgba(255,255,255,0.26)';
-    for (let i = 0; i < 14; i++) {
-      const rx = (i * 19 + 5) % s, ry = (i * 29 + 7) % s;
-      ctx.beginPath(); ctx.ellipse(rx, ry, 4.5, 1.8, 0.3, 0, Math.PI * 2); ctx.fill();
+    for (let i = 0; i < 16; i++) {
+      const rx = rnd() * s, ry = rnd() * s, rw = 3 + rnd() * 3, rh = 1.4 + rnd() * 1.1;
+      for (const ox of [-s, 0, s]) for (const oy of [-s, 0, s]) {
+        const px = rx + ox, py = ry + oy;
+        if (px > -rw && px < s + rw && py > -rh && py < s + rh) {
+          ctx.beginPath(); ctx.ellipse(px, py, rw, rh, 0.25, 0, Math.PI * 2); ctx.fill();
+        }
+      }
     }
   });
   t.repeat.set(4, 4);
@@ -174,16 +181,19 @@ export function getWaterTex() {
 }
 
 export function getTerrainTex() {
-  const t = makeTex('terrain_detail_v2', 128, (ctx, s) => {
-    // Seamless border-free organic micro-grain (ZERO dark strokes or grid edge lines!)
-    ctx.fillStyle = '#f8f8f8';
+  const t = makeTex('terrain_detail_v3', 128, (ctx, s) => {
+    // True PRNG (mulberry32) isotropic organic grain — ZERO diagonal lattice / straight lines!
+    ctx.fillStyle = '#f9f9f9';
     ctx.fillRect(0, 0, s, s);
-    for (let i = 0; i < 190; i++) {
-      const x = (i * 37 + 13) % s;
-      const y = (i * 59 + 17) % s;
-      const r = 1.6 + (i % 4) * 0.9;
-      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.22)' : 'rgba(20,40,20,0.045)';
-      // Wrap across edges so tile boundaries are 100% invisible!
+    let seed = 0x9e3779b9;
+    const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let z = Math.imul(seed ^ (seed >>> 15), 1 | seed); z ^= z + Math.imul(z ^ (z >>> 7), 61 | z); return ((z ^ (z >>> 14)) >>> 0) / 4294967296; };
+    for (let i = 0; i < 240; i++) {
+      const x = rnd() * s;
+      const y = rnd() * s;
+      const r = 1.8 + rnd() * 3.2;
+      const bright = rnd() > 0.45;
+      ctx.fillStyle = bright ? 'rgba(255,255,255,0.18)' : 'rgba(20,50,24,0.032)';
+      // Wrap across all 4 edges so tiling is 100% seamless
       for (const ox of [-s, 0, s]) {
         for (const oy of [-s, 0, s]) {
           const px = x + ox, py = y + oy;
