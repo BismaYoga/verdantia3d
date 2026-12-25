@@ -137,9 +137,9 @@
   .bchip.active { background: #14b8a6; color: #042f2e; }
 
   #toast { position: fixed; top: 116px; left: 50%; transform: translateX(-50%); background: rgba(9,17,26,0.92); border: 1px solid var(--accent); padding: 7px 15px; border-radius: 999px; font-size: 12.5px; font-weight: 700; z-index: 60; display: none; white-space: nowrap; box-shadow: 0 8px 28px rgba(0,0,0,0.45); }
-  #realm-banner { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; z-index: 55; pointer-events: none; background: radial-gradient(circle, rgba(255,255,255,0.18), rgba(7,16,20,0.75)); }
-  #realm-banner h2 { margin: 8px 0 4px; font-size: 30px; letter-spacing: 2px; text-shadow: 0 4px 18px #000; }
-  #realm-banner p { margin: 0; color: #fde047; font-weight: 700; font-size: 14px; }
+  #realm-banner { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; text-align: center; padding: 18px; z-index: 55; pointer-events: none; background: radial-gradient(circle, rgba(255,255,255,0.18), rgba(7,16,20,0.75)); }
+  #realm-banner h2 { margin: 8px 0 4px; font-size: 28px; letter-spacing: 1.5px; text-shadow: 0 4px 18px #000; }
+  #realm-banner p { margin: 0; color: #fde047; font-weight: 700; font-size: 14px; max-width: 90vw; line-height: 1.45; text-shadow: 0 2px 8px #000; }
 
   /* Modals */
   #modal-wrap { position: fixed; inset: 0; background: rgba(4,10,16,0.68); backdrop-filter: blur(5px); display: none; align-items: center; justify-content: center; padding: 12px; z-index: 50; }
@@ -221,6 +221,7 @@
   <div id="boss-bar" class="hud-box">
     <div class="bt"><span id="bb-name">BOSS</span><span id="bb-hp">0 / 0</span></div>
     <div class="bar bar-hp"><i id="bb-fill" style="width:100%"></i></div>
+    <div id="bb-sub" style="font-size:10px;color:#cbd5e1;margin-top:3px;display:flex;justify-content:space-between;gap:6px;"></div>
   </div>
 
   <div id="hud-tr">
@@ -299,10 +300,12 @@ function toast(msg) {
   const el = $('toast'); el.textContent = msg; el.style.display = 'block';
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.style.display = 'none'; }, 2400);
 }
+let realmBannerTimer = null;
 function showRealmBanner(icon, title, sub) {
   $('rb-icon').textContent = icon; $('rb-title').textContent = title; $('rb-sub').textContent = sub;
   $('realm-banner').style.display = 'flex';
-  setTimeout(() => { $('realm-banner').style.display = 'none'; }, 2700);
+  clearTimeout(realmBannerTimer);
+  realmBannerTimer = setTimeout(() => { $('realm-banner').style.display = 'none'; }, 3400);
 }
 
 let selectedSpellSlot = 0, selectedSpellCat = 'all', selectedShopTab = 'weapon', selectedMapTab = 'bosses';
@@ -345,9 +348,13 @@ const ui = {
 
     if (s.nearBoss) {
       $('boss-bar').style.display = 'block';
-      $('bb-name').textContent = `👑 ${s.nearBoss.label} (Lv.${s.nearBoss.level})`;
+      const phaseTag = s.nearBoss.enraged ? ' · 🔥 AMUK' : '';
+      const castTag = s.nearBoss.castLabel ? ` · ⚡ ${s.nearBoss.castLabel}` : '';
+      $('bb-name').textContent = `👑 ${s.nearBoss.label} (Lv.${s.nearBoss.level})${phaseTag}${castTag}`;
       $('bb-hp').textContent = `${s.nearBoss.hp.toLocaleString()} / ${s.nearBoss.maxHp.toLocaleString()}`;
       $('bb-fill').style.width = `${(s.nearBoss.hp / Math.max(1, s.nearBoss.maxHp)) * 100}%`;
+      const drops = [s.nearBoss.dropSkill, s.nearBoss.dropWeapon].filter(Boolean).join(' · ');
+      $('bb-sub').textContent = drops ? `🎁 Drop: ${drops}` : '';
     } else $('boss-bar').style.display = 'none';
   },
 };

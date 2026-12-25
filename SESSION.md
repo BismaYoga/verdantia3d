@@ -5,8 +5,17 @@
 > **3D Reference Gallery:** `https://bisma1821.tail5d542c.ts.net/game3d/refs/`  
 > **Directory:** `/root/verdantia-3d/` *(100% terpisah dari `/root/openworld-game/` / `/game`)*  
 > **Port:** `127.0.0.1:8094` (`verdantia-3d.service`)  
-> **PWA Cache:** `verdantia3d-pwa-v12`  
+> **PWA Cache:** `verdantia3d-pwa-v13`  
 > **Last Updated:** `2026-12-25` (UTC)
+
+## Pembaruan v13 (`2026-12-25`, `fd431ff1-efda-406b-b5ac-584cbe4b3688`)
+1. **Jurus Khusus Boss 3D & Fase Amuk (`🔥 AMUK`) Tersinkron Multiplayer (`server.js`, `engine-3d.js`, `index.html`):**
+   - Seluruh boss kini aktif mengeluarkan **6 pola jurus 3D** secara periodik (tersinkron `boss_cast` & `boss_enrage` ke semua pemain): `pillar_barrage` (telegraph lingkaran bahaya → pilar langit), `shockwave_slam` (gelombang kejut AoE), `nova_burst` (proyektil 360° yang bisa dihindari), `cone_volley` (rentetan proyektil kipas), `vortex_poison` (zona racun/void persisten + slow & DoT `☠️ RACUN`), dan `charge_rush` (terjangan cepat).
+   - Di bawah `50%` HP, boss masuk **Fase 2 `🔥 AMUK`** (`+35% DMG`, cooldown jurus lebih cepat). Bar HP Boss menampilkan status `🔥 AMUK`, nama jurus aktif `⚡ ...`, serta pratinjau `🎁 Drop: [Jurus] · [Senjata]`.
+2. **Jaminan 100% Drop Jurus Khusus & Senjata Khusus untuk Semua 51 Boss (`game-data.js`, `engine-3d.js`):**
+   - Menambahkan **12 Senjata Khusus Boss baru** (s.d. `Pedang Maharaja Naga` ATK 680) dan peta `BOSS_WEAPON_DROP` untuk **51/51 boss**.
+   - Mengalahkan boss kini **100% pasti** membuka **Jurus Khusus Boss** (langsung siap pasang di `✨ Sihir → 👑 Boss`), menjatuhkan **Senjata Khusus Boss** ke `🎒 Tas`, menampilkan **Banner Kemenangan Boss** lengkap berisi semua hadiah, dan langsung menyimpannya ke Cloud Save.
+   - Cache PWA dinaikkan ke **`verdantia3d-pwa-v13`**.
 
 ## Pembaruan v12 (`2026-12-25`, `fd431ff1-efda-406b-b5ac-584cbe4b3688`)
 - **Minimap Berputar Mengikuti Arah Kamera (`engine-3d.js`, `sw.js`):**

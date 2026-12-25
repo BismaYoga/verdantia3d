@@ -235,6 +235,9 @@ function createServerEnemy(room, type, x, y, level, altarId = null, forcedId = n
     isBoss,
     altarId: altarId || null,
     slowUntil: 0,
+    enraged: false,
+    nextCastAt: Date.now() + 2600,
+    castIndex: 0,
     lastNearPlayerAt: Date.now(),
     attackers: new Set(),
   };
@@ -253,6 +256,7 @@ function publicEnemySummary(e) {
     hp: Math.max(0, Math.round(e.hp)),
     maxHp: e.maxHp,
     isBoss: e.isBoss,
+    enraged: !!e.enraged,
     altarId: e.altarId || undefined,
   };
 }
@@ -1017,6 +1021,71 @@ setInterval(() => {
           }
           if (e.hp < e.maxHp) e.hp = Math.min(e.maxHp, Math.round(e.hp + e.maxHp * 0.04 * dt));
           continue;
+        }
+        // Phase 2 Enrage (< 50% HP)
+        if (!e.enraged && e.hp <= e.maxHp * 0.5) {
+          e.enraged = true;
+          broadcastNearby(room, e.x, e.y, { type: 'boss_enrage', id: e.id, bossType: e.type, x: Math.round(e.x), y: Math.round(e.y) });
+        }
+        // Authoritative Boss Special Skill Casts (6 patterns synced to all players in AOI!)
+        if (now >= (e.nextCastAt || 0)) {
+          const spec = GAME_DATA.ENEMY_TYPES[e.type] || {};
+          const skId = GAME_DATA.BOSS_SKILL_BY_TYPE[e.type] || spec.dropSkill;
+          const sp = skId ? GAME_DATA.SPELLS[skId] : null;
+          const aim = sp ? sp.aim : 'ground';
+          const basePatterns = aim === 'self'
+            ? ['nova_burst', 'shockwave_slam', 'pillar_barrage']
+            : aim === 'dash'
+              ? ['charge_rush', 'shockwave_slam', 'cone_volley']
+              : aim === 'cone' || aim === 'line'
+                ? ['cone_volley', 'nova_burst', 'pillar_barrage']
+                : ['pillar_barrage', 'vortex_poison', 'shockwave_slam'];
+          const pattern = basePatterns[e.castIndex % basePatterns.length];
+          e.castIndex = (e.castIndex || 0) + 1;
+          e.nextCastAt = now + (e.enraged ? 2600 + Math.random() * 900 : 3800 + Math.random() * 1100);
+
+          const ang = Math.atan2(bestP.x - e.x, bestP.y - e.y);
+          e.yaw = ang;
+          const color = (sp && sp.color) || spec.accent || '#f97316';
+          const skillName = (sp && sp.name) || 'Jurus Boss';
+          const castDmg = Math.round(e.dmg * (e.enraged ? 1.35 : 1.0));
+          const targets = [];
+          if (pattern === 'pillar_barrage') {
+            const cnt = e.enraged ? 5 : 3;
+            for (let ti = 0; ti < cnt; ti++) {
+              const a2 = Math.random() * Math.PI * 2;
+              const rr = ti === 0 ? 0 : (75 + Math.random() * 155);
+              targets.push({ x: Math.round(bestP.x + Math.cos(a2) * rr), y: Math.round(bestP.y + Math.sin(a2) * rr) });
+            }
+          } else if (pattern === 'charge_rush') {
+            const dashD = Math.min(260, Math.max(120, bestD));
+            let dx = e.x + Math.sin(ang) * dashD, dy = e.y + Math.cos(ang) * dashD;
+            if (Math.hypot(dx - e.homeX, dy - e.homeY) > 540) {
+              const ha = Math.atan2(dy - e.homeY, dx - e.homeX);
+              dx = e.homeX + Math.cos(ha) * 520; dy = e.homeY + Math.sin(ha) * 520;
+            }
+            if (Math.hypot(dx - vCx, dy - vCy) >= villageSafeR + 40) { e.x = Math.round(dx); e.y = Math.round(dy); }
+            targets.push({ x: Math.round(e.x), y: Math.round(e.y) });
+          }
+          broadcastNearby(room, e.x, e.y, {
+            type: 'boss_cast',
+            id: e.id,
+            bossType: e.type,
+            skillName,
+            pattern,
+            color,
+            x: Math.round(e.x),
+            y: Math.round(e.y),
+            tx: Math.round(bestP.x),
+            ty: Math.round(bestP.y),
+            angle: Number(ang.toFixed(2)),
+            radius: pattern === 'shockwave_slam' ? (e.enraged ? 265 : 225) : 135,
+            count: pattern === 'nova_burst' ? (e.enraged ? 14 : 10) : (e.enraged ? 7 : 5),
+            dmg: castDmg,
+            enraged: e.enraged,
+            poison: !!(spec.poisonPct || e.type === 'boss_venom'),
+            targets,
+          });
         }
       }
 

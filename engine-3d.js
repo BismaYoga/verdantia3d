@@ -16,7 +16,7 @@ const {
   T_SAKURA, T_PETAL_PATH, T_CRYSTAL, T_UNDERSEA, T_GALAXY, T_DRAGON_FLOOR,
   BIOME_NAMES, REALM_TRANSITIONS, MOUNTS, MOUNT_ORDER, CLOAK_COLORS,
   SPELLS, SPELL_ORDER, BOSS_SKILL_BY_TYPE,
-  PARTS, ITEMS, ENEMY_TYPES, ENEMY_WEAPON_DROP,
+  PARTS, ITEMS, ENEMY_TYPES, ENEMY_WEAPON_DROP, BOSS_WEAPON_DROP,
   STRUCT_TYPES, SUMMON_TYPES, BOSS_ALTAR_SPECS,
   rollGearLoot, rollPartLoot, getItem,
   NOTE, BGM_TRACKS, BOSS_BGM_MAP,
@@ -1023,11 +1023,110 @@ export function startVerdantia3D(ui) {
   }
 
   /* =========================================================
-     ENEMIES, ALLIES & 3D FX POOL (Server-Synced Co-op + Offline Fallback)
+     ENEMIES, BOSS SPECIAL SKILLS, ALLIES & 3D FX POOL
      ========================================================= */
   const enemies = [], allies = [], fxList = [], projectiles = [];
+  const enemyProjectiles = [], bossTelegraphs = [], bossZones = [];
   const enemiesById = new Map();
   let nextEid = 1;
+
+  function damageLocalPlayer(rawDmg, isBossHit = false, applyPoison = false) {
+    if (isDevAccount() && dev.god) return;
+    const st = calcStats();
+    let dmg = Math.max(1, Math.round(rawDmg * (100 / (100 + st.def * 2.2))));
+    if (Math.random() < st.block) dmg = Math.round(dmg * 0.45);
+    if (player.shieldHp > 0) { const abs = Math.min(player.shieldHp, dmg); player.shieldHp -= abs; dmg -= abs; }
+    if (dmg > 0) {
+      player.hp -= dmg;
+      camShake = Math.max(camShake, isBossHit ? 0.34 : 0.14);
+      spawnFloatText(player.x, player.y, `-${dmg}`, '#f87171');
+    }
+    if (applyPoison) {
+      player.poisonTimer = Math.max(player.poisonTimer, 4.0);
+      player.poisonTick = 0.65;
+    }
+  }
+
+  function spawnBossTelegraph(x, y, radiusPx, color, delay, dmg, poison = false, kind = 'pillar') {
+    const r3 = Math.max(1.4, radiusPx * UNIT_SCALE);
+    const mesh = new THREE.Mesh(
+      getGeo('b_tel_ring', () => new THREE.RingGeometry(0.18, 1.0, 24)),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false })
+    );
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(toX3(x), getSurfaceY(x, y) + 0.14, toZ3(y));
+    mesh.scale.setScalar(r3);
+    fxGroup.add(mesh);
+    bossTelegraphs.push({ mesh, x, y, radiusPx, r3, color, life: delay, maxLife: delay, dmg, poison, kind });
+  }
+
+  function spawnBossZone(x, y, radiusPx, color, dur, tickDmg, poison = true) {
+    const r3 = Math.max(1.6, radiusPx * UNIT_SCALE);
+    const mesh = new THREE.Mesh(
+      getGeo('b_zone_ring', () => new THREE.RingGeometry(0.1, 1.0, 24)),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false })
+    );
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(toX3(x), getSurfaceY(x, y) + 0.12, toZ3(y));
+    mesh.scale.setScalar(r3);
+    fxGroup.add(mesh);
+    bossZones.push({ mesh, x, y, radiusPx, color, life: dur, maxLife: dur, tick: 0.35, dmg: tickDmg, poison });
+  }
+
+  function spawnEnemyProjectile(x, y, vx, vy, color, dmg, poison = false, life = 1.8) {
+    if (enemyProjectiles.length > 72) return;
+    const mesh = new THREE.Mesh(getGeo('e_proj_orb', () => new THREE.SphereGeometry(0.42, 8, 6)), basicMat(color));
+    mesh.position.set(toX3(x), getSurfaceY(x, y) + 1.15, toZ3(y));
+    fxGroup.add(mesh);
+    enemyProjectiles.push({ mesh, x, y, vx, vy, color, dmg, poison, life });
+  }
+
+  function executeBossCast(cast) {
+    const e = enemiesById.get(cast.id) || enemies.find(en => en.spec.isBoss && en.type === cast.bossType);
+    if (e) {
+      e.castLabel = cast.skillName || 'Jurus Boss';
+      e.castLabelTimer = 2.6;
+      if (cast.enraged) e.enraged = true;
+    }
+    const bx = Number.isFinite(cast.x) ? cast.x : (e ? e.x : player.x);
+    const by = Number.isFinite(cast.y) ? cast.y : (e ? e.y : player.y);
+    const col = cast.color || '#f97316';
+    const dmg = Math.max(1, cast.dmg || (e ? e.dmg : 40));
+    spawnFloatText(bx, by, `⚡ ${cast.skillName || 'JURUS BOSS'}!`, col);
+    audio.sfxTone(210, 0.22, 'sawtooth', 0.14, 95);
+
+    if (cast.pattern === 'pillar_barrage') {
+      const pts = Array.isArray(cast.targets) && cast.targets.length ? cast.targets : [{ x: cast.tx || player.x, y: cast.ty || player.y }];
+      for (const pt of pts) spawnBossTelegraph(pt.x, pt.y, cast.radius || 130, col, 0.85, Math.round(dmg * 1.35), !!cast.poison, 'pillar');
+    } else if (cast.pattern === 'shockwave_slam') {
+      spawnBossTelegraph(bx, by, cast.radius || 230, col, 0.88, Math.round(dmg * 1.45), !!cast.poison, 'slam');
+    } else if (cast.pattern === 'nova_burst') {
+      const cnt = cast.count || 10;
+      spawnFxRing(bx, by, 3.8, col, 0.45);
+      for (let i = 0; i < cnt; i++) {
+        const a = (i / cnt) * Math.PI * 2 + (cast.angle || 0);
+        spawnEnemyProjectile(bx, by, Math.sin(a) * 340, Math.cos(a) * 340, col, Math.round(dmg * 1.05), !!cast.poison, 1.9);
+      }
+    } else if (cast.pattern === 'cone_volley') {
+      const cnt = cast.count || 5;
+      const baseA = Number.isFinite(cast.angle) ? cast.angle : Math.atan2((cast.tx || player.x) - bx, (cast.ty || player.y) - by);
+      spawnFxRing(bx, by, 2.8, col, 0.35);
+      for (let i = 0; i < cnt; i++) {
+        const off = cnt === 1 ? 0 : ((i / (cnt - 1)) - 0.5) * 0.95;
+        const a = baseA + off;
+        spawnEnemyProjectile(bx, by, Math.sin(a) * 390, Math.cos(a) * 390, col, Math.round(dmg * 1.1), !!cast.poison, 1.75);
+      }
+    } else if (cast.pattern === 'vortex_poison') {
+      const tx = Number.isFinite(cast.tx) ? cast.tx : player.x;
+      const ty = Number.isFinite(cast.ty) ? cast.ty : player.y;
+      spawnFxPillar(tx, ty, 2.4, col, 0.7);
+      spawnBossZone(tx, ty, cast.radius || 150, col, 4.2, Math.round(dmg * 0.45), true);
+    } else if (cast.pattern === 'charge_rush') {
+      const end = (Array.isArray(cast.targets) && cast.targets[0]) || { x: cast.tx || player.x, y: cast.ty || player.y };
+      spawnFxBurst(bx, by, col, 8);
+      spawnBossTelegraph(end.x, end.y, 145, col, 0.55, Math.round(dmg * 1.35), !!cast.poison, 'slam');
+    }
+  }
 
   function spawnEnemy(type, x, y, level, altarId = null, netSpec = null) {
     const spec = ENEMY_TYPES[type] || ENEMY_TYPES.slime;
@@ -1040,6 +1139,7 @@ export function startVerdantia3D(ui) {
     const e = {
       id, net: !!netSpec, type, spec, level, x, y, targetX: x, targetY: y, targetYaw: netSpec?.yaw || 0,
       hp, maxHp, dmg, spd: spec.spd || 80, atkCd: randRange(0.4, 1.0), slowTimer: 0,
+      enraged: !!(netSpec && netSpec.enraged), castLabel: '', castLabelTimer: 0, localCastCd: 3.0, localCastIdx: 0,
       altarId, visual, yaw: netSpec?.yaw || 0, phase: Math.random() * Math.PI * 2,
     };
     if (!spec.isBoss) resolveCollisions(e, Math.min(24, (spec.r || 18) * 0.75), true);
@@ -1065,6 +1165,7 @@ export function startVerdantia3D(ui) {
       if (Number.isFinite(se.yaw)) e.targetYaw = se.yaw;
       if (Number.isFinite(se.hp)) e.hp = se.hp;
       if (Number.isFinite(se.maxHp)) e.maxHp = se.maxHp;
+      if (se.enraged) e.enraged = true;
     }
     return e;
   }
@@ -1168,31 +1269,62 @@ export function startVerdantia3D(ui) {
     if (altarId) { const al = world.bossAltars.find(a => a.id === altarId); if (al) al.cd = 6; }
     if (!participated) return;
 
+    gs.bag = gs.bag || {};
+    gs.parts = gs.parts || {};
+    gs.unlockedSpells = Array.isArray(gs.unlockedSpells) ? gs.unlockedSpells : [];
+    gs.unlockedMounts = Array.isArray(gs.unlockedMounts) ? gs.unlockedMounts : [];
+
     gs.xp += spec.xp || 20; gs.coins += spec.coins || 10;
     if (type.includes('golem') || type.includes('crab')) gs.ore += 2;
     if (type.includes('treant') || type.includes('boar')) gs.wood += 2;
 
-    const sigW = ENEMY_WEAPON_DROP[type];
-    if (sigW && ITEMS[sigW]) {
-      if (!gs.bag[sigW] || Math.random() < 0.35) { gs.bag[sigW] = (gs.bag[sigW] || 0) + 1; ui.toast(`🎁 Drop: ${ITEMS[sigW].icon} ${ITEMS[sigW].name}!`); }
-    } else {
-      const luck = ((gs.upgrades?.luck || 1) - 1) * 0.04;
-      const gId = rollGearLoot(type, luck);
-      if (gId && ITEMS[gId]) { gs.bag[gId] = (gs.bag[gId] || 0) + 1; ui.toast(`🎒 Loot: ${ITEMS[gId].icon} ${ITEMS[gId].name}`); }
-      const pId = rollPartLoot(type, luck);
-      if (pId && PARTS[pId]) gs.parts[pId] = (gs.parts[pId] || 0) + 1;
-    }
-
     if (spec.isBoss) {
       if (type === 'boss') gs.bossDefeated = true;
+      const rewardParts = [];
+
+      // 1. 100% Guaranteed Boss Special Skill Unlock!
       const sk = BOSS_SKILL_BY_TYPE[type] || spec.dropSkill;
-      if (sk && SPELLS[sk] && !gs.unlockedSpells.includes(sk)) { gs.unlockedSpells.push(sk); ui.toast(`👑 Jurus Boss: ${SPELLS[sk].icon} ${SPELLS[sk].name}!`); }
-      if (spec.mountDrop && MOUNTS[spec.mountDrop] && !gs.unlockedMounts.includes(spec.mountDrop)) {
-        gs.unlockedMounts.push(spec.mountDrop); ui.toast(`🎉 Mount Baru: ${MOUNTS[spec.mountDrop].icon} ${MOUNTS[spec.mountDrop].name}!`);
-      } else if (killerName) {
-        ui.toast(`🏆 ${spec.label} dikalahkan! (${killerName})`);
+      if (sk && SPELLS[sk]) {
+        const isNewSkill = !gs.unlockedSpells.includes(sk);
+        if (isNewSkill) gs.unlockedSpells.push(sk);
+        rewardParts.push(`${isNewSkill ? '👑 Jurus Baru' : '👑 Jurus'}: ${SPELLS[sk].icon} ${SPELLS[sk].name}`);
       }
-      audio.sfxTone(523, 0.25, 'triangle', 0.2, 1046);
+
+      // 2. 100% Guaranteed Boss Special Signature Weapon Drop!
+      const bossW = BOSS_WEAPON_DROP[type];
+      if (bossW && ITEMS[bossW]) {
+        gs.bag[bossW] = (gs.bag[bossW] || 0) + 1;
+        rewardParts.push(`⚔️ Senjata: ${ITEMS[bossW].icon} ${ITEMS[bossW].name}`);
+      }
+
+      // 3. Bonus Gear & Forge Parts from Boss Loot Table
+      const luck = ((gs.upgrades?.luck || 1) - 1) * 0.04;
+      const gId = rollGearLoot(type, luck);
+      if (gId && ITEMS[gId] && gId !== bossW) gs.bag[gId] = (gs.bag[gId] || 0) + 1;
+      const pId = rollPartLoot(type, luck);
+      if (pId && PARTS[pId]) gs.parts[pId] = (gs.parts[pId] || 0) + 1;
+
+      // 4. Mount Drop (Lv.1200 / Lv.1400 / Lv.1600)
+      if (spec.mountDrop && MOUNTS[spec.mountDrop]) {
+        if (!gs.unlockedMounts.includes(spec.mountDrop)) gs.unlockedMounts.push(spec.mountDrop);
+        rewardParts.push(`🐉 Mount: ${MOUNTS[spec.mountDrop].icon} ${MOUNTS[spec.mountDrop].name}`);
+      }
+
+      const subMsg = rewardParts.length ? rewardParts.join(' · ') : `Dikalahkan${killerName ? ' oleh ' + killerName : ''}!`;
+      ui.showRealmBanner('🏆', `${spec.label} DIKALAHKAN!`, subMsg);
+      ui.toast(`🎁 ${subMsg}`);
+      audio.sfxTone(523, 0.28, 'triangle', 0.22, 1046);
+    } else {
+      const sigW = ENEMY_WEAPON_DROP[type];
+      if (sigW && ITEMS[sigW]) {
+        if (!gs.bag[sigW] || Math.random() < 0.35) { gs.bag[sigW] = (gs.bag[sigW] || 0) + 1; ui.toast(`🎁 Drop: ${ITEMS[sigW].icon} ${ITEMS[sigW].name}!`); }
+      } else {
+        const luck = ((gs.upgrades?.luck || 1) - 1) * 0.04;
+        const gId = rollGearLoot(type, luck);
+        if (gId && ITEMS[gId]) { gs.bag[gId] = (gs.bag[gId] || 0) + 1; ui.toast(`🎒 Loot: ${ITEMS[gId].icon} ${ITEMS[gId].name}`); }
+        const pId = rollPartLoot(type, luck);
+        if (pId && PARTS[pId]) gs.parts[pId] = (gs.parts[pId] || 0) + 1;
+      }
     }
 
     let needed = calcStats().xpNeed;
@@ -1201,7 +1333,7 @@ export function startVerdantia3D(ui) {
       ui.toast(`⬆️ NAIK LEVEL ${gs.level}!`); spawnFxPillar(player.x, player.y, 2.2, '#fde047', 0.8);
       audio.sfxTone(440, 0.25, 'sine', 0.18, 880); needed = calcStats().xpNeed;
     }
-    saveProgress();
+    saveProgress(!!spec.isBoss);
   }
 
   function handleEnemyDeath(e, source) {
@@ -1552,6 +1684,15 @@ export function startVerdantia3D(ui) {
           if (e && e.spec.isBoss) {
             spawnFxPillar(e.x, e.y, 3.6, e.spec.accent || '#fde047', 1.2);
             ui.toast(`💀 ${e.spec.label} (Lv.${e.level}) disummon${m.by ? ' oleh ' + m.by : ''}!`);
+          }
+        } else if (m.type === 'boss_cast') {
+          executeBossCast(m);
+        } else if (m.type === 'boss_enrage' && m.id) {
+          const e = enemiesById.get(m.id);
+          if (e) {
+            e.enraged = true;
+            spawnFxPillar(e.x, e.y, 3.8, '#f43f5e', 0.9);
+            ui.toast(`🔥 ${e.spec.label} MEMASUKI FASE AMUK (+35% DMG)!`);
           }
         } else if (m.type === 'enemy_damaged' && m.id) {
           const e = enemiesById.get(m.id);
@@ -2019,6 +2160,18 @@ export function startVerdantia3D(ui) {
     player.healCd = Math.max(0, player.healCd - dt);
     player.swingTimer = Math.max(0, player.swingTimer - dt);
     player.slowTimer = Math.max(0, player.slowTimer - dt);
+    if (player.poisonTimer > 0) {
+      player.poisonTimer = Math.max(0, player.poisonTimer - dt);
+      player.poisonTick = (player.poisonTick || 0.65) - dt;
+      if (player.poisonTick <= 0) {
+        player.poisonTick = 0.65;
+        if (!(isDevAccount() && dev.god)) {
+          const pd = Math.max(2, Math.round(st.maxHp * 0.035));
+          player.hp -= pd;
+          spawnFloatText(player.x, player.y, `☠️ -${pd}`, '#a3e635');
+        }
+      }
+    }
     for (let i = 0; i < 3; i++) player.skillCds[i] = Math.max(0, player.skillCds[i] - dt);
     player.stamina = Math.min(player.maxStamina, player.stamina + 20 * dt);
     if (st.regen > 0) player.hp = Math.min(st.maxHp, player.hp + st.regen * dt);
@@ -2097,6 +2250,7 @@ export function startVerdantia3D(ui) {
     for (const e of [...enemies]) {
       if (e.slowTimer > 0) e.slowTimer -= dt;
       if (e.atkCd > 0) e.atkCd -= dt;
+      if (e.castLabelTimer > 0) e.castLabelTimer = Math.max(0, e.castLabelTimer - dt);
       const d = dist(e.x, e.y, player.x, player.y);
       e.visual.group.visible = d < gfx.cullDist;
       const stopR = (e.spec.r || 20) + 46;
@@ -2123,6 +2277,36 @@ export function startVerdantia3D(ui) {
           moveWithCollisions(e, Math.sin(ang) * spd * dt, Math.cos(ang) * spd * dt, eRad, true);
           e.yaw = ang;
         }
+        // Offline Boss Enrage & Special Skills fallback
+        if (e.spec.isBoss && !playerInVillage && d < aggro) {
+          if (!e.enraged && e.hp <= e.maxHp * 0.5) {
+            e.enraged = true;
+            spawnFxPillar(e.x, e.y, 3.8, '#f43f5e', 0.9);
+            ui.toast(`🔥 ${e.spec.label} MEMASUKI FASE AMUK (+35% DMG)!`);
+          }
+          e.localCastCd -= dt;
+          if (e.localCastCd <= 0) {
+            e.localCastCd = e.enraged ? randRange(2.6, 3.5) : randRange(3.8, 4.9);
+            const skId = BOSS_SKILL_BY_TYPE[e.type] || e.spec.dropSkill;
+            const sp = skId ? SPELLS[skId] : null;
+            const pats = ['pillar_barrage', 'nova_burst', 'cone_volley', 'shockwave_slam', 'vortex_poison'];
+            const pat = pats[e.localCastIdx++ % pats.length];
+            const ang = Math.atan2(player.x - e.x, player.y - e.y);
+            const targets = pat === 'pillar_barrage'
+              ? Array.from({ length: e.enraged ? 4 : 3 }, (_, idx) => {
+                  const a2 = Math.random() * Math.PI * 2, rr = idx === 0 ? 0 : randRange(75, 145);
+                  return { x: player.x + Math.cos(a2) * rr, y: player.y + Math.sin(a2) * rr };
+                })
+              : [];
+            executeBossCast({
+              id: e.id, bossType: e.type, skillName: sp ? sp.name : 'Jurus Boss', pattern: pat,
+              color: (sp && sp.color) || e.spec.accent || '#f97316', x: e.x, y: e.y, tx: player.x, ty: player.y,
+              angle: ang, radius: pat === 'shockwave_slam' ? 235 : 135, count: e.enraged ? 12 : 8,
+              dmg: Math.round(e.dmg * (e.enraged ? 1.35 : 1)), enraged: e.enraged,
+              poison: !!(e.spec.poisonPct || e.type === 'boss_venom'), targets,
+            });
+          }
+        }
         // Keep wild enemies gently separated offline too
         if (!e.spec.isBoss) {
           for (const o of enemies) {
@@ -2136,13 +2320,67 @@ export function startVerdantia3D(ui) {
         }
       }
       if (d <= stopR + 18 && e.atkCd <= 0) {
-        e.atkCd = e.spec.isBoss ? 1.15 : 1.3;
-        if (!(isDevAccount() && dev.god)) {
-          let dmg = Math.max(1, Math.round(e.dmg * (100 / (100 + st.def * 2.2))));
-          if (Math.random() < st.block) dmg = Math.round(dmg * 0.45);
-          if (player.shieldHp > 0) { const abs = Math.min(player.shieldHp, dmg); player.shieldHp -= abs; dmg -= abs; }
-          if (dmg > 0) { player.hp -= dmg; camShake = Math.max(camShake, e.spec.isBoss ? 0.32 : 0.14); spawnFloatText(player.x, player.y, `-${dmg}`, '#f87171'); }
+        e.atkCd = e.spec.isBoss ? (e.enraged ? 0.9 : 1.15) : 1.3;
+        const hitDmg = e.spec.isBoss && e.enraged ? Math.round(e.dmg * 1.35) : e.dmg;
+        damageLocalPlayer(hitDmg, !!e.spec.isBoss, !!(e.spec.poisonPct || e.type === 'scorpion' || e.type.startsWith('swamp_') || e.type === 'boss_venom'));
+      }
+    }
+
+    // Tick Boss Telegraphs (delayed ground AoE eruptions!)
+    for (let i = bossTelegraphs.length - 1; i >= 0; i--) {
+      const tg = bossTelegraphs[i];
+      tg.life -= dt;
+      const prog = 1 - Math.max(0, tg.life / tg.maxLife);
+      tg.mesh.scale.setScalar(tg.r3 * (0.45 + prog * 0.55));
+      tg.mesh.material.opacity = 0.28 + Math.sin(prog * Math.PI * 6) * 0.2 + prog * 0.35;
+      if (tg.life <= 0) {
+        fxGroup.remove(tg.mesh);
+        if (tg.mesh.material) tg.mesh.material.dispose();
+        bossTelegraphs.splice(i, 1);
+        if (tg.kind === 'pillar') spawnFxPillar(tg.x, tg.y, Math.max(1.8, tg.r3 * 0.72), tg.color, 0.7);
+        spawnFxRing(tg.x, tg.y, tg.r3, tg.color, 0.5);
+        spawnFxBurst(tg.x, tg.y, tg.color, 9);
+        audio.sfxTone(140, 0.18, 'sawtooth', 0.14, 60);
+        if (dist(player.x, player.y, tg.x, tg.y) <= tg.radiusPx + PLAYER_R) {
+          damageLocalPlayer(tg.dmg, true, tg.poison);
         }
+      }
+    }
+
+    // Tick Boss Projectiles (dodgeable 3D orbs!)
+    for (let i = enemyProjectiles.length - 1; i >= 0; i--) {
+      const ep = enemyProjectiles[i];
+      ep.life -= dt;
+      ep.x += ep.vx * dt; ep.y += ep.vy * dt;
+      ep.mesh.position.set(toX3(ep.x), getSurfaceY(ep.x, ep.y) + 1.15, toZ3(ep.y));
+      const hitP = dist(ep.x, ep.y, player.x, player.y) <= PLAYER_R + 24;
+      if (hitP) {
+        damageLocalPlayer(ep.dmg, true, ep.poison);
+        spawnFxBurst(ep.x, ep.y, ep.color, 5);
+      }
+      if (hitP || ep.life <= 0) {
+        fxGroup.remove(ep.mesh);
+        enemyProjectiles.splice(i, 1);
+      }
+    }
+
+    // Tick Persistent Boss Hazard Zones (Poison / Void pools)
+    for (let i = bossZones.length - 1; i >= 0; i--) {
+      const zn = bossZones[i];
+      zn.life -= dt; zn.tick -= dt;
+      zn.mesh.rotation.z += dt * 1.4;
+      zn.mesh.material.opacity = clamp(zn.life / zn.maxLife, 0, 1) * 0.42;
+      if (zn.tick <= 0) {
+        zn.tick = 0.65;
+        if (dist(player.x, player.y, zn.x, zn.y) <= zn.radiusPx) {
+          player.slowTimer = Math.max(player.slowTimer, 1.2);
+          damageLocalPlayer(zn.dmg, false, zn.poison);
+        }
+      }
+      if (zn.life <= 0) {
+        fxGroup.remove(zn.mesh);
+        if (zn.mesh.material) zn.mesh.material.dispose();
+        bossZones.splice(i, 1);
       }
     }
 
@@ -2380,7 +2618,18 @@ export function startVerdantia3D(ui) {
       skillCds: [...player.skillCds], spellSlots: [...gs.spellSlots], healCd: player.healCd,
       online: onlineCount, fps: fpsVal, gfxKey,
       peersList: getAllPeersList(),
-      nearBoss: nearBoss ? { label: nearBoss.spec.label, level: nearBoss.level, hp: Math.max(0, nearBoss.hp), maxHp: nearBoss.maxHp } : null,
+      nearBoss: nearBoss ? (() => {
+        const skId = BOSS_SKILL_BY_TYPE[nearBoss.type] || nearBoss.spec.dropSkill;
+        const wId = BOSS_WEAPON_DROP[nearBoss.type];
+        return {
+          label: nearBoss.spec.label, level: nearBoss.level,
+          hp: Math.max(0, nearBoss.hp), maxHp: nearBoss.maxHp,
+          enraged: !!nearBoss.enraged,
+          castLabel: nearBoss.castLabelTimer > 0 ? nearBoss.castLabel : '',
+          dropSkill: skId && SPELLS[skId] ? `${SPELLS[skId].icon} ${SPELLS[skId].name}` : '',
+          dropWeapon: wId && ITEMS[wId] ? `${ITEMS[wId].icon} ${ITEMS[wId].name}` : '',
+        };
+      })() : null,
       canInteract, isDev: isDevAccount(), stats: st,
     };
   }
