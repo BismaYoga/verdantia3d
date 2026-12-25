@@ -632,7 +632,7 @@ function handleMessage(client, text) {
   if (msg.type === 'prop_chop') {
     const idx = Number(msg.idx);
     if (!Number.isInteger(idx) || idx < 0 || idx > 30000) return;
-    room.harvestedProps.set(idx, Date.now() + 45000);
+    room.harvestedProps.set(idx, Date.now() + 25000);
     if (room.harvestedProps.size > 600) {
       const oldest = room.harvestedProps.keys().next().value;
       if (oldest !== undefined) room.harvestedProps.delete(oldest);

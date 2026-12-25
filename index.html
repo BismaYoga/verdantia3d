@@ -124,6 +124,11 @@
   #btn-heal     { width: 54px; height: 54px; right: calc(28px + var(--sar));  bottom: calc(128px + var(--sab)); background: radial-gradient(circle at 35% 30%, #22c55e, #15803d); border-color: #bbf7d0; }
   #btn-interact { width: 60px; height: 60px; right: calc(24px + var(--sar));  bottom: calc(198px + var(--sab)); background: radial-gradient(circle at 35% 30%, #34d399, #059669); border-color: #d1fae5; box-shadow: 0 0 22px rgba(52,211,153,0.78); display: none; }
   #heal-count   { position: absolute; top: 3px; right: 5px; background: #0f172a; color: #86efac; font-size: 9px; font-weight: 900; border-radius: 999px; min-width: 16px; height: 16px; display: flex; align-items: center; justify-content: center; padding: 0 3px; border: 1px solid rgba(134,239,172,0.6); pointer-events: none; }
+  /* 2D-matched Manual Skill Aiming Pad & Cancel Zone */
+  #skill-aim-pad { position: fixed; width: 118px; height: 118px; margin: -59px 0 0 -59px; border-radius: 50%; background: rgba(15,23,42,0.52); border: 2px solid rgba(254,240,138,0.85); pointer-events: none; display: none; z-index: 66; box-shadow: 0 0 24px rgba(56,189,248,0.45); }
+  #skill-aim-knob { position: absolute; left: 50%; top: 50%; width: 38px; height: 38px; margin: -19px 0 0 -19px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fef08a, #f59e0b); border: 2px solid #fff; box-shadow: 0 2px 12px rgba(0,0,0,0.5); }
+  #btn-skill-cancel { position: fixed; right: calc(24px + var(--sar)); top: calc(112px + var(--sat)); padding: 10px 14px; border-radius: 999px; background: rgba(153,27,27,0.92); border: 2px solid #fca5a5; color: #fff; font-size: 11px; font-weight: 900; letter-spacing: 0.4px; pointer-events: none; display: none; z-index: 67; box-shadow: 0 6px 24px rgba(220,38,38,0.55); transition: transform .12s, background .12s; }
+  #btn-skill-cancel.hot { transform: scale(1.14); background: #ef4444; border-color: #fff; }
 
   /* Layout editor */
   body.editing-layout #touch-controls { z-index: 70; }
@@ -260,6 +265,8 @@
     <button class="act-btn" id="btn-magic-3" data-drag="btn-magic-3"><span class="ic" id="ic-s2">💚</span><span class="lb">SIHIR 3</span><span class="cd-sweep" id="cd-2"></span></button>
     <button class="act-btn" id="btn-heal" data-drag="btn-heal"><span class="ic">🧪</span><span class="lb">RAMUAN</span><span id="heal-count">5</span><span class="cd-sweep" id="cd-pot"></span></button>
     <button class="act-btn" id="btn-interact" data-drag="btn-interact"><span class="ic">🖐️</span><span class="lb">AKSI</span></button>
+    <div id="skill-aim-pad"><div id="skill-aim-knob"></div></div>
+    <div id="btn-skill-cancel">✖ SERET KE SINI BATAL</div>
   </div>
 
   <div id="build-bar" class="hud-box"></div>
@@ -495,9 +502,63 @@ $('btn-attack').onpointerdown = fireIfNotEdit(() => game.doAttack());
 $('btn-dash').onpointerdown = fireIfNotEdit(() => game.doDash());
 $('btn-heal').onpointerdown = fireIfNotEdit(() => game.doPotion());
 $('btn-interact').onpointerdown = fireIfNotEdit(() => game.doInteract());
-$('btn-magic').onpointerdown = fireIfNotEdit(() => game.castSkillSlot(0));
-$('btn-magic-2').onpointerdown = fireIfNotEdit(() => game.castSkillSlot(1));
-$('btn-magic-3').onpointerdown = fireIfNotEdit(() => game.castSkillSlot(2));
+
+// 2D-matched Manual Skill Aiming (hold & drag SIHIR 1/2/3 to aim in 3D, quick tap to auto-aim, drag to cancel!)
+const aimPad = $('skill-aim-pad'), aimKnob = $('skill-aim-knob'), aimCancel = $('btn-skill-cancel');
+const touchAim = { active: false, slot: 0, pid: null, cx: 0, cy: 0, dx: 0, dy: 0, dragged: false, cancelled: false };
+function bindSkillAimBtn(btnId, slotIdx) {
+  const el = $(btnId);
+  el.onpointerdown = (e) => {
+    if (document.body.classList.contains('editing-layout')) return;
+    e.stopPropagation(); e.preventDefault();
+    try { el.setPointerCapture(e.pointerId); } catch (_) {}
+    const r = el.getBoundingClientRect();
+    touchAim.active = true; touchAim.slot = slotIdx; touchAim.pid = e.pointerId;
+    touchAim.cx = r.left + r.width / 2; touchAim.cy = r.top + r.height / 2;
+    touchAim.dx = 0; touchAim.dy = 0; touchAim.dragged = false; touchAim.cancelled = false;
+    aimPad.style.left = touchAim.cx + 'px'; aimPad.style.top = touchAim.cy + 'px';
+    aimPad.style.display = 'block'; aimKnob.style.transform = 'translate(0px,0px)';
+    aimCancel.style.display = 'block'; aimCancel.classList.remove('hot');
+    game.setSkillAim(slotIdx, 0, 0, false, false);
+  };
+  el.onpointermove = (e) => {
+    if (!touchAim.active || touchAim.pid !== e.pointerId) return;
+    e.stopPropagation();
+    const rawDx = e.clientX - touchAim.cx, rawDy = e.clientY - touchAim.cy;
+    const distPx = Math.hypot(rawDx, rawDy);
+    if (distPx > 14) touchAim.dragged = true;
+    const maxR = 52;
+    const cl = Math.min(maxR, distPx) / Math.max(1, distPx);
+    aimKnob.style.transform = `translate(${rawDx * cl}px,${rawDy * cl}px)`;
+    const cr = aimCancel.getBoundingClientRect();
+    const overCancel = e.clientX >= cr.left - 18 && e.clientX <= cr.right + 18 && e.clientY >= cr.top - 18 && e.clientY <= cr.bottom + 18;
+    touchAim.cancelled = overCancel;
+    aimCancel.classList.toggle('hot', overCancel);
+    touchAim.dx = clampNum(rawDx / maxR, -1, 1);
+    touchAim.dy = clampNum(rawDy / maxR, -1, 1);
+    game.setSkillAim(slotIdx, touchAim.dx, touchAim.dy, touchAim.dragged, overCancel);
+  };
+  const endAim = (e) => {
+    if (!touchAim.active || touchAim.pid !== e.pointerId) return;
+    e.stopPropagation();
+    const { slot, dx, dy, dragged, cancelled } = touchAim;
+    touchAim.active = false; touchAim.pid = null;
+    aimPad.style.display = 'none'; aimCancel.style.display = 'none'; aimCancel.classList.remove('hot');
+    if (cancelled) { game.clearSkillAim(); toast('✖ Jurus dibatalkan'); }
+    else game.releaseSkillAim(slot, dx, dy, dragged);
+  };
+  el.onpointerup = endAim;
+  el.onpointercancel = (e) => {
+    if (!touchAim.active || touchAim.pid !== e.pointerId) return;
+    touchAim.active = false; touchAim.pid = null;
+    aimPad.style.display = 'none'; aimCancel.style.display = 'none';
+    game.clearSkillAim();
+  };
+}
+const clampNum = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+bindSkillAimBtn('btn-magic', 0);
+bindSkillAimBtn('btn-magic-2', 1);
+bindSkillAimBtn('btn-magic-3', 2);
 
 $('minimap-box').onclick = () => openModal('map');
 $('h-online').onclick = () => { selectedMapTab = 'peers'; openModal('map'); };

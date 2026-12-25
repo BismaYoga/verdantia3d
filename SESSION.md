@@ -5,8 +5,19 @@
 > **3D Reference Gallery:** `https://bisma1821.tail5d542c.ts.net/game3d/refs/`  
 > **Directory:** `/root/verdantia-3d/` *(100% terpisah dari `/root/openworld-game/` / `/game`)*  
 > **Port:** `127.0.0.1:8094` (`verdantia-3d.service`)  
-> **PWA Cache:** `verdantia3d-pwa-v20`  
+> **PWA Cache:** `verdantia3d-pwa-v21`  
 > **Last Updated:** `2026-12-25` (UTC)
+
+## Pembaruan v21 (`2026-12-25`, `fd431ff1-efda-406b-b5ac-584cbe4b3688`)
+1. **Animasi Khusus Tiap Jurus untuk Hero, Pemain Lain & Boss (`engine-3d.js`):**
+   - Menambahkan **4 pose jurus berbeda** (`applyCharacterPose` + `getSkillPose`) untuk Hero & semua pemain lain: **`sky`** (melayang + kedua tangan terangkat tinggi ke langit untuk meteor/petir/vortex/pilar), **`thrust`** (condong ke depan + dorongan kedua tangan untuk beam/fireball/arcane/cone), **`dash`** (membungkuk menerjang + tebasan lebar untuk `shadow_step`/`flame_stampede`/`star_valkyrie`), & **`burst`** (melayang berputar + tangan terbentang lebar untuk nova/ultimate/heal/shield).
+   - Boss juga memainkan **5 animasi jurus berbeda** sesuai pola jurusnya (`shockwave_slam` melompat lalu menghantam, `pillar_barrage` mengaum ke langit, `nova_burst`/`vortex_poison` berputar merentangkan lengan, `cone_volley` menerjang ke depan, `charge_rush` menyeruduk rendah).
+2. **Animasi Berenang 3D (`engine-3d.js`):**
+   - Saat berada di air tanpa mount terbang, Hero & pemain lain otomatis masuk **pose berenang gaya bebas** (tubuh miring horizontal, kayuhan tangan bergantian, tendangan kaki cepat, kepala mendongak bernapas, plus **riak & cipratan air 3D**).
+3. **Arahkan Skill Manual seperti Versi 2D (`index.html`, `engine-3d.js`):**
+   - Tahan & seret tombol **`SIHIR 1 / 2 / 3`** untuk memunculkan pad bidik (`#skill-aim-pad`), zona batal (`✖ SERET KE SINI BATAL`), serta **indikator bidik 3D di tanah** (garis panah, kipas cone, lingkaran target area, atau cincin AoE) relatif terhadap arah kamera; ketuk cepat tetap auto-aim. Di desktop, tahan tombol **`1` / `2` / `3`** untuk membidik dengan kursor mouse lalu lepas untuk menembak.
+4. **Pohon & Sumber Daya Tumbuh Kembali Bertahap (`engine-3d.js`, `server.js`):**
+   - Waktu tumbuh dipersingkat menjadi **25 detik** disertai **animasi bibit tumbuh bertahap** (`0.18× → 1.0×`) + kilau partikel daun hijau saat tumbuh penuh dan mengembalikan kolisi padatnya. Cache PWA: **`verdantia3d-pwa-v21`**.
 
 ## Pembaruan v20 (`2026-12-25`, `fd431ff1-efda-406b-b5ac-584cbe4b3688`)
 1. **Efek Aura 3D Berevolusi di Hero & Pemain Lain (`models-3d.js`, `engine-3d.js`):**

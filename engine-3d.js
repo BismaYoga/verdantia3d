@@ -554,13 +554,20 @@ export function startVerdantia3D(ui) {
   const shakingProps = new Set();
   const respawningProps = new Set();
 
+  function getPropGrowthScale(p) {
+    if (p.hp > 0) return 1;
+    const rem = p.respawn || 0;
+    if (rem > 21) return 0; // Felled for first 4 seconds, then visibly sprouts & grows back!
+    return clamp(0.18 + ((21 - rem) / 21) * 0.76, 0.18, 0.94);
+  }
+
   function updatePropInstanceMatrix(p, shakeAmt = 0) {
     const rec = propInstanceMap.get(p._idx);
     if (!rec) return;
-    const hidden = p.hp <= 0;
+    const growth = getPropGrowthScale(p);
     const tiltX = shakeAmt > 0 ? Math.sin(globalTime * 55 + p._idx) * shakeAmt * 0.24 : 0;
     const tiltZ = shakeAmt > 0 ? Math.cos(globalTime * 48 + p._idx) * shakeAmt * 0.24 : 0;
-    const effSc = hidden ? 0 : rec.sc;
+    const effSc = rec.sc * growth;
     for (let j = 0; j < rec.parts.length; j++) {
       const part = rec.parts[j];
       const ox = part.x || 0, oz = part.z || 0;
@@ -667,7 +674,7 @@ export function startVerdantia3D(ui) {
         const baseY = getTerrainHeight(p.x, p.y) - 0.05;
         const rotY = hash2D(tx, ty, 31) * Math.PI * 2;
         const sc = 0.88 + hash2D(tx, ty, 67) * 0.26;
-        const effSc = p.hp <= 0 ? 0 : sc;
+        const effSc = sc * getPropGrowthScale(p);
         propInstanceMap.set(p._idx, { ims, idx: i, parts, px: px3, baseY, pz: pz3, rotY, sc });
         chunkPropIds.push(p._idx);
         for (let j = 0; j < parts.length; j++) {
@@ -1309,7 +1316,8 @@ export function startVerdantia3D(ui) {
     if (e) {
       e.castLabel = cast.skillName || 'Jurus Boss';
       e.castLabelTimer = 2.6;
-      e.castAnimTimer = 0.85;
+      e.castAnimTimer = 0.9;
+      e.castPattern = cast.pattern || 'pillar_barrage';
       if (Number.isFinite(cast.angle)) e.targetYaw = cast.angle;
       if (cast.enraged) e.enraged = true;
     }
@@ -1703,11 +1711,12 @@ export function startVerdantia3D(ui) {
   const BERRY_PROPS = new Set(['berry', 'wild_bush', 'frozen_bush', 'pink_bush', 'glow_shroom', 'toxic_bulb']);
   const ORE_PROPS = new Set(['ore', 'crystal_spire', 'ice_crystal', 'prism_cluster', 'obsidian_spike']);
 
-  function markPropChopped(p, respawnSec = 45, grantLocal = false) {
+  function markPropChopped(p, respawnSec = 25, grantLocal = false) {
     if (!p) return;
     p.hp = 0;
     p.shake = 0;
     p.respawn = respawnSec;
+    p._growTick = 0;
     shakingProps.delete(p);
     respawningProps.add(p);
     updatePropInstanceMatrix(p, 0);
@@ -1763,7 +1772,7 @@ export function startVerdantia3D(ui) {
             const isMineral = ORE_PROPS.has(p.type) || p.type === 'rock' || p.type === 'lavaRock';
             audio.playSfx(isMineral ? (Math.random() < 0.5 ? 'mine' : 'mine2') : (Math.random() < 0.5 ? 'chop' : 'chop2'), 0.5, 0.1);
             if (p.hp <= 0) {
-              markPropChopped(p, 45, true);
+              markPropChopped(p, 25, true);
               if (wsReady()) wsSend({ type: 'prop_chop', idx: p._idx });
             }
           }
@@ -1881,19 +1890,158 @@ export function startVerdantia3D(ui) {
     audio.playSfx('heal', 0.58, 0.05);
   }
 
-  function castSkillSlot(slotIdx) {
+  function getSkillPose(id) {
+    if (!id) return 'burst';
+    if (/^(shadow_step|flame_stampede|star_valkyrie)$/.test(id)) return 'dash';
+    if (/^(beam|arcane|fireball|ice|wind_wave|chain_bolt|glacier_spike|celestial_ray|prism_fracture|prism_leviathan|crystal_barrage|crescent_moon)$/.test(id)) return 'thrust';
+    if (/^(meteor|lightning|vortex|poison_pool|emerald_roots|hydra_acid|inferno_crown|astral_cataclysm|foxfire_mirage|coral_quake|sakura_thunder|diamond_cataclysm|titan_tempest|sand_vortex|abyss_maw|void_singularity|rangda_curse|galaxy_collapse|singularity_lord|rune_pillar|seraph_judgment)$/.test(id)) return 'sky';
+    return 'burst';
+  }
+
+  // Live 3D Ground Skill Aim Indicator (matching Verdantia 2D manual aim!)
+  const aimGroup = new THREE.Group();
+  aimGroup.visible = false;
+  const aimRangeMat = new THREE.MeshBasicMaterial({ color: '#fde047', transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false });
+  const aimMainMat = new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.56, side: THREE.DoubleSide, depthWrite: false });
+  const aimRangeRing = new THREE.Mesh(ringGeo, aimRangeMat);
+  aimRangeRing.rotation.x = -Math.PI / 2;
+  const aimTargetRing = new THREE.Mesh(ringGeo, aimMainMat);
+  aimTargetRing.rotation.x = -Math.PI / 2;
+  const aimLine = new THREE.Mesh(getGeo('aim_ln_g', () => { const g = new THREE.PlaneGeometry(0.9, 1.0); g.rotateX(-Math.PI / 2); g.translate(0, 0, 0.5); return g; }), aimMainMat);
+  const aimCone = new THREE.Mesh(coneGeo, aimMainMat);
+  aimCone.rotation.order = 'YXZ';
+  aimGroup.add(aimRangeRing, aimTargetRing, aimLine, aimCone);
+  fxGroup.add(aimGroup);
+
+  const skillAimState = { active: false, slot: 0, angle: 0, tx: 0, ty: 0, hasDir: false, cancelled: false, sp: null };
+
+  function computeManualAimFromPad(slotIdx, dx, dy) {
+    const sp = SPELLS[gs.spellSlots[slotIdx] || 'arcane'] || SPELLS.arcane;
+    const range = sp.range || 260;
+    const mag = Math.hypot(dx, dy);
+    const fwdX = -Math.sin(camYaw), fwdZ = -Math.cos(camYaw);
+    const rgtX = Math.cos(camYaw), rgtZ = -Math.sin(camYaw);
+    let angle = player.yaw;
+    let distFrac = 0.65;
+    if (mag > 0.12) {
+      const wx = fwdX * (-dy) + rgtX * dx;
+      const wz = fwdZ * (-dy) + rgtZ * dx;
+      angle = Math.atan2(wx, wz);
+      distFrac = clamp(mag, 0.22, 1.0);
+    } else {
+      const near = findNearestEnemy(Math.max(460, range));
+      if (near) {
+        angle = Math.atan2(near.x - player.x, near.y - player.y);
+        distFrac = clamp(dist(player.x, player.y, near.x, near.y) / Math.max(1, range), 0.15, 1.0);
+      }
+    }
+    const tx = player.x + Math.sin(angle) * (range * distFrac);
+    const ty = player.y + Math.cos(angle) * (range * distFrac);
+    return { sp, angle, tx, ty, range };
+  }
+
+  function updateAimIndicatorMesh() {
+    if (!skillAimState.active || !skillAimState.sp) { aimGroup.visible = false; return; }
+    const sp = skillAimState.sp;
+    const col = skillAimState.cancelled ? '#ef4444' : (sp.color || '#38bdf8');
+    aimRangeMat.color.set(col);
+    aimMainMat.color.set(col);
+    const py = getSurfaceY(player.x, player.y) + 0.18;
+    const px3 = toX3(player.x), pz3 = toZ3(player.y);
+    const range3 = Math.max(2.4, (sp.range || 260) * UNIT_SCALE);
+    const aoe3 = Math.max(1.8, (sp.aoeR || 110) * UNIT_SCALE);
+    const aimType = sp.aim || 'line';
+
+    aimGroup.visible = true;
+    aimRangeRing.position.set(px3, py, pz3);
+    aimRangeRing.scale.setScalar(aimType === 'self' ? aoe3 : range3);
+
+    if (aimType === 'self') {
+      aimTargetRing.visible = true;
+      aimTargetRing.position.set(px3, py + 0.04, pz3);
+      aimTargetRing.scale.setScalar(aoe3 * (0.85 + Math.sin(globalTime * 8) * 0.08));
+      aimLine.visible = false;
+      aimCone.visible = false;
+    } else if (aimType === 'cone') {
+      aimCone.visible = true;
+      aimCone.position.set(px3, py + 0.04, pz3);
+      aimCone.rotation.set(-Math.PI / 2, skillAimState.angle - Math.PI / 2, 0);
+      aimCone.scale.setScalar(range3);
+      aimTargetRing.visible = false;
+      aimLine.visible = false;
+    } else if (aimType === 'ground') {
+      const ty3 = getSurfaceY(skillAimState.tx, skillAimState.ty) + 0.2;
+      const tx3 = toX3(skillAimState.tx), tz3 = toZ3(skillAimState.ty);
+      aimTargetRing.visible = true;
+      aimTargetRing.position.set(tx3, ty3, tz3);
+      aimTargetRing.scale.setScalar(aoe3);
+      const len = Math.max(0.5, Math.hypot(tx3 - px3, tz3 - pz3));
+      aimLine.visible = true;
+      aimLine.position.set(px3, py + 0.03, pz3);
+      aimLine.rotation.y = Math.atan2(tx3 - px3, tz3 - pz3);
+      aimLine.scale.set(0.35, 1, len);
+      aimCone.visible = false;
+    } else {
+      // 'line' or 'dash'
+      aimLine.visible = true;
+      aimLine.position.set(px3, py + 0.04, pz3);
+      aimLine.rotation.y = skillAimState.angle;
+      aimLine.scale.set(Math.max(0.7, ((sp.aoeR || 38) * UNIT_SCALE) * 0.7), 1, range3);
+      const ex = player.x + Math.sin(skillAimState.angle) * (sp.range || 260);
+      const ey = player.y + Math.cos(skillAimState.angle) * (sp.range || 260);
+      aimTargetRing.visible = true;
+      aimTargetRing.position.set(toX3(ex), getSurfaceY(ex, ey) + 0.2, toZ3(ey));
+      aimTargetRing.scale.setScalar(Math.max(1.2, aoe3 * 0.55));
+      aimCone.visible = false;
+    }
+  }
+
+  function setSkillAim(slotIdx, dx, dy, dragged, cancelled = false) {
+    if (!started || paused) return;
+    const res = computeManualAimFromPad(slotIdx, dx, dy);
+    skillAimState.active = true;
+    skillAimState.slot = slotIdx;
+    skillAimState.sp = res.sp;
+    skillAimState.angle = res.angle;
+    skillAimState.tx = res.tx;
+    skillAimState.ty = res.ty;
+    skillAimState.hasDir = dragged;
+    skillAimState.cancelled = !!cancelled;
+    if (dragged) player.yaw = res.angle;
+    updateAimIndicatorMesh();
+  }
+  function clearSkillAim() {
+    skillAimState.active = false;
+    aimGroup.visible = false;
+  }
+  function releaseSkillAim(slotIdx, dx, dy, dragged) {
+    const manual = dragged && Math.hypot(dx, dy) > 0.14 ? computeManualAimFromPad(slotIdx, dx, dy) : null;
+    clearSkillAim();
+    castSkillSlot(slotIdx, manual ? { angle: manual.angle, tx: manual.tx, ty: manual.ty } : null);
+  }
+
+  function castSkillSlot(slotIdx, manualAim = null) {
     if (!started || paused || player.skillCds[slotIdx] > 0) return;
     const sp = SPELLS[gs.spellSlots[slotIdx] || 'arcane']; if (!sp) return;
     audio.unlock();
     const st = calcStats();
     player.skillCds[slotIdx] = dev.noCd && isDevAccount() ? 0.25 : sp.cd;
-    player.skillAnimTimer = 0.42;
+    player.skillAnimTimer = 0.48;
     player.skillColor = sp.color || '#38bdf8';
-    const target = findNearestEnemy(Math.max(460, sp.range || 380));
-    const tx = target ? target.x : player.x + Math.sin(player.yaw) * Math.min(300, sp.range || 240);
-    const ty = target ? target.y : player.y + Math.cos(player.yaw) * Math.min(300, sp.range || 240);
-    if (target) player.yaw = Math.atan2(target.x - player.x, target.y - player.y);
-    const angle = player.yaw;
+    player.skillPose = getSkillPose(sp.id);
+    let tx, ty, angle;
+    if (manualAim && Number.isFinite(manualAim.angle)) {
+      angle = manualAim.angle;
+      player.yaw = angle;
+      tx = Number.isFinite(manualAim.tx) ? manualAim.tx : player.x + Math.sin(angle) * Math.min(300, sp.range || 240);
+      ty = Number.isFinite(manualAim.ty) ? manualAim.ty : player.y + Math.cos(angle) * Math.min(300, sp.range || 240);
+    } else {
+      const target = findNearestEnemy(Math.max(460, sp.range || 380));
+      tx = target ? target.x : player.x + Math.sin(player.yaw) * Math.min(300, sp.range || 240);
+      ty = target ? target.y : player.y + Math.cos(player.yaw) * Math.min(300, sp.range || 240);
+      if (target) player.yaw = Math.atan2(target.x - player.x, target.y - player.y);
+      angle = player.yaw;
+    }
     const dmg = Math.round(st.atk * st.magicMult * (sp.mult || 1.2));
     const id = sp.id;
     const isFireSp = /fire|meteor|magma|flame|solar|dragon|inferno|ember|lava|sun/.test(id);
@@ -2228,7 +2376,7 @@ export function startVerdantia3D(ui) {
         } else if (m.type === 'prop_chopped' && Number.isInteger(m.idx)) {
           const p = world.props[m.idx];
           if (p && p.hp > 0) {
-            markPropChopped(p, 45, false);
+            markPropChopped(p, 25, false);
             if (dist(player.x, player.y, p.x, p.y) < 1200) spawnFxBurst(p.x, p.y, '#d97706', 8);
           }
         } else if (m.type === 'room_state' && Array.isArray(m.players)) {
@@ -2311,8 +2459,9 @@ export function startVerdantia3D(ui) {
               const id = sp ? sp.id : (m.spellId || '');
               const col = m.color || (sp && sp.color) || '#a78bfa';
               if (pr) {
-                pr.skillAnimTimer = 0.46;
+                pr.skillAnimTimer = 0.48;
                 pr.skillColor = col;
+                pr.skillPose = getSkillPose(id);
                 if (id === 'holy_shield') pr.shieldTimer = 3.5;
               }
               if (dPeer < 950) {
@@ -2740,16 +2889,45 @@ export function startVerdantia3D(ui) {
   const keys = new Set();
   const joy = { active: false, dx: 0, dy: 0 };
   let camDragPid = null, lastDragX = 0, lastDragY = 0;
+  let keyAimSlot = -1, keyAimStartT = 0, lastMouseX = window.innerWidth / 2, lastMouseY = window.innerHeight / 2;
+
+  function updateDesktopKeyAim() {
+    if (keyAimSlot < 0) return;
+    const sp = SPELLS[gs.spellSlots[keyAimSlot] || 'arcane'] || SPELLS.arcane;
+    _gPlane.constant = -getTerrainHeight(player.x, player.y);
+    _ndc.set((lastMouseX / window.innerWidth) * 2 - 1, -(lastMouseY / window.innerHeight) * 2 + 1);
+    _ray.setFromCamera(_ndc, camera);
+    if (_ray.ray.intersectPlane(_gPlane, _hit3)) {
+      const mx = fromX3(_hit3.x), my = fromZ3(_hit3.z);
+      const ang = Math.atan2(mx - player.x, my - player.y);
+      const range = sp.range || 260;
+      const d = Math.min(range, dist(player.x, player.y, mx, my));
+      skillAimState.active = true;
+      skillAimState.slot = keyAimSlot;
+      skillAimState.sp = sp;
+      skillAimState.angle = ang;
+      skillAimState.tx = player.x + Math.sin(ang) * d;
+      skillAimState.ty = player.y + Math.cos(ang) * d;
+      skillAimState.hasDir = true;
+      skillAimState.cancelled = false;
+      player.yaw = ang;
+      updateAimIndicatorMesh();
+    }
+  }
 
   window.addEventListener('keydown', (e) => {
     if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
-    const k = e.key.toLowerCase(); keys.add(k);
+    const k = e.key.toLowerCase();
+    const isRepeat = keys.has(k);
+    keys.add(k);
     if (!started || paused) return;
     if (k === ' ') { e.preventDefault(); doAttack(); }
     else if (k === 'shift') doDash();
-    else if (k === '1') castSkillSlot(0);
-    else if (k === '2' || k === 'z') castSkillSlot(1);
-    else if (k === '3' || k === 'x') castSkillSlot(2);
+    else if (!isRepeat && (k === '1' || k === '2' || k === 'z' || k === '3' || k === 'x')) {
+      keyAimSlot = k === '1' ? 0 : (k === '2' || k === 'z') ? 1 : 2;
+      keyAimStartT = performance.now();
+      updateDesktopKeyAim();
+    }
     else if (k === 'r') doPotion();
     else if (k === 'f') doInteract();
     else if (k === 'u') ui.openModal('mount');
@@ -2759,9 +2937,24 @@ export function startVerdantia3D(ui) {
     else if (k === 'v') ui.openModal('summon');
     else if (k === 'g') ui.openModal('guide');
     else if (k === 'c') toggleBuildMode();
-    else if (k === 'escape') { if (buildMode) toggleBuildMode(false); else ui.closeAllModals(); }
+    else if (k === 'escape') {
+      if (keyAimSlot >= 0) { keyAimSlot = -1; clearSkillAim(); }
+      else if (buildMode) toggleBuildMode(false);
+      else ui.closeAllModals();
+    }
   });
-  window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
+  window.addEventListener('keyup', (e) => {
+    const k = e.key.toLowerCase();
+    keys.delete(k);
+    if (keyAimSlot >= 0 && ((k === '1' && keyAimSlot === 0) || ((k === '2' || k === 'z') && keyAimSlot === 1) || ((k === '3' || k === 'x') && keyAimSlot === 2))) {
+      const slot = keyAimSlot;
+      const heldMs = performance.now() - keyAimStartT;
+      const manual = heldMs > 150 && skillAimState.active ? { angle: skillAimState.angle, tx: skillAimState.tx, ty: skillAimState.ty } : null;
+      keyAimSlot = -1;
+      clearSkillAim();
+      castSkillSlot(slot, manual);
+    }
+  });
 
   canvas.addEventListener('pointerdown', (e) => {
     if (!started || paused) return;
@@ -2776,6 +2969,8 @@ export function startVerdantia3D(ui) {
     camDragPid = e.pointerId; lastDragX = e.clientX; lastDragY = e.clientY;
   });
   window.addEventListener('pointermove', (e) => {
+    lastMouseX = e.clientX; lastMouseY = e.clientY;
+    if (keyAimSlot >= 0) updateDesktopKeyAim();
     if (buildMode) {
       _gPlane.constant = -getTerrainHeight(player.x, player.y);
       _ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
@@ -2913,9 +3108,16 @@ export function startVerdantia3D(ui) {
 
     const curTile = world.getTile(Math.floor(player.x / TILE), Math.floor(player.y / TILE));
     const mount = gs.activeMount ? MOUNTS[gs.activeMount] : null;
-    if (world.isWaterTile(curTile) && !(mount && mount.flyWater)) {
+    player.swimming = world.isWaterTile(curTile) && !(mount && mount.flyWater);
+    if (player.swimming) {
       player.oxygen = Math.max(0, player.oxygen - 12 * dt);
       if (player.oxygen <= 0 && !(isDevAccount() && dev.god)) player.hp -= st.maxHp * 0.05 * dt;
+      player.swimRippleT = (player.swimRippleT || 0) - dt;
+      if (player.swimRippleT <= 0) {
+        player.swimRippleT = player.walking ? 0.32 : 0.72;
+        spawnFxRing(player.x, player.y, player.walking ? 1.55 : 1.25, '#bae6fd', 0.48);
+        if (player.walking) spawnFxBurst(player.x, player.y, '#e0f2fe', 3);
+      }
     } else player.oxygen = Math.min(100, player.oxygen + 30 * dt);
     if (curTile === T_LAVA && !(mount && mount.flyLava) && !(isDevAccount() && dev.god)) player.hp -= st.maxHp * 0.08 * dt;
 
@@ -2928,16 +3130,20 @@ export function startVerdantia3D(ui) {
 
     for (const al of world.bossAltars) if (al.cd > 0) al.cd = Math.max(0, al.cd - dt);
 
-    // Regrow chopped trees, bushes & mined ores after respawn timer
+    // Regrow chopped trees, bushes & mined ores visibly from sapling -> full tree!
     if (respawningProps.size > 0) {
       for (const p of [...respawningProps]) {
         p.respawn -= dt;
+        p._growTick = (p._growTick || 0) + dt;
         if (p.respawn <= 0) {
           p.hp = p.maxHp || 3;
           p.respawn = 0;
           respawningProps.delete(p);
           updatePropInstanceMatrix(p, 0);
-          if (dist(player.x, player.y, p.x, p.y) < 1200) spawnFxBurst(p.x, p.y, '#4ade80', 4);
+          if (dist(player.x, player.y, p.x, p.y) < 1200) spawnFxBurst(p.x, p.y, '#4ade80', 8);
+        } else if (p.respawn <= 21 && p._growTick >= 0.4) {
+          p._growTick = 0;
+          updatePropInstanceMatrix(p, 0);
         }
       }
     }
@@ -3296,7 +3502,73 @@ export function startVerdantia3D(ui) {
     }
   }
 
+  function applyCharacterPose(m, rideY, isMoving, isSwimming, walkPhase, swingTimer, skillAnimTimer, skillPose, dt) {
+    const wp = isMoving ? Math.sin(walkPhase) : 0;
+    // Reset default tilts cleanly
+    m.body.rotation.x = 0; m.body.rotation.y = 0; m.body.rotation.z = 0;
+    m.armL.rotation.z = 0; m.armR.rotation.z = 0;
+    if (m.head) m.head.rotation.x = 0;
+
+    if (skillAnimTimer > 0) {
+      const p = Math.sin(clamp(skillAnimTimer / 0.48, 0, 1) * Math.PI);
+      const prog = 1 - clamp(skillAnimTimer / 0.48, 0, 1);
+      m.legL.rotation.x = rideY > 0 ? 0.35 : -0.25 * p;
+      m.legR.rotation.x = rideY > 0 ? 0.35 : 0.25 * p;
+      if (skillPose === 'sky') {
+        // Sky Summon (Meteor / Lightning / Pillar / Vortex): levitate + arms flung high & wide!
+        m.body.position.y = rideY + 0.38 * p;
+        m.body.rotation.x = -0.18 * p;
+        m.armL.rotation.x = -2.75 * p; m.armR.rotation.x = -2.75 * p;
+        m.armL.rotation.z = -0.55 * p; m.armR.rotation.z = 0.55 * p;
+        if (m.head) m.head.rotation.x = -0.35 * p;
+      } else if (skillPose === 'thrust') {
+        // Forward Energy Thrust (Beam / Fireball / Cone / Arcane): lean forward + thrust arms out!
+        m.body.position.y = rideY + 0.08 * p;
+        m.body.rotation.x = 0.28 * p;
+        m.armL.rotation.x = -1.45 * p; m.armR.rotation.x = -1.68 * p;
+        m.armL.rotation.z = 0.22 * p; m.armR.rotation.z = -0.22 * p;
+      } else if (skillPose === 'dash') {
+        // Dash Slash (Shadow Step / Flame Stampede / Star Valkyrie): low forward lunge + sweeping blade!
+        m.body.position.y = rideY + 0.05;
+        m.body.rotation.x = 0.52 * p;
+        m.armR.rotation.x = -2.1 + prog * 3.0;
+        m.armL.rotation.x = 0.65 * p;
+        m.armR.rotation.z = 0.45 * p;
+      } else {
+        // Radiant Burst / Nova / Ultimate / Heal / Shield: rise up, spread arms wide & heroic spin!
+        m.body.position.y = rideY + 0.48 * p;
+        m.body.rotation.y = prog * Math.PI * 2;
+        m.armL.rotation.x = -1.45 * p; m.armR.rotation.x = -1.45 * p;
+        m.armL.rotation.z = -1.15 * p; m.armR.rotation.z = 1.15 * p;
+      }
+      m.capePivot.rotation.x = 0.55 + p * 0.45;
+    } else if (isSwimming && rideY === 0) {
+      // Freestyle 3D Swimming Animation!
+      const st = isMoving ? walkPhase * 1.15 : globalTime * 3.2;
+      m.body.position.y = -0.18 + Math.sin(globalTime * 3.8) * 0.07;
+      m.body.rotation.x = isMoving ? 1.12 : 0.62;
+      m.body.rotation.z = isMoving ? Math.sin(st) * 0.22 : 0;
+      if (m.head) m.head.rotation.x = isMoving ? -0.78 : -0.35;
+      m.armL.rotation.x = isMoving ? (-1.55 + Math.sin(st) * 1.38) : (-0.95 + Math.sin(st) * 0.35);
+      m.armR.rotation.x = isMoving ? (-1.55 - Math.sin(st) * 1.38) : (-0.95 - Math.sin(st) * 0.35);
+      m.armL.rotation.z = isMoving ? (-0.38 - Math.cos(st) * 0.32) : -0.45;
+      m.armR.rotation.z = isMoving ? (0.38 + Math.cos(st) * 0.32) : 0.45;
+      const kick = Math.sin(st * 2.2) * (isMoving ? 0.58 : 0.25);
+      m.legL.rotation.x = kick;
+      m.legR.rotation.x = -kick;
+      m.capePivot.rotation.x = 0.08 + Math.sin(st) * 0.12;
+    } else {
+      m.body.position.y = rideY + (isMoving ? Math.abs(wp) * 0.09 : Math.sin(globalTime * 2.6 + walkPhase * 0.1) * 0.03);
+      m.legL.rotation.x = rideY > 0 ? 0.35 : wp * 0.62;
+      m.legR.rotation.x = rideY > 0 ? 0.35 : -wp * 0.62;
+      m.armL.rotation.x = -wp * 0.45;
+      m.armR.rotation.x = swingTimer > 0 ? -1.55 + (0.26 - swingTimer) * 8.2 : wp * 0.45;
+      m.capePivot.rotation.x = 0.18 + Math.abs(wp) * 0.26 + Math.sin(globalTime * 3) * 0.04;
+    }
+  }
+
   function updateVisuals(dt) {
+    if (skillAimState.active) updateAimIndicatorMesh();
     const heroBaseH = getSurfaceY(player.x, player.y, !!activeMountVisual);
     if (heroModel) {
       const sc = isDevAccount() ? dev.scale : 1;
@@ -3304,18 +3576,7 @@ export function startVerdantia3D(ui) {
       const rideY = activeMountVisual ? 1.15 : 0;
       heroModel.root.position.set(toX3(player.x), heroBaseH + (activeMountVisual ? Math.sin(globalTime * 4) * 0.16 + 0.42 : 0), toZ3(player.y));
       heroModel.root.rotation.y = player.yaw;
-      heroModel.body.position.y = rideY + (player.walking ? Math.abs(Math.sin(player.walkPhase)) * 0.09 : Math.sin(globalTime * 2.6) * 0.03);
-      const wp = player.walking ? Math.sin(player.walkPhase) : 0;
-      heroModel.legL.rotation.x = activeMountVisual ? 0.35 : wp * 0.62;
-      heroModel.legR.rotation.x = activeMountVisual ? 0.35 : -wp * 0.62;
-      if (player.skillAnimTimer > 0) {
-        heroModel.armL.rotation.x = -2.25;
-        heroModel.armR.rotation.x = -2.25;
-      } else {
-        heroModel.armL.rotation.x = -wp * 0.45;
-        heroModel.armR.rotation.x = player.swingTimer > 0 ? -1.55 + (0.24 - player.swingTimer) * 8.2 : wp * 0.45;
-      }
-      heroModel.capePivot.rotation.x = 0.18 + Math.abs(wp) * 0.26 + Math.sin(globalTime * 3) * 0.04;
+      applyCharacterPose(heroModel, rideY, player.walking, !!player.swimming, player.walkPhase, player.swingTimer, player.skillAnimTimer, player.skillPose, dt);
       updateHeroAura(heroModel, dt, gs.level || 1, getItem(gs.weaponId, gs.customItems), gs.cloak, player.skillAnimTimer, player.skillColor, 0);
       if (orbitBladesMesh && orbitBladesMesh.visible) orbitBladesMesh.rotation.y += dt * 4.5;
       if (activeMountVisual) {
@@ -3337,16 +3598,21 @@ export function startVerdantia3D(ui) {
       e.walkPhase = (e.walkPhase || 0) + dt * (isMoving ? (e.enraged ? 13.5 : 10.5) : 2.8);
       const wp = Math.sin(e.walkPhase);
 
-      // Melee lunge & cast rear-up offset
+      // Melee lunge & skill-specific boss cast poses!
       const atkProg = e.atkAnimTimer > 0 ? Math.sin((e.atkAnimTimer / (e.spec.isBoss ? 0.38 : 0.28)) * Math.PI) : 0;
-      const castProg = e.castAnimTimer > 0 ? Math.sin((e.castAnimTimer / 0.85) * Math.PI) : 0;
-      const lungeDist = atkProg * (e.spec.isBoss ? 0.85 : 0.42);
+      const castNorm = e.castAnimTimer > 0 ? (1 - clamp(e.castAnimTimer / 0.9, 0, 1)) : 0;
+      const castProg = e.castAnimTimer > 0 ? Math.sin(castNorm * Math.PI) : 0;
+      const pat = e.castPattern || 'pillar_barrage';
+      const lungeDist = atkProg * (e.spec.isBoss ? 0.85 : 0.42) + (pat === 'charge_rush' ? castProg * 1.1 : 0);
       const eBaseH = getSurfaceY(e.x, e.y, !!e.spec.isBoss);
       const slimeHop = m.isSlime ? Math.abs(Math.sin(e.walkPhase * (isMoving ? 0.8 : 0.55))) * (isMoving ? 0.65 : 0.25) : 0;
       const bob = slimeHop || (Math.abs(wp) * (isMoving ? (e.spec.isBoss ? 0.24 : 0.14) : (e.spec.isBoss ? 0.12 : 0.05)));
+      const castLift = pat === 'shockwave_slam'
+        ? (castNorm < 0.55 ? Math.sin((castNorm / 0.55) * Math.PI * 0.5) * 1.45 : Math.max(0, (1 - (castNorm - 0.55) / 0.25)) * 1.45)
+        : pat === 'charge_rush' ? 0.1 : castProg * (e.spec.isBoss ? 0.78 : 0.25);
       m.group.position.set(
         toX3(e.x) + Math.sin(e.yaw) * lungeDist,
-        eBaseH + bob + castProg * (e.spec.isBoss ? 0.65 : 0.25),
+        eBaseH + bob + castLift,
         toZ3(e.y) + Math.cos(e.yaw) * lungeDist
       );
       m.group.rotation.y = e.yaw;
@@ -3354,10 +3620,15 @@ export function startVerdantia3D(ui) {
       // Body tilt, slime bounce, hit squash/recoil & enraged pulse!
       const hitSquash = e.hitTimer > 0 ? Math.sin((e.hitTimer / 0.16) * Math.PI) * 0.22 : 0;
       const slimeSq = m.isSlime ? Math.cos(e.walkPhase * (isMoving ? 1.6 : 1.1)) * 0.12 : 0;
-      const enrPulse = (e.enraged ? 1 + Math.sin(globalTime * 10) * 0.05 : 1) + castProg * 0.08;
+      const enrPulse = (e.enraged ? 1 + Math.sin(globalTime * 10) * 0.05 : 1) + castProg * 0.09;
       m.group.scale.set((1 + hitSquash + slimeSq) * enrPulse, (1 - hitSquash * 0.75 - slimeSq) * enrPulse, (1 + hitSquash + slimeSq) * enrPulse);
       if (m.body) {
-        m.body.rotation.x = atkProg * 0.32 - castProg * 0.18 + (isMoving ? 0.08 : 0);
+        m.body.rotation.y = (castProg > 0.02 && (pat === 'nova_burst' || pat === 'vortex_poison')) ? castNorm * Math.PI * 2 : 0;
+        const castPitch = pat === 'charge_rush' ? 0.55 * castProg
+          : pat === 'cone_volley' ? 0.32 * castProg
+          : pat === 'shockwave_slam' ? (castNorm < 0.55 ? -0.35 * castProg : 0.52 * castProg)
+          : -0.22 * castProg;
+        m.body.rotation.x = atkProg * 0.32 + castPitch + (isMoving ? 0.08 : 0);
         m.body.rotation.z = isMoving ? wp * 0.07 : Math.sin(globalTime * 2.2 + e.phase) * 0.03;
       }
       // Animated legs (humanoid & quadruped stride)
@@ -3366,13 +3637,26 @@ export function startVerdantia3D(ui) {
       if (m.legR) m.legR.rotation.x = -stride;
       if (m.legBL) m.legBL.rotation.x = -stride;
       if (m.legBR) m.legBR.rotation.x = stride;
-      // Animated arms / claws (raise overhead on skill cast, fierce slam on melee attack, swing when walking!)
+      // Skill-specific boss arm poses (sky summon, leap-slam, nova spread, cone thrust, charge rush!)
       if (m.armL && m.armR) {
         if (castProg > 0.02) {
-          m.armL.rotation.x = -2.35 * castProg;
-          m.armR.rotation.x = -2.35 * castProg;
-          m.armL.rotation.z = -0.35 * castProg;
-          m.armR.rotation.z = 0.35 * castProg;
+          if (pat === 'shockwave_slam') {
+            const slamX = castNorm < 0.55 ? -2.85 : (-2.85 + Math.min(1, (castNorm - 0.55) / 0.25) * 3.7);
+            m.armL.rotation.x = slamX; m.armR.rotation.x = slamX;
+            m.armL.rotation.z = -0.2; m.armR.rotation.z = 0.2;
+          } else if (pat === 'nova_burst' || pat === 'vortex_poison') {
+            m.armL.rotation.x = -1.4 * castProg; m.armR.rotation.x = -1.4 * castProg;
+            m.armL.rotation.z = -1.2 * castProg; m.armR.rotation.z = 1.2 * castProg;
+          } else if (pat === 'cone_volley') {
+            m.armL.rotation.x = -1.65 * castProg; m.armR.rotation.x = -1.65 * castProg;
+            m.armL.rotation.z = 0.25 * castProg; m.armR.rotation.z = -0.25 * castProg;
+          } else if (pat === 'charge_rush') {
+            m.armL.rotation.x = 0.75 * castProg; m.armR.rotation.x = -1.8 * castProg;
+            m.armL.rotation.z = -0.45 * castProg; m.armR.rotation.z = 0.45 * castProg;
+          } else {
+            m.armL.rotation.x = -2.65 * castProg; m.armR.rotation.x = -2.65 * castProg;
+            m.armL.rotation.z = -0.5 * castProg; m.armR.rotation.z = 0.5 * castProg;
+          }
         } else if (atkProg > 0.02) {
           const swing = -2.1 + (1 - e.atkAnimTimer / (e.spec.isBoss ? 0.38 : 0.28)) * 3.1;
           m.armR.rotation.x = swing;
@@ -3437,7 +3721,7 @@ export function startVerdantia3D(ui) {
       m.root.rotation.y = pr.curYaw;
       m.root.scale.setScalar(clamp(d.scale || 1, 0.5, 3));
 
-      // Full character limb, cape, swing, skill cast pose, aura & mount animations (matches local hero!)
+      // Full character limb, swimming, skill-specific cast pose, aura & mount animations!
       if (isMoving) pr.walkPhase += dt * Math.min(18, 9.5 + (movedDist / Math.max(0.008, dt)) * 0.015);
       if (pr.swingTimer > 0) pr.swingTimer = Math.max(0, pr.swingTimer - dt);
       if (pr.skillAnimTimer > 0) pr.skillAnimTimer = Math.max(0, pr.skillAnimTimer - dt);
@@ -3445,18 +3729,9 @@ export function startVerdantia3D(ui) {
         pr.shieldTimer = Math.max(0, pr.shieldTimer - dt);
         if (m.shieldDome) m.shieldDome.visible = pr.shieldTimer > 0;
       }
-      const wp = isMoving ? Math.sin(pr.walkPhase) : 0;
-      m.body.position.y = rideY + (isMoving ? Math.abs(Math.sin(pr.walkPhase)) * 0.09 : Math.sin(globalTime * 2.6 + pr.walkPhase) * 0.03);
-      m.legL.rotation.x = pr.mountVisual ? 0.35 : wp * 0.62;
-      m.legR.rotation.x = pr.mountVisual ? 0.35 : -wp * 0.62;
-      if (pr.skillAnimTimer > 0) {
-        m.armL.rotation.x = -2.25;
-        m.armR.rotation.x = -2.25;
-      } else {
-        m.armL.rotation.x = -wp * 0.45;
-        m.armR.rotation.x = pr.swingTimer > 0 ? -1.45 + (0.28 - pr.swingTimer) * 7.2 : wp * 0.45;
-      }
-      m.capePivot.rotation.x = 0.18 + Math.abs(wp) * 0.26 + Math.sin(globalTime * 3) * 0.04;
+      const pTile = world.getTile(Math.floor(pr.curX / TILE), Math.floor(pr.curY / TILE));
+      const peerSwim = world.isWaterTile(pTile) && !pr.mountVisual;
+      applyCharacterPose(m, rideY, isMoving, peerSwim, pr.walkPhase, pr.swingTimer, pr.skillAnimTimer, pr.skillPose, dt);
       updateHeroAura(m, dt, d.lvl || 1, getItem(pr.weaponId), d.color, pr.skillAnimTimer, pr.skillColor, pr.walkPhase * 0.5);
       if (pr.mountVisual) {
         if (pr.mountVisual.wingL) { const fl = Math.sin(globalTime * 7.5) * 0.52; pr.mountVisual.wingL.rotation.z = fl; pr.mountVisual.wingR.rotation.z = -fl; }
@@ -3574,7 +3849,7 @@ export function startVerdantia3D(ui) {
     },
     setPaused: (v) => { paused = v; },
     setJoy: (active, dx, dy) => { joy.active = active; joy.dx = dx; joy.dy = dy; },
-    doAttack, doDash, doPotion, doInteract, castSkillSlot, summonAlly, toggleBuildMode,
+    doAttack, doDash, doPotion, doInteract, castSkillSlot, setSkillAim, releaseSkillAim, clearSkillAim, summonAlly, toggleBuildMode,
     setBuildType: (t) => { buildType = t; },
     setBgmMode: (m) => { bgmMode = m; localStorage.setItem(BGM_KEY, m); },
     setZoom: (z) => { viewZoom = clamp(z, 0.65, 1.55); localStorage.setItem(ZOOM_KEY, String(viewZoom)); },
