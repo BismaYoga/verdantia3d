@@ -67,11 +67,11 @@ const BIOME_SKY = {
 };
 
 const MAP_BIOME_LABELS = [
-  ['Desa', 80, 80, '#fef08a'], ['Hutan', 42, 42, '#86efac'], ['Danau', 36, 122, '#7dd3fc'],
-  ['Gurun', 120, 120, '#fde68a'], ['Vulkanik', 126, 36, '#fb923c'], ['Tundra', 22, 44, '#e0f2fe'],
-  ['Rawa', 80, 138, '#a3e635'], ['Astral', 132, 134, '#d8b4fe'], ['Bali', 196, 84, '#5eead4'],
-  ['Sakura', 80, 192, '#fbcfe8'], ['Kristal', 192, 192, '#7dd3fc'],
-  ['Laut', 278, 108, '#22d3ee'], ['Galaksi', 102, 278, '#c084fc'], ['Naga', 278, 278, '#fb923c'],
+  ['Desa Rimbun', 100, 100, '#fef08a'], ['Hutan', 50, 50, '#86efac'], ['Danau', 45, 152, '#7dd3fc'],
+  ['Gurun', 152, 152, '#fde68a'], ['Vulkanik', 158, 45, '#fb923c'], ['Tundra', 28, 55, '#e0f2fe'],
+  ['Rawa', 100, 174, '#a3e635'], ['Astral', 166, 168, '#d8b4fe'], ['Bali', 245, 105, '#5eead4'],
+  ['Sakura', 100, 240, '#fbcfe8'], ['Kristal', 240, 240, '#7dd3fc'],
+  ['Laut', 348, 135, '#22d3ee'], ['Galaksi', 128, 348, '#c084fc'], ['Naga', 348, 348, '#fb923c'],
 ];
 
 const apiBase = () => (location.pathname.startsWith('/game3d') ? '/game3d/api' : '/api');
@@ -347,7 +347,7 @@ export function startVerdantia3D(ui) {
       spellSlots: ['arcane', 'fireball', 'heal_aura'],
       openedChests: [], structures: [],
       scrolls: { wolf_spirit: 1, healer_wisp: 1 },
-      x: 80.5 * TILE, y: 82.6 * TILE,
+      x: 100.5 * TILE, y: 102.8 * TILE,
     };
   }
   function normalizeSave(raw) {
@@ -418,7 +418,7 @@ export function startVerdantia3D(ui) {
   const isDevAccount = () => !!(authUser && authUser.username === 'bisma');
 
   const player = {
-    x: gs.x || 80.5 * TILE, y: gs.y || 82.6 * TILE, yaw: 0,
+    x: gs.x || 100.5 * TILE, y: gs.y || 102.8 * TILE, yaw: 0,
     hp: gs.hp || 160, maxHp: 160, stamina: 100, maxStamina: 100, oxygen: 100,
     atkCd: 0, dashCd: 0, dashTimer: 0, healCd: 0, skillCds: [0, 0, 0],
     swingTimer: 0, skillAnimTimer: 0, combo: 0, comboReset: 0, celebrateTimer: 0,
@@ -1172,19 +1172,75 @@ export function startVerdantia3D(ui) {
     houseVisuals.push({ x: cx, y: cy, obj: m });
     addStaticCollider({ kind: 'b', x0: h.x - 4, y0: h.y - 4, x1: h.x + h.w + 4, y1: h.y + h.h + 4 });
   }
-  // Cozy Village Supporting Assets (Wishing Well, Plaza Lampposts, Merchant Crates & Barrels, Road Signposts)
+  // Lively Expanded Village Supporting Assets (Wishing Well, 4 Entrance Gates, Lampposts, Benches, Flower Boxes, Carts, Notice Board, Fences, Signposts!)
   {
-    const wx = 80.5 * TILE, wy = 80.5 * TILE;
+    const vcx = 100.5, vcy = 100.5;
+    const wx = vcx * TILE, wy = vcy * TILE;
     const well = createVillageCenterModel();
     well.position.set(toX3(wx), getTerrainHeight(wx, wy) - 0.03, toZ3(wy));
     freezeStatic(well);
     staticGroup.add(well);
     houseVisuals.push({ x: wx, y: wy, obj: well });
     addStaticCollider({ kind: 'c', x: wx, y: wy, r: 40 });
+
+    // 4 Grand Wooden Welcome Gates at the N / S / W / E entrances of Village Rimbun (wide pass-through!)
+    const gateSpecs = [
+      [vcx, vcy - 32, 0],
+      [vcx, vcy + 32, Math.PI],
+      [vcx - 32, vcy, Math.PI / 2],
+      [vcx + 32, vcy, -Math.PI / 2],
+    ];
+    for (const [gx, gy, grot] of gateSpecs) {
+      const sx = gx * TILE, sy = gy * TILE;
+      const m = createVillageSupportProp('village_gate');
+      m.position.set(toX3(sx), getTerrainHeight(sx, sy) - 0.03, toZ3(sy));
+      m.rotation.y = grot;
+      freezeStatic(m);
+      staticGroup.add(m);
+      houseVisuals.push({ x: sx, y: sy, obj: m });
+      // Collide only with the two outer wooden pillars (~58px offset each side), leaving middle road wide open!
+      const pxOff = Math.cos(grot) * 58, pyOff = -Math.sin(grot) * 58;
+      addStaticCollider({ kind: 'c', x: sx + pxOff, y: sy + pyOff, r: 12 });
+      addStaticCollider({ kind: 'c', x: sx - pxOff, y: sy - pyOff, r: 12 });
+    }
+
     const supportSpecs = [
-      ['lamppost', 76.2, 76.2, 0.8, 8], ['lamppost', 84.8, 76.2, -0.8, 8], ['lamppost', 76.2, 84.8, 2.3, 8], ['lamppost', 84.8, 84.8, -2.3, 8],
-      ['crate_cluster', 77.2, 82.6, 0.4, 24], ['crate_cluster', 84.2, 78.8, -0.5, 24], ['crate_cluster', 75.5, 75.6, 1.2, 24],
-      ['signpost', 80.5, 73.2, 0, 8], ['signpost', 80.5, 87.8, Math.PI, 8], ['signpost', 73.2, 80.5, 1.57, 8], ['signpost', 87.8, 80.5, -1.57, 8],
+      // Central Plaza Warm Lampposts (4 corners)
+      ['lamppost', vcx - 5.2, vcy - 5.2, 0.8, 8], ['lamppost', vcx + 5.2, vcy - 5.2, -0.8, 8],
+      ['lamppost', vcx - 5.2, vcy + 5.2, 2.3, 8], ['lamppost', vcx + 5.2, vcy + 5.2, -2.3, 8],
+      // Ring Road & Pocket Square Lampposts (cozy warm night glow across the expanded village!)
+      ['lamppost', vcx - 2.6, vcy - 18.0, 0, 8], ['lamppost', vcx + 2.6, vcy - 18.0, Math.PI, 8],
+      ['lamppost', vcx - 2.6, vcy + 18.0, 0, 8], ['lamppost', vcx + 2.6, vcy + 18.0, Math.PI, 8],
+      ['lamppost', vcx - 18.0, vcy - 2.6, 1.57, 8], ['lamppost', vcx - 18.0, vcy + 2.6, -1.57, 8],
+      ['lamppost', vcx + 18.0, vcy - 2.6, 1.57, 8], ['lamppost', vcx + 18.0, vcy + 2.6, -1.57, 8],
+      ['lamppost', vcx - 13.0, vcy - 13.0, 0.8, 8], ['lamppost', vcx + 13.0, vcy - 13.0, -0.8, 8],
+      ['lamppost', vcx - 13.0, vcy + 13.0, 2.3, 8], ['lamppost', vcx + 13.0, vcy + 13.0, -2.3, 8],
+      // Cozy Park Benches around Plaza & Ring Squares
+      ['bench', vcx - 4.4, vcy, Math.PI / 2, 16], ['bench', vcx + 4.4, vcy, -Math.PI / 2, 16],
+      ['bench', vcx, vcy - 15.2, 0, 16], ['bench', vcx, vcy + 15.2, Math.PI, 16],
+      ['bench', vcx - 15.2, vcy, Math.PI / 2, 16], ['bench', vcx + 15.2, vcy, -Math.PI / 2, 16],
+      // Colorful Flower Planter Boxes along plaza & avenues
+      ['flower_box', vcx - 3.6, vcy - 6.6, 0, 12], ['flower_box', vcx + 3.6, vcy - 6.6, 0, 12],
+      ['flower_box', vcx - 3.6, vcy + 6.6, 0, 12], ['flower_box', vcx + 3.6, vcy + 6.6, 0, 12],
+      ['flower_box', vcx - 6.6, vcy - 3.6, Math.PI / 2, 12], ['flower_box', vcx + 6.6, vcy - 3.6, Math.PI / 2, 12],
+      ['flower_box', vcx - 6.6, vcy + 3.6, Math.PI / 2, 12], ['flower_box', vcx + 6.6, vcy + 3.6, Math.PI / 2, 12],
+      // Village Notice Board at Plaza entrance
+      ['notice_board', vcx + 4.6, vcy - 3.2, -0.45, 16],
+      // Supply Carts & Merchant Crates near market stalls & districts
+      ['cart', vcx - 8.2, vcy + 5.8, 0.35, 24], ['cart', vcx + 8.5, vcy - 14.5, -0.6, 24],
+      ['cart', vcx - 14.5, vcy - 7.5, 1.1, 24], ['cart', vcx + 14.2, vcy + 11.8, -1.4, 24],
+      ['crate_cluster', vcx - 3.6, vcy + 2.8, 0.4, 20], ['crate_cluster', vcx + 4.6, vcy - 1.6, -0.5, 20],
+      ['crate_cluster', vcx - 7.0, vcy - 6.0, 1.2, 20], ['crate_cluster', vcx + 18.8, vcy + 4.2, 0.6, 20],
+      // Rustic Picket Fence accents framing village garden corners
+      ['fence_seg', vcx - 11.5, vcy - 21.5, 0, 18], ['fence_seg', vcx + 11.5, vcy - 21.5, 0, 18],
+      ['fence_seg', vcx - 11.5, vcy + 21.5, 0, 18], ['fence_seg', vcx + 11.5, vcy + 21.5, 0, 18],
+      ['fence_seg', vcx - 21.5, vcy - 11.5, Math.PI / 2, 18], ['fence_seg', vcx + 21.5, vcy - 11.5, Math.PI / 2, 18],
+      ['fence_seg', vcx - 21.5, vcy + 11.5, Math.PI / 2, 18], ['fence_seg', vcx + 21.5, vcy + 11.5, Math.PI / 2, 18],
+      // Road Direction Signposts at Plaza exits & Ring Road
+      ['signpost', vcx + 2.4, vcy - 8.5, 0, 8], ['signpost', vcx - 2.4, vcy + 8.5, Math.PI, 8],
+      ['signpost', vcx - 8.5, vcy - 2.4, 1.57, 8], ['signpost', vcx + 8.5, vcy + 2.4, -1.57, 8],
+      ['signpost', vcx + 2.5, vcy - 29.0, 0, 8], ['signpost', vcx - 2.5, vcy + 29.0, Math.PI, 8],
+      ['signpost', vcx - 29.0, vcy - 2.5, 1.57, 8], ['signpost', vcx + 29.0, vcy + 2.5, -1.57, 8],
     ];
     for (const [kind, tx, ty, rot, rad] of supportSpecs) {
       const sx = tx * TILE, sy = ty * TILE;
@@ -1199,8 +1255,20 @@ export function startVerdantia3D(ui) {
   }
   for (const n of world.npcs) {
     const m = createNpcModel(n); m.root.position.set(toX3(n.x), getTerrainHeight(n.x, n.y), toZ3(n.y));
-    staticGroup.add(m.root); npcVisuals.push({ data: n, visual: m });
-    addStaticCollider({ kind: 'c', x: n.x, y: n.y, r: 12 });
+    staticGroup.add(m.root);
+    npcVisuals.push({
+      data: n,
+      visual: m,
+      homeX: n.homeX ?? n.x,
+      homeY: n.homeY ?? n.y,
+      roamR: n.roamR ?? 0,
+      targetX: n.x,
+      targetY: n.y,
+      waitTimer: 1.5 + Math.random() * 3.5,
+      yaw: Math.random() * Math.PI * 2,
+      walkPhase: Math.random() * Math.PI * 2,
+      moving: false,
+    });
   }
   for (const s of world.shrines) {
     const m = createShrineModel(s); m.group.position.set(toX3(s.x), getTerrainHeight(s.x, s.y) - 0.03, toZ3(s.y));
@@ -1257,7 +1325,7 @@ export function startVerdantia3D(ui) {
     ent.y += (dy / d) * push;
   }
 
-  const VILLAGE_CX_PX = 80.5 * TILE, VILLAGE_CY_PX = 80.5 * TILE, VILLAGE_SAFE_R = 18.5 * TILE;
+  const VILLAGE_CX_PX = 100.5 * TILE, VILLAGE_CY_PX = 100.5 * TILE, VILLAGE_SAFE_R = 36 * TILE;
   function isNearAnyHouse(x, y, extraPad = 0) {
     for (let i = 0; i < world.houses.length; i++) {
       const h = world.houses[i];
@@ -1726,7 +1794,7 @@ export function startVerdantia3D(ui) {
         const ex = clamp(player.x + Math.cos(ang) * d, 300, WORLD_W - 300);
         const ey = clamp(player.y + Math.sin(ang) * d, 300, WORLD_H - 300);
         if (world.isSolidTile(world.getTile(Math.floor(ex / TILE), Math.floor(ey / TILE)))) continue;
-        if (dist(ex, ey, VILLAGE_CX_PX, VILLAGE_CY_PX) < 21 * TILE) continue;
+        if (dist(ex, ey, VILLAGE_CX_PX, VILLAGE_CY_PX) < 39 * TILE) continue;
         if (isNearAnyHouse(ex, ey, 140)) continue;
         if (enemies.some(o => dist(o.x, o.y, ex, ey) < 280)) continue;
         spawnEnemy(type, ex, ey, Math.floor(randRange(lo, hi + 1)));
@@ -2568,6 +2636,8 @@ export function startVerdantia3D(ui) {
       if (nv.data.actionType === 'shop') ui.openModal('shop');
       else if (nv.data.actionType === 'forge') ui.openModal('forge');
       else if (nv.data.actionType === 'bag') ui.openModal('bag');
+      else if (nv.data.actionType === 'costume') ui.openModal('costume');
+      else if (nv.data.actionType === 'pet') ui.openModal('pet');
       else ui.toast(`${nv.data.name}: ${nv.data.dialogue()}`);
       return;
     }
@@ -3060,8 +3130,8 @@ export function startVerdantia3D(ui) {
   function applyCloudUserData(u, fallbackName = null, fallbackCloak = null) {
     if (u.save) {
       gs = normalizeSave(u.save);
-      player.x = gs.x || 80.5 * TILE;
-      player.y = gs.y || 82.6 * TILE;
+      player.x = gs.x || 100.5 * TILE;
+      player.y = gs.y || 102.8 * TILE;
       player.hp = gs.hp || calcStats().maxHp;
       resolveCollisions(player, PLAYER_R, false);
     } else {
@@ -3564,7 +3634,7 @@ export function startVerdantia3D(ui) {
     if (curTile === T_LAVA && !(mount && mount.flyLava) && !(isDevAccount() && dev.god)) player.hp -= st.maxHp * 0.08 * dt;
 
     if (player.hp <= 0) {
-      player.hp = st.maxHp; player.x = 80.5 * TILE; player.y = 82.6 * TILE;
+      player.hp = st.maxHp; player.x = 100.5 * TILE; player.y = 102.8 * TILE;
       resolveCollisions(player, PLAYER_R, false);
       player.poisonTimer = 0; player.slowTimer = 0;
       ui.toast('💫 Bangkit di Desa Rimbun!');
@@ -4625,16 +4695,70 @@ export function startVerdantia3D(ui) {
     for (const cv of campVisuals) if (cv.visual.group.visible) { cv.visual.flame.scale.setScalar(0.9 + Math.sin(globalTime * 14 + cv.data.x) * 0.14); }
     for (const nv of npcVisuals) if (nv.visual.root.visible) {
       const v = nv.visual;
-      v.marker.rotation.y += dt * 2.2;
-      v.marker.position.y = 2.08 + Math.sin(globalTime * 3.5 + nv.data.x) * 0.08;
-      if (v.body) v.body.position.y = Math.sin(globalTime * 2.4 + nv.data.x) * 0.03;
-      if (v.head) v.head.rotation.y = Math.sin(globalTime * 1.1 + nv.data.x) * 0.28;
-      if (v.armR) {
-        if (v.id === 'smith') v.armR.rotation.x = -0.65 + Math.abs(Math.sin(globalTime * 5.2)) * -0.95;
-        else if (v.id === 'elder') v.armR.rotation.x = -0.25 + Math.sin(globalTime * 2.0) * 0.14;
-        else v.armR.rotation.x = Math.sin(globalTime * 2.5 + nv.data.y) * 0.15;
+      const dToPlayer = dist(player.x, player.y, nv.data.x, nv.data.y);
+      if (nv.roamR > 0) {
+        if (dToPlayer < 130) {
+          // Politely pause & turn to face the player when nearby!
+          nv.moving = false;
+          const faceP = Math.atan2(player.x - nv.data.x, player.y - nv.data.y);
+          let yd = faceP - nv.yaw;
+          while (yd > Math.PI) yd -= Math.PI * 2;
+          while (yd < -Math.PI) yd += Math.PI * 2;
+          nv.yaw += yd * Math.min(1, dt * 6);
+        } else if (nv.moving) {
+          const dx = nv.targetX - nv.data.x, dy = nv.targetY - nv.data.y;
+          const dT = Math.hypot(dx, dy);
+          if (dT < 14) {
+            nv.moving = false;
+            nv.waitTimer = 2.6 + Math.random() * 4.4;
+          } else {
+            const spd = nv.roamR > 120 ? 54 : 38;
+            const prevX = nv.data.x, prevY = nv.data.y;
+            moveWithCollisions(nv.data, (dx / dT) * spd * dt, (dy / dT) * spd * dt, 13, false);
+            const moved = Math.hypot(nv.data.x - prevX, nv.data.y - prevY);
+            if (moved < 0.25 * spd * dt) {
+              // Hit a fence/house corner -> gently pause & pick another stroll spot next
+              nv.moving = false;
+              nv.waitTimer = 1.4 + Math.random() * 2.0;
+            } else {
+              const wantYaw = Math.atan2(dx, dy);
+              let yd = wantYaw - nv.yaw;
+              while (yd > Math.PI) yd -= Math.PI * 2;
+              while (yd < -Math.PI) yd += Math.PI * 2;
+              nv.yaw += yd * Math.min(1, dt * 7);
+              nv.walkPhase += dt * 7.8;
+            }
+          }
+        } else {
+          nv.waitTimer -= dt;
+          if (nv.waitTimer <= 0) {
+            const ang = Math.random() * Math.PI * 2;
+            const rr = (0.3 + Math.random() * 0.7) * nv.roamR;
+            nv.targetX = clamp(nv.homeX + Math.cos(ang) * rr, 192, WORLD_W - 192);
+            nv.targetY = clamp(nv.homeY + Math.sin(ang) * rr, 192, WORLD_H - 192);
+            nv.moving = true;
+          }
+        }
+        v.root.position.set(toX3(nv.data.x), getTerrainHeight(nv.data.x, nv.data.y), toZ3(nv.data.y));
+        v.root.rotation.y = nv.yaw;
       }
-      if (v.capeAnim && v.capeAnim.capeLower) v.capeAnim.capeLower.rotation.x = 0.08 + Math.sin(globalTime * 2.8 + nv.data.x) * 0.08;
+      if (v.marker) {
+        v.marker.rotation.y += dt * 2.2;
+        v.marker.position.y = 2.08 + Math.sin(globalTime * 3.5 + nv.data.x) * 0.08;
+      }
+      const stride = nv.moving ? Math.sin(nv.walkPhase) * 0.62 : 0;
+      if (v.legL) v.legL.rotation.x = stride;
+      if (v.legR) v.legR.rotation.x = -stride;
+      if (v.body) v.body.position.y = nv.moving ? Math.abs(Math.sin(nv.walkPhase)) * 0.08 : Math.sin(globalTime * 2.4 + nv.homeX) * 0.03;
+      if (v.head) v.head.rotation.y = nv.moving ? Math.sin(nv.walkPhase * 0.5) * 0.08 : Math.sin(globalTime * 1.1 + nv.homeX) * 0.28;
+      if (v.armL) v.armL.rotation.x = nv.moving ? -stride * 0.75 : 0;
+      if (v.armR) {
+        if (nv.moving) v.armR.rotation.x = stride * 0.75;
+        else if (v.id === 'smith') v.armR.rotation.x = -0.65 + Math.abs(Math.sin(globalTime * 5.2)) * -0.95;
+        else if (v.id === 'elder') v.armR.rotation.x = -0.25 + Math.sin(globalTime * 2.0) * 0.14;
+        else v.armR.rotation.x = Math.sin(globalTime * 2.5 + nv.homeY) * 0.15;
+      }
+      if (v.capeAnim && v.capeAnim.capeLower) v.capeAnim.capeLower.rotation.x = (nv.moving ? 0.24 : 0.08) + Math.sin(globalTime * (nv.moving ? 7 : 2.8) + nv.homeX) * 0.08;
     }
     for (const ch of loadedChunks.values()) for (const mp of ch.animatedProps) if (mp.userData.ring) mp.userData.ring.rotation.y += dt * 0.8;
 

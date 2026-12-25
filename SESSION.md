@@ -5,8 +5,18 @@
 > **3D Reference Gallery:** `https://bisma1821.tail5d542c.ts.net/game3d/refs/`  
 > **Directory:** `/root/verdantia-3d/` *(100% terpisah dari `/root/openworld-game/` / `/game`)*  
 > **Port:** `127.0.0.1:8094` (`verdantia-3d.service`)  
-> **PWA Cache:** `verdantia3d-pwa-v29`  
+> **PWA Cache:** `verdantia3d-pwa-v30`  
 > **Last Updated:** `2026-12-25` (UTC)
+
+## Pembaruan v30 (`2026-12-25`, `fd431ff1-efda-406b-b5ac-584cbe4b3688`)
+1. **Ekspansi Peta `320×320 → 400×400` & Perluasan Desa Rimbun (`game-data.js`, `server.js`, `engine-3d.js`, `index.html`):**
+   - Memperluas ukuran peta menjadi **`400×400`** (`WORLD_MAX = 25600`, skala `1.25×`) dengan pusat Desa Rimbun di `(100, 100)` dan radius desa diperbesar dari `16.5 → 34` tile (**diameter `68` tile**, >4× lebih luas + padang hijau penyangga hingga `41` tile), sehingga seluruh 14 bioma & realm luar (Hutan, Vulkanik, Danau, Gurun, Bali, Sakura, Kristal, Bawah Laut, Galaksi, Istana Naga) bergeser jauh lebih lapang. Zona aman anti-monster Desa diperluas menjadi `36` tile (spawn musuh liar minimal `39` tile).
+2. **Tata Kota Desa, 20 Bangunan Beragam Gaya, & Aset Pendukung Desa (`game-data.js`, `models-3d.js`, `engine-3d.js`):**
+   - Membangun **Alun-Alun Utama**, **Jalan Lingkar Desa (radius 18 tile)** dengan 4 alun-alun kecil, **4 Jalan Raya Utama** menuju 4 pintu masuk desa, dan 4 gang diagonal.
+   - Menempatkan **20 bangunan desa acak dengan 7 gaya arsitektur berbeda** (`cottage`, `cabin`, `minka`, `stilt`, `nordic`, `bali_pavilion`, `adobe`) dan palet warna alami beragam agar tidak monoton (`0` tumpang tindih).
+   - Menambahkan **6 aset pendukung desa baru** di `createVillageSupportProp()` (`village_gate` gapura kayu di 4 pintu masuk desa, `bench` bangku taman, `flower_box` pot bunga warna-warni, `cart` gerobak petani bermuatan jerami, `notice_board` papan pengumuman desa beratap, & `fence_seg` pagar kayu kebun) ditambah 16 lampu jalan hangat, 4 kios pasar, 3 api unggun desa, & 8 papan petunjuk jalan.
+3. **12 NPC Desa Termasuk 8 Warga yang Berjalan Santai di Sekitar Rumahnya (`game-data.js`, `models-3d.js`, `engine-3d.js`):**
+   - Mempertahankan 4 NPC inti (*Tetua Raka*, *Pandai Besi Bima*, *Pengelana Sari*, *Pedagang Arya*) + menambahkan **8 NPC warga desa** (*Pak Joko*, *Ibu Maya*, *Mbak Tari* akses Kostum, *Kang Dedi*, *Nenek Rini*, *Adik Lani* akses Pet, *Penjaga Bagus*, *Kakek Surya*) — pas, hidup, tidak ramai/lag — lengkap dengan kostum/aksesoris khas dan **AI jalan santai ringan** di sekitar rumahnya (`roamR`, ayunan kaki/tangan/jubah, hindari kolisi, otomatis berhenti & menoleh ramah saat didekati pemain). Cache PWA: **`verdantia3d-pwa-v30`**.
 
 ## Pembaruan v29 (`2026-12-25`, `fd431ff1-efda-406b-b5ac-584cbe4b3688`)
 - **Fix Tuntas Garis Hitam Diagonal Berulang di Rumput & Air (`models-3d.js`, `engine-3d.js`, `sw.js`):**

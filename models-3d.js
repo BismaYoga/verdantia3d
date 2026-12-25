@@ -1234,35 +1234,46 @@ export function disposeHeroModel(m) {
 
 export function createNpcModel(npc) {
   const id = npc.id;
-  const opts = id === 'elder'
-    ? { hairColor: '#e2e8f0', beard: true, noBand: true }
-    : id === 'smith'
-      ? { hairColor: '#451a03', noBand: true }
-      : id === 'merchant'
-        ? { hairColor: '#1e293b', noBand: true }
-        : { hairColor: '#6b3a1e', noBand: true };
+  const role = npc.role || id;
+  const opts = {
+    hairColor: npc.hairColor || (id === 'elder' ? '#e2e8f0' : id === 'smith' ? '#451a03' : id === 'merchant' ? '#1e293b' : '#6b3a1e'),
+    beard: !!(npc.beard || id === 'elder'),
+    noBand: true,
+  };
   const m = createHeroModel(npc.cloak || '#1e3a8a', null, null, opts);
-  if (id === 'elder') {
-    // Wooden staff with spiral top (Sheet 1)
+  if (id === 'elder' || role === 'storyteller' || role === 'herbalist') {
     addMesh(m.armR, getGeo('npc_stf', () => new THREE.CylinderGeometry(0.04, 0.045, 1.55, 6)), stdMat('#78350f'), 0.08, -0.05, 0.14);
-    addMesh(m.armR, getGeo('npc_orb', () => new THREE.SphereGeometry(0.11, 8, 6)), stdMat('#38bdf8', { emissive: '#38bdf8', emInt: 0.9 }), 0.08, 0.76, 0.14, false);
-  } else if (id === 'smith') {
-    // Blacksmith hammer (Sheet 1)
+    if (id === 'elder') addMesh(m.armR, getGeo('npc_orb', () => new THREE.SphereGeometry(0.11, 8, 6)), stdMat('#38bdf8', { emissive: '#38bdf8', emInt: 0.9 }), 0.08, 0.76, 0.14, false);
+  } else if (id === 'smith' || role === 'carpenter') {
     addMesh(m.armR, getGeo('npc_hh', () => new THREE.CylinderGeometry(0.035, 0.04, 0.55, 6)), stdMat('#78350f'), 0.05, -0.35, 0.18).rotation.x = 1.2;
     addMesh(m.armR, getGeo('npc_hm', () => new THREE.BoxGeometry(0.24, 0.18, 0.34)), stdMat('#64748b', { metal: 0.7, rough: 0.3 }), 0.05, -0.44, 0.42);
-  } else if (id === 'scout') {
-    // Wide conical golden explorer hat (Sheet 1)
-    addMesh(m.head, getGeo('npc_shat', () => new THREE.ConeGeometry(0.56, 0.28, 12)), stdMat('#d97706', { rough: 0.7 }), 0, 0.34, 0);
+  } else if (id === 'scout' || role === 'farmer') {
+    addMesh(m.head, getGeo('npc_shat', () => new THREE.ConeGeometry(0.56, 0.28, 12)), stdMat(role === 'farmer' ? '#eab308' : '#d97706', { rough: 0.7 }), 0, 0.34, 0);
   } else if (id === 'merchant') {
-    // Ornate golden-purple turban with gem (Sheet 1)
     addMesh(m.head, getGeo('npc_turb', () => new THREE.SphereGeometry(0.39, 12, 10)), stdMat('#eab308', { rough: 0.55 }), 0, 0.22, 0).scale.set(1.05, 0.72, 1.05);
     addMesh(m.head, getGeo('npc_tgem', () => new THREE.OctahedronGeometry(0.09, 0)), stdMat('#e879f9', { emissive: '#e879f9', emInt: 1.0 }), 0, 0.28, 0.38, false);
+  } else if (role === 'guard') {
+    addMesh(m.head, getGeo('npc_ghelm', () => new THREE.CylinderGeometry(0.32, 0.36, 0.28, 10)), stdMat('#94a3b8'), 0, 0.28, 0);
+    addMesh(m.head, getGeo('npc_gplm', () => new THREE.BoxGeometry(0.08, 0.24, 0.36)), stdMat('#ef4444'), 0, 0.48, -0.02);
+    addMesh(m.armR, getGeo('npc_gspr', () => new THREE.CylinderGeometry(0.035, 0.04, 1.9, 6)), stdMat('#78350f'), 0.08, 0.12, 0.16);
+    addMesh(m.armR, getGeo('npc_gtip', () => new THREE.ConeGeometry(0.09, 0.32, 4)), stdMat('#e2e8f0'), 0.08, 1.15, 0.16);
+  } else if (role === 'florist' || role === 'tailor') {
+    addMesh(m.head, getGeo('npc_fhat', () => new THREE.CylinderGeometry(0.34, 0.38, 0.14, 10)), stdMat(role === 'florist' ? '#f472b6' : '#a855f7'), 0, 0.32, 0);
+    addMesh(m.head, getGeo('npc_fblm', () => new THREE.SphereGeometry(0.09, 8, 6)), stdMat('#fde047'), 0.28, 0.36, 0.16, false);
+  } else if (role === 'petlover') {
+    for (const sx of [-0.18, 0.18]) {
+      const ce = addMesh(m.head, getGeo('npc_cear', () => new THREE.ConeGeometry(0.09, 0.22, 4)), stdMat('#38bdf8'), sx, 0.42, 0.05);
+      ce.rotation.z = sx < 0 ? 0.2 : -0.2;
+    }
   }
-  const label = makeLabelSprite(npc.name, '#fde047', 'rgba(15,23,42,0.82)', 0.92);
+  const label = makeLabelSprite(npc.name, npc.actionType ? '#fde047' : '#e2e8f0', 'rgba(15,23,42,0.82)', npc.actionType ? 0.92 : 0.8);
   label.position.set(0, 2.42, 0);
   m.root.add(label);
-  const marker = addMesh(m.root, getGeo('npc_mk', () => new THREE.OctahedronGeometry(0.15, 0)), stdMat('#facc15', { emissive: '#facc15', emInt: 1.0 }), 0, 2.08, 0, false);
-  return { root: m.root, marker, body: m.body, head: m.head, armL: m.armL, armR: m.armR, torso: m.torso, capeAnim: m.capeAnim, id };
+  let marker = null;
+  if (npc.actionType || id === 'elder') {
+    marker = addMesh(m.root, getGeo('npc_mk', () => new THREE.OctahedronGeometry(0.15, 0)), stdMat('#facc15', { emissive: '#facc15', emInt: 1.0 }), 0, 2.08, 0, false);
+  }
+  return { root: m.root, marker, body: m.body, head: m.head, armL: m.armL, armR: m.armR, legL: m.legL, legR: m.legR, torso: m.torso, capeAnim: m.capeAnim, id, role };
 }
 
 /* =========================================================
@@ -2474,6 +2485,50 @@ export function createVillageSupportProp(kind) {
     addMesh(g, getGeo('vs_sp', () => new THREE.CylinderGeometry(0.08, 0.1, 2.0, 6)), wd, 0, 1.0, 0);
     addMesh(g, getGeo('vs_sb1', () => new THREE.BoxGeometry(1.15, 0.34, 0.09)), wd, 0.16, 1.72, 0).rotation.z = 0.06;
     addMesh(g, getGeo('vs_sb2', () => new THREE.BoxGeometry(1.0, 0.3, 0.09)), wd, -0.14, 1.32, 0).rotation.y = 0.7;
+  } else if (kind === 'bench') {
+    // Cozy wooden village park bench
+    addMesh(g, getGeo('vs_bns', () => new THREE.BoxGeometry(1.75, 0.12, 0.56)), wd, 0, 0.46, 0);
+    addMesh(g, getGeo('vs_bnb', () => new THREE.BoxGeometry(1.75, 0.42, 0.1)), wd, 0, 0.8, -0.24);
+    for (const sx of [-0.72, 0.72]) addMesh(g, getGeo('vs_bnl', () => new THREE.BoxGeometry(0.14, 0.46, 0.52)), iron, sx, 0.23, 0);
+  } else if (kind === 'flower_box') {
+    // Wooden planter box with colorful village flowers
+    addMesh(g, getGeo('vs_fbx', () => new THREE.BoxGeometry(1.35, 0.42, 0.62)), wd, 0, 0.21, 0);
+    addMesh(g, getGeo('vs_fgr', () => new THREE.BoxGeometry(1.22, 0.18, 0.5)), stdMat('#16a34a'), 0, 0.44, 0, false);
+    const fCols = ['#f43f5e', '#facc15', '#fb923c', '#c084fc'];
+    for (let i = 0; i < 4; i++) {
+      addMesh(g, getGeo('vs_fbl', () => new THREE.SphereGeometry(0.13, 7, 6)), stdMat(fCols[i]), -0.42 + i * 0.28, 0.62, (i % 2 ? 0.08 : -0.08), false);
+    }
+  } else if (kind === 'fence_seg') {
+    // Rustic wooden village picket fence segment
+    for (const sx of [-1.2, 0, 1.2]) addMesh(g, getGeo('vs_fnp', () => new THREE.BoxGeometry(0.15, 0.92, 0.15)), wd, sx, 0.46, 0);
+    addMesh(g, getGeo('vs_fnr', () => new THREE.BoxGeometry(2.6, 0.12, 0.08)), wd, 0, 0.72, 0);
+    addMesh(g, getGeo('vs_fnr', () => new THREE.BoxGeometry(2.6, 0.12, 0.08)), wd, 0, 0.34, 0);
+  } else if (kind === 'cart') {
+    // Farmer's wooden supply cart with hay/sacks
+    addMesh(g, getGeo('vs_ctb', () => new THREE.BoxGeometry(1.65, 0.46, 1.05)), wd, 0, 0.68, 0);
+    addMesh(g, getGeo('vs_cth', () => new THREE.BoxGeometry(1.38, 0.5, 0.86)), stdMat('#eab308'), 0, 1.02, 0);
+    for (const sz of [-0.58, 0.58]) {
+      const wh = addMesh(g, getGeo('vs_ctw', () => new THREE.CylinderGeometry(0.42, 0.42, 0.12, 10)), iron, 0, 0.42, sz);
+      wh.rotation.x = Math.PI / 2;
+    }
+    for (const sz of [-0.34, 0.34]) addMesh(g, getGeo('vs_ctsh', () => new THREE.BoxGeometry(1.1, 0.08, 0.08)), wd, 1.25, 0.56, sz);
+  } else if (kind === 'notice_board') {
+    // Roofed Village Notice & Quest Bulletin Board
+    for (const sx of [-0.82, 0.82]) addMesh(g, getGeo('vs_nbp', () => new THREE.CylinderGeometry(0.08, 0.09, 2.35, 6)), wd, sx, 1.18, 0);
+    addMesh(g, getGeo('vs_nbb', () => new THREE.BoxGeometry(1.56, 1.08, 0.12)), stdMat('#78350f'), 0, 1.56, 0);
+    addMesh(g, getGeo('vs_nbn1', () => new THREE.BoxGeometry(0.42, 0.52, 0.04)), stdMat('#fef9c3'), -0.38, 1.64, 0.08, false);
+    addMesh(g, getGeo('vs_nbn2', () => new THREE.BoxGeometry(0.46, 0.44, 0.04)), stdMat('#fde68a'), 0.24, 1.5, 0.08, false);
+    addMesh(g, getGeo('vs_nbrf', () => new THREE.BoxGeometry(2.05, 0.18, 0.72)), stdMat('#b45309'), 0, 2.38, 0);
+  } else if (kind === 'village_gate') {
+    // Warm wooden welcome arch at the 4 main Village Rimbun entrances (wide pass-through!)
+    const rf = stdMat('#b45309', { map: getRoofTex('#b45309', '#7c2d12'), texKey: 'rf_vg' });
+    for (const sx of [-2.4, 2.4]) {
+      addMesh(g, getGeo('vs_vgp', () => new THREE.CylinderGeometry(0.22, 0.26, 3.8, 8)), wd, sx, 1.9, 0);
+      addMesh(g, getGeo('vs_vgl', () => new THREE.BoxGeometry(0.36, 0.44, 0.36)), stdMat('#fef08a', { emissive: '#f59e0b', emInt: 1.5 }), sx, 3.1, 0.42, false);
+      const gl = createGlowSprite('#fbbf24', 2.4, 0.58); gl.position.set(sx, 3.1, 0.42); g.add(gl);
+    }
+    addMesh(g, getGeo('vs_vgb', () => new THREE.BoxGeometry(5.5, 0.38, 0.44)), wd, 0, 3.65, 0);
+    addMesh(g, getGeo('vs_vgr', () => new THREE.BoxGeometry(6.1, 0.46, 1.35)), rf, 0, 4.1, 0);
   }
   return g;
 }

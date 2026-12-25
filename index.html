@@ -1594,7 +1594,7 @@ function openModal(name) {
     body.appendChild(list);
   }
   else if (name === 'map') {
-    $('m-title').innerHTML = `${svgIc('map', 16, '#5eead4')} <span>Peta Dunia Verdantia (320×320)</span>`;
+    $('m-title').innerHTML = `${svgIc('map', 16, '#5eead4')} <span>Peta Dunia Verdantia (${D.MAP_W}×${D.MAP_H})</span>`;
     const wrap = document.createElement('div'); wrap.className = 'map-wrap';
     const cv = document.createElement('canvas'); cv.id = 'full-map'; cv.width = 384; cv.height = 384;
     game.renderFullMap(cv);
@@ -1605,7 +1605,7 @@ function openModal(name) {
     wrap.appendChild(cv);
 
     const regRow = document.createElement('div'); regRow.className = 'tabs'; regRow.style.width = '100%';
-    [['Desa','castle',80.5,82.6,'#fef08a'],['Bali','sun',196,84,'#5eead4'],['Sakura','flower',80,186,'#fbcfe8'],['Kristal','crystal',196,196,'#7dd3fc'],['Laut','wave',274,108,'#22d3ee'],['Galaksi','moon',110,276,'#c084fc'],['Naga','flame',284,284,'#fb923c']].forEach(([lbl, ic, tx, ty, col]) => {
+    [['Desa','castle',100.5,102.8,'#fef08a'],['Bali','sun',245,105,'#5eead4'],['Sakura','flower',100,232,'#fbcfe8'],['Kristal','crystal',245,245,'#7dd3fc'],['Laut','wave',342,135,'#22d3ee'],['Galaksi','moon',138,345,'#c084fc'],['Naga','flame',355,355,'#fb923c']].forEach(([lbl, ic, tx, ty, col]) => {
       const b = document.createElement('button'); b.className = 'tab';
       b.innerHTML = `${svgIc(ic, 12, col)} ${lbl}`;
       b.onclick = () => { game.setCompass({ x: tx * D.TILE, y: ty * D.TILE, label: lbl, color: col }); toast(`Kompas diarahkan ke ${lbl}`); closeAllModals(); };
@@ -1852,7 +1852,7 @@ function openModal(name) {
     $('dv-god').onclick = () => { dv.god = !dv.god; openModal('dev'); };
     $('dv-nocd').onclick = () => { dv.noCd = !dv.noCd; openModal('dev'); };
     $('dv-lset').onclick = () => { gs.level = Math.max(1, parseInt($('dv-lvl').value) || 1); game.saveProgress(true); toast(`Level diset ke ${gs.level}`); };
-    [['Desa','castle',80.5,82.6],['Hutan','tree',35,35],['Danau','wave',34,122],['Gurun','sun',120,120],['Vulkanik','flame',130,28],['Tundra','ice',22,42],['Rawa','poison',80,140],['Astral','moon',132,132],['Bali (Pura)','sun',196,84],['Sakura','flower',80,186],['Kristal','crystal',196,196],['Bawah Laut','wave',274,108],['Galaksi','moon',110,276],['Istana Naga','flame',284,284]].forEach(([lbl, ic, tx, ty]) => {
+    [['Desa','castle',100.5,102.8],['Hutan','tree',44,44],['Danau','wave',42,152],['Gurun','sun',152,152],['Vulkanik','flame',162,35],['Tundra','ice',28,52],['Rawa','poison',100,175],['Astral','moon',165,165],['Bali (Pura)','sun',245,105],['Sakura','flower',100,232],['Kristal','crystal',245,245],['Bawah Laut','wave',342,135],['Galaksi','moon',138,345],['Istana Naga','flame',355,355]].forEach(([lbl, ic, tx, ty]) => {
       const b = document.createElement('button'); b.className = 'btn btn-dark btn-sm';
       b.innerHTML = `${svgIc(ic, 12)} ${lbl}`;
       b.onclick = () => { game.teleport(tx * D.TILE, ty * D.TILE); closeAllModals(); }; $('dv-tp').appendChild(b);

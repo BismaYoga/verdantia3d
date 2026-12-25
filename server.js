@@ -7,7 +7,7 @@ const crypto = require('crypto');
 
 const HOST = '127.0.0.1';
 const PORT = 8094;
-const WORLD_MAX = 20480; // 320 * 64
+const WORLD_MAX = 25600; // 400 * 64
 const DIR = __dirname;
 const DATA_DIR = path.join(DIR, 'data');
 const USERS_PATH = path.join(DATA_DIR, 'users.json');
@@ -226,8 +226,8 @@ function getOrCreateRoom(code) {
 
 function isInSafeZone(x, y, extraPad = 0) {
   if (!GAME_DATA) return false;
-  const vCx = 80.5 * GAME_DATA.TILE, vCy = 80.5 * GAME_DATA.TILE;
-  const vR = 18.5 * GAME_DATA.TILE + extraPad;
+  const vCx = 100.5 * GAME_DATA.TILE, vCy = 100.5 * GAME_DATA.TILE;
+  const vR = 36 * GAME_DATA.TILE + extraPad;
   const dvx = x - vCx, dvy = y - vCy;
   if (dvx * dvx + dvy * dvy < vR * vR) return true;
   if (WORLD && WORLD.houses) {
@@ -243,8 +243,8 @@ function isInSafeZone(x, y, extraPad = 0) {
 
 function pushOutSafeZones(pos, extraPad = 0) {
   if (!GAME_DATA) return;
-  const vCx = 80.5 * GAME_DATA.TILE, vCy = 80.5 * GAME_DATA.TILE;
-  const vR = 18.5 * GAME_DATA.TILE + extraPad;
+  const vCx = 100.5 * GAME_DATA.TILE, vCy = 100.5 * GAME_DATA.TILE;
+  const vR = 36 * GAME_DATA.TILE + extraPad;
   const dvx = pos.x - vCx, dvy = pos.y - vCy;
   const dv2 = dvx * dvx + dvy * dvy;
   if (dv2 < vR * vR) {
@@ -476,8 +476,8 @@ function handleMessage(client, text) {
     client.name = sanitizeName(msg.name);
     client.color = sanitizeColor(msg.color);
     client.team = sanitizeTeam(msg.team);
-    client.x = Number.isFinite(msg.x) ? Math.max(0, Math.min(WORLD_MAX, Math.round(msg.x))) : 5152;
-    client.y = Number.isFinite(msg.y) ? Math.max(0, Math.min(WORLD_MAX, Math.round(msg.y))) : 5152;
+    client.x = Number.isFinite(msg.x) ? Math.max(0, Math.min(WORLD_MAX, Math.round(msg.x))) : 6432;
+    client.y = Number.isFinite(msg.y) ? Math.max(0, Math.min(WORLD_MAX, Math.round(msg.y))) : 6579;
     client.angle = Number.isFinite(msg.angle) ? Number(msg.angle.toFixed(2)) : 1.57;
     client.hp = Number.isFinite(msg.hp) ? msg.hp : 100;
     client.maxHp = Number.isFinite(msg.maxHp) ? msg.maxHp : 100;
@@ -872,7 +872,7 @@ function attachWebSocket(socket) {
   const client = {
     id: 'p' + (nextClientId++),
     socket, room: null, name: 'Pengelana', color: '#059669', team: 'SOLO',
-    x: 5152, y: 5152, angle: 1.57, hp: 100, maxHp: 100, lvl: 1,
+    x: 6432, y: 6579, angle: 1.57, hp: 100, maxHp: 100, lvl: 1,
     weaponId: 'wood_sword', armorId: 'traveler_tunic', shieldId: null, weaponVisual: null, outfit: null, mountId: null, scale: 1,
     walking: false, alive: true, closed: false, buf: Buffer.alloc(0), fragOpcode: 0, fragChunks: [],
   };
@@ -1019,7 +1019,7 @@ setInterval(() => {
               const ex = Math.max(300, Math.min(WORLD_MAX - 300, p.x + Math.cos(ang) * d));
               const ey = Math.max(300, Math.min(WORLD_MAX - 300, p.y + Math.sin(ang) * d));
               if (WORLD.isSolidTile(WORLD.getTile(Math.floor(ex / TILE), Math.floor(ey / TILE)))) continue;
-              if (Math.hypot(ex - 80.5 * TILE, ey - 80.5 * TILE) < 21 * TILE) continue;
+              if (Math.hypot(ex - 100.5 * TILE, ey - 100.5 * TILE) < 39 * TILE) continue;
               if (isInSafeZone(ex, ey, 140)) continue;
               let tooClose = false;
               for (const other of room.enemies.values()) {
@@ -1037,7 +1037,7 @@ setInterval(() => {
     }
 
     // 2. Move enemies with anti-swarm cap (max 2 wild chasers/player), leash, village safe zone & separation
-    const vCx = 80.5 * TILE, vCy = 80.5 * TILE, villageSafeR = 18.5 * TILE;
+    const vCx = 100.5 * TILE, vCy = 100.5 * TILE, villageSafeR = 36 * TILE;
     const MAX_WILD_CHASERS = 2;
     const WILD_AGGRO_R = 330;
     const WILD_LEASH_R = 580;
