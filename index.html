@@ -33,55 +33,98 @@
   #game-canvas, #fx-overlay { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
   #fx-overlay { pointer-events: none; z-index: 12; }
 
-  /* Lobby */
-  #lobby { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 14px; background: radial-gradient(circle at center, rgba(6,24,34,0.22), rgba(4,10,16,0.72)); z-index: 40; }
-  .lobby-card { width: min(440px, 100%); max-height: 92vh; overflow-y: auto; background: rgba(9,17,26,0.9); backdrop-filter: blur(14px); border: 1px solid var(--line); border-radius: 20px; padding: 18px; box-shadow: 0 24px 70px rgba(0,0,0,0.55); touch-action: pan-y; }
-  .brand { text-align: center; margin-bottom: 12px; }
-  .brand h1 { margin: 0; font-size: 27px; background: linear-gradient(135deg, #5eead4, #fbbf24); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-  .brand p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
-  .badge3d { display: inline-block; background: linear-gradient(135deg, #0ea5e9, #14b8a6); color: #fff; font-weight: 800; font-size: 11px; padding: 2px 8px; border-radius: 999px; margin-left: 4px; vertical-align: middle; -webkit-text-fill-color: #fff; }
-  .row { display: flex; gap: 8px; align-items: center; }
-  label.fld { display: block; font-size: 12px; color: var(--muted); margin: 9px 0 4px; }
-  input[type=text], input[type=password], input[type=number], select { width: 100%; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--line); background: rgba(15,23,42,0.86); color: var(--text); font-size: 14px; user-select: text; }
-  .swatches { display: flex; gap: 8px; margin-top: 6px; }
-  .swatch { width: 32px; height: 32px; border-radius: 999px; border: 2px solid transparent; cursor: pointer; }
-  .swatch.active { border-color: #fff; transform: scale(1.1); }
-  .btn { border: 0; border-radius: 12px; padding: 10px 13px; font-weight: 700; font-size: 13px; cursor: pointer; color: #fff; background: linear-gradient(135deg, #0d9488, #0284c7); transition: transform .08s; }
+  /* Crisp Unified SVG Icon Styling */
+  .svg-ic { display: inline-block; vertical-align: -0.18em; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .svg-ic.fill { fill: currentColor; stroke: none; }
+  .ic-row { display: inline-flex; align-items: center; gap: 5px; }
+
+  /* Compact Zero-Scroll Lobby */
+  #lobby { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 12px; background: radial-gradient(circle at center, rgba(6,24,34,0.22), rgba(4,10,16,0.74)); z-index: 40; }
+  .lobby-card { width: min(440px, 100%); max-height: 94vh; overflow-y: auto; background: rgba(9,17,26,0.92); backdrop-filter: blur(14px); border: 1px solid rgba(94,234,212,0.26); border-radius: 20px; padding: 16px; box-shadow: 0 24px 70px rgba(0,0,0,0.6); touch-action: pan-y; }
+  .brand { text-align: center; margin-bottom: 10px; }
+  .brand h1 { margin: 0; font-size: 25px; letter-spacing: 0.5px; background: linear-gradient(135deg, #5eead4, #fbbf24); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .brand p { margin: 3px 0 0; color: var(--muted); font-size: 11.5px; }
+  .badge3d { display: inline-block; background: linear-gradient(135deg, #0ea5e9, #14b8a6); color: #fff; font-weight: 800; font-size: 10.5px; padding: 2px 8px; border-radius: 999px; margin-left: 4px; vertical-align: middle; -webkit-text-fill-color: #fff; }
+  .row { display: flex; gap: 7px; align-items: center; }
+  label.fld { display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--muted); margin: 7px 0 3px; font-weight: 600; }
+  input[type=text], input[type=password], input[type=number], select { width: 100%; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: rgba(15,23,42,0.88); color: var(--text); font-size: 13.5px; user-select: text; }
+  .swatches { display: flex; gap: 7px; margin-top: 4px; }
+  .swatch { width: 28px; height: 28px; border-radius: 999px; border: 2px solid transparent; cursor: pointer; transition: transform .12s; }
+  .swatch.active { border-color: #fff; transform: scale(1.12); box-shadow: 0 0 10px rgba(255,255,255,0.45); }
+  details.adv-box { margin-top: 8px; background: rgba(15,23,42,0.62); border: 1px solid var(--line); border-radius: 12px; padding: 7px 10px; }
+  details.adv-box summary { cursor: pointer; font-size: 12px; font-weight: 700; color: #94a3b8; list-style: none; display: flex; align-items: center; justify-content: space-between; }
+  details.adv-box[open] summary { color: #5eead4; margin-bottom: 6px; }
+
+  .btn { border: 0; border-radius: 11px; padding: 9px 12px; font-weight: 700; font-size: 13px; cursor: pointer; color: #fff; background: linear-gradient(135deg, #0d9488, #0284c7); transition: transform .08s, filter .12s; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
   .btn:active { transform: scale(0.96); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
   .btn-gold { background: linear-gradient(135deg, #d97706, #eab308); color: #0f172a; }
   .btn-pwa { background: linear-gradient(135deg, #10b981, #059669); color: #ecfdf5; border: 1px solid rgba(110,231,183,0.65); }
   .btn-dark { background: rgba(30,41,59,0.92); border: 1px solid var(--line); color: var(--text); }
   .btn-red { background: linear-gradient(135deg, #dc2626, #b91c1c); }
-  .btn-sm { padding: 7px 10px; font-size: 12px; border-radius: 9px; }
-  .tabs { display: flex; gap: 6px; margin-bottom: 10px; overflow-x: auto; touch-action: pan-x; }
-  .tab { padding: 6px 11px; border-radius: 999px; background: rgba(30,41,59,0.78); border: 1px solid var(--line); color: var(--muted); font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+  .btn-sm { padding: 6px 9px; font-size: 11.5px; border-radius: 9px; gap: 4px; }
+  .tabs { display: flex; gap: 5px; margin-bottom: 9px; overflow-x: auto; touch-action: pan-x; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab { padding: 6px 10px; border-radius: 999px; background: rgba(30,41,59,0.78); border: 1px solid var(--line); color: var(--muted); font-size: 11.5px; font-weight: 700; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; }
   .tab.active { background: var(--accent); color: #042f2e; border-color: transparent; }
 
   /* HUD */
   #hud { position: fixed; inset: 0; pointer-events: none; z-index: 20; display: none; }
   #hud .hud-box { pointer-events: auto; background: var(--bg); backdrop-filter: blur(8px); border: 1px solid var(--line); border-radius: 14px; }
-  #hud-tl { position: absolute; top: calc(10px + var(--sat)); left: calc(10px + var(--sal)); padding: 8px 11px; width: min(232px, 52vw); }
-  .hud-name { display: flex; justify-content: space-between; align-items: center; font-weight: 800; font-size: 13px; margin-bottom: 4px; }
-  .bar { height: 7px; background: rgba(15,23,42,0.92); border-radius: 999px; overflow: hidden; margin: 3px 0; }
+  #hud-tl { position: absolute; top: calc(10px + var(--sat)); left: calc(10px + var(--sal)); padding: 8px 10px; width: min(244px, 50vw); }
+  .hud-name { display: flex; justify-content: space-between; align-items: center; font-weight: 800; font-size: 12.5px; margin-bottom: 4px; gap: 6px; }
+  .hud-name span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar { position: relative; height: 8px; background: rgba(15,23,42,0.94); border-radius: 999px; overflow: hidden; margin: 3px 0; }
+  .bar.bar-hp { height: 13px; }
   .bar > i { display: block; height: 100%; border-radius: 999px; transition: width .12s; }
-  .bar-hp > i { background: linear-gradient(90deg, #ef4444, #f87171); }
+  .bar-hp > i { background: linear-gradient(90deg, #dc2626, #f87171); }
+  .bar-hp .bar-txt { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 9.5px; font-weight: 900; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,0.9); pointer-events: none; }
   .bar-st > i { background: linear-gradient(90deg, #0ea5e9, #38bdf8); }
   .bar-xp > i { background: linear-gradient(90deg, #eab308, #fde047); }
-  .hud-meta { display: flex; flex-wrap: wrap; gap: 6px; font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .bar-o2 { height: 7px; margin-top: 4px; border: 1px solid rgba(56,189,248,0.45); }
+  .bar-o2 > i { background: linear-gradient(90deg, #06b6d4, #67e8f9); }
+  #o2-wrap { display: none; align-items: center; gap: 5px; margin-top: 3px; font-size: 10px; font-weight: 800; color: #67e8f9; }
+  #o2-wrap.low { color: #f87171; animation: pulseWarn .6s infinite alternate; }
+  @keyframes pulseWarn { from { opacity: 1; } to { opacity: 0.45; } }
+  #status-row { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+  .st-chip { display: inline-flex; align-items: center; gap: 3px; padding: 2px 6px; border-radius: 999px; font-size: 9.5px; font-weight: 800; border: 1px solid rgba(255,255,255,0.2); }
+  .st-poison { background: rgba(101,163,13,0.28); color: #bef264; border-color: rgba(163,230,53,0.6); }
+  .st-slow   { background: rgba(14,165,233,0.28); color: #7dd3fc; border-color: rgba(56,189,248,0.6); }
+  .st-shield { background: rgba(234,179,8,0.26); color: #fde047; border-color: rgba(250,204,21,0.6); }
+  .st-orbit  { background: rgba(16,185,129,0.26); color: #6ee7b7; border-color: rgba(52,211,153,0.6); }
+  .hud-meta { display: flex; flex-wrap: wrap; gap: 7px; font-size: 10.5px; color: var(--muted); margin-top: 4px; align-items: center; }
+  .hud-meta > span { display: inline-flex; align-items: center; gap: 3px; }
+  .net-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; background: #22c55e; box-shadow: 0 0 6px #22c55e; }
+  .net-dot.connecting { background: #facc15; box-shadow: 0 0 6px #facc15; }
+  .net-dot.offline { background: #64748b; box-shadow: none; }
 
-  #biome-pill { position: absolute; top: calc(10px + var(--sat)); left: 50%; transform: translateX(-50%); padding: 5px 12px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap; max-width: 44vw; overflow: hidden; text-overflow: ellipsis; }
-  #boss-bar { position: absolute; top: calc(44px + var(--sat)); left: 50%; transform: translateX(-50%); width: min(370px, 82vw); padding: 6px 12px; display: none; }
-  #boss-bar .bt { display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 800; color: #fde047; margin-bottom: 3px; }
-  #boss-bar .bar { height: 10px; }
+  #biome-pill { position: absolute; top: calc(10px + var(--sat)); left: 50%; transform: translateX(-50%); padding: 5px 12px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap; max-width: 34vw; overflow: hidden; text-overflow: ellipsis; display: inline-flex; align-items: center; gap: 5px; }
+  #boss-bar { position: absolute; top: calc(44px + var(--sat)); left: 50%; transform: translateX(-50%); width: min(360px, 76vw); padding: 6px 12px; display: none; }
+  #boss-bar .bt { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 800; color: #fde047; margin-bottom: 3px; gap: 6px; }
+  #boss-bar .bar { height: 9px; }
 
-  #hud-tr { position: absolute; top: calc(10px + var(--sat)); right: calc(10px + var(--sar)); display: flex; gap: 5px; }
-  .hbtn { pointer-events: auto; background: var(--bg); backdrop-filter: blur(8px); border: 1px solid var(--line); color: var(--text); border-radius: 12px; padding: 7px 9px; font-size: 13px; font-weight: 700; cursor: pointer; }
-  #drawer { position: absolute; top: calc(50px + var(--sat)); right: calc(10px + var(--sar)); display: none; flex-wrap: wrap; gap: 6px; padding: 8px; width: 224px; z-index: 30; }
+  #hud-tr { position: absolute; top: calc(10px + var(--sat)); right: calc(10px + var(--sar)); display: flex; gap: 4px; }
+  .hbtn { pointer-events: auto; background: var(--bg); backdrop-filter: blur(8px); border: 1px solid var(--line); color: var(--text); border-radius: 11px; width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: border-color .15s, background .15s; }
+  .hbtn:active { transform: scale(0.94); }
+  .hbtn.muted { color: #f87171; border-color: rgba(248,113,113,0.5); }
+  #drawer { position: absolute; top: calc(52px + var(--sat)); right: calc(10px + var(--sar)); display: none; flex-wrap: wrap; gap: 6px; padding: 8px; width: 236px; z-index: 30; }
+  #drawer .btn { flex: 1 1 44%; justify-content: flex-start; }
 
-  /* Live Minimap (tap to open full map!) */
-  #minimap-box { position: absolute; top: calc(52px + var(--sat)); right: calc(10px + var(--sar)); width: 108px; height: 108px; border-radius: 14px; overflow: hidden; border: 2px solid rgba(94,234,212,0.5); box-shadow: 0 6px 20px rgba(0,0,0,0.45); pointer-events: auto; cursor: pointer; background: #071014; }
+  /* Live Minimap */
+  #minimap-box { position: absolute; top: calc(52px + var(--sat)); right: calc(10px + var(--sar)); width: 104px; height: 104px; border-radius: 14px; overflow: hidden; border: 2px solid rgba(94,234,212,0.5); box-shadow: 0 6px 20px rgba(0,0,0,0.45); pointer-events: auto; cursor: pointer; background: #071014; }
   #minimap-canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
-  #minimap-tag { position: absolute; bottom: 2px; right: 4px; font-size: 9px; font-weight: 800; color: #fde047; text-shadow: 0 1px 2px #000; pointer-events: none; }
+  #minimap-tag { position: absolute; bottom: 3px; right: 4px; font-size: 9px; font-weight: 800; color: #fde047; text-shadow: 0 1px 2px #000; pointer-events: none; display: inline-flex; align-items: center; gap: 2px; background: rgba(7,16,20,0.65); padding: 1px 4px; border-radius: 4px; }
+
+  /* Responsive Tight HUD for Narrow Mobile Screens */
+  @media (max-width: 640px) {
+    #hud-tl { width: min(176px, 46vw); padding: 6px 8px; }
+    .hud-name { font-size: 11px; }
+    .hud-meta { gap: 5px; font-size: 9.5px; }
+    .hbtn { width: 32px; height: 32px; border-radius: 9px; }
+    #biome-pill { top: auto; bottom: calc(10px + var(--sab)); left: 50%; max-width: 44vw; font-size: 10.5px; padding: 4px 10px; opacity: 0.9; }
+    #boss-bar { top: calc(104px + var(--sat)); width: min(320px, 88vw); }
+    #minimap-box { width: 84px; height: 84px; top: calc(48px + var(--sat)); }
+  }
 
   /* ========== 2D-MATCHED SPACIOUS & CUSTOMIZABLE MOBILE CONTROLS ========== */
   #touch-controls { position: fixed; inset: 0; pointer-events: none; z-index: 25; }
@@ -105,18 +148,18 @@
   .act-btn {
     position: fixed; border-radius: 50%; border: 2px solid rgba(255,255,255,0.44);
     background: rgba(8,20,26,0.84); color: #f8fafc;
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
     pointer-events: auto; touch-action: none; box-shadow: 0 6px 18px rgba(0,0,0,0.5);
     padding: 0; overflow: hidden; opacity: var(--ctrl-alpha);
     transform: scale(var(--ctrl-scale)); transform-origin: center; cursor: pointer;
   }
-  .act-btn .ic { font-size: 20px; line-height: 1; pointer-events: none; }
-  .act-btn .lb { font-size: 8px; font-weight: 800; letter-spacing: 0.3px; opacity: 0.95; pointer-events: none; }
+  .act-btn .ic { display: flex; align-items: center; justify-content: center; line-height: 1; pointer-events: none; }
+  .act-btn .lb { font-size: 7.5px; font-weight: 800; letter-spacing: 0.3px; opacity: 0.95; pointer-events: none; }
   .act-btn:active { filter: brightness(1.22); }
   .cd-sweep { position: absolute; inset: 0; border-radius: 50%; pointer-events: none; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 900; color: #fde047; text-shadow: 0 1px 3px #000; }
 
   #btn-attack   { width: 82px; height: 82px; right: calc(20px + var(--sar));  bottom: calc(22px + var(--sab));  background: radial-gradient(circle at 35% 30%, #f59e0b, #b45309); border-color: #fef08a; }
-  #btn-attack .ic { font-size: 28px; } #btn-attack .lb { font-size: 9px; }
+  #btn-attack .lb { font-size: 9px; }
   #btn-dash     { width: 58px; height: 58px; right: calc(120px + var(--sar)); bottom: calc(18px + var(--sab));  background: radial-gradient(circle at 35% 30%, #0ea5e9, #0369a1); border-color: #bae6fd; }
   #btn-magic    { width: 58px; height: 58px; right: calc(112px + var(--sar)); bottom: calc(96px + var(--sab));  background: radial-gradient(circle at 35% 30%, #8b5cf6, #5b21b6); border-color: #ddd6fe; }
   #btn-magic-2  { width: 52px; height: 52px; right: calc(186px + var(--sar)); bottom: calc(72px + var(--sab));  background: radial-gradient(circle at 35% 30%, #0284c7, #1e3a8a); border-color: #7dd3fc; }
@@ -124,10 +167,10 @@
   #btn-heal     { width: 54px; height: 54px; right: calc(28px + var(--sar));  bottom: calc(128px + var(--sab)); background: radial-gradient(circle at 35% 30%, #22c55e, #15803d); border-color: #bbf7d0; }
   #btn-interact { width: 60px; height: 60px; right: calc(24px + var(--sar));  bottom: calc(198px + var(--sab)); background: radial-gradient(circle at 35% 30%, #34d399, #059669); border-color: #d1fae5; box-shadow: 0 0 22px rgba(52,211,153,0.78); display: none; }
   #heal-count   { position: absolute; top: 3px; right: 5px; background: #0f172a; color: #86efac; font-size: 9px; font-weight: 900; border-radius: 999px; min-width: 16px; height: 16px; display: flex; align-items: center; justify-content: center; padding: 0 3px; border: 1px solid rgba(134,239,172,0.6); pointer-events: none; }
-  /* 2D-matched Manual Skill Aiming Pad & Cancel Zone */
+
   #skill-aim-pad { position: fixed; width: 118px; height: 118px; margin: -59px 0 0 -59px; border-radius: 50%; background: rgba(15,23,42,0.52); border: 2px solid rgba(254,240,138,0.85); pointer-events: none; display: none; z-index: 66; box-shadow: 0 0 24px rgba(56,189,248,0.45); }
   #skill-aim-knob { position: absolute; left: 50%; top: 50%; width: 38px; height: 38px; margin: -19px 0 0 -19px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fef08a, #f59e0b); border: 2px solid #fff; box-shadow: 0 2px 12px rgba(0,0,0,0.5); }
-  #btn-skill-cancel { position: fixed; right: calc(24px + var(--sar)); top: calc(112px + var(--sat)); padding: 10px 14px; border-radius: 999px; background: rgba(153,27,27,0.92); border: 2px solid #fca5a5; color: #fff; font-size: 11px; font-weight: 900; letter-spacing: 0.4px; pointer-events: none; display: none; z-index: 67; box-shadow: 0 6px 24px rgba(220,38,38,0.55); transition: transform .12s, background .12s; }
+  #btn-skill-cancel { position: fixed; right: calc(24px + var(--sar)); top: calc(112px + var(--sat)); padding: 10px 14px; border-radius: 999px; background: rgba(153,27,27,0.92); border: 2px solid #fca5a5; color: #fff; font-size: 11px; font-weight: 900; letter-spacing: 0.4px; pointer-events: none; display: none; z-index: 67; box-shadow: 0 6px 24px rgba(220,38,38,0.55); transition: transform .12s, background .12s; align-items: center; gap: 5px; }
   #btn-skill-cancel.hot { transform: scale(1.14); background: #ef4444; border-color: #fff; }
 
   /* Layout editor */
@@ -138,47 +181,70 @@
   #layout-bar { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); background: rgba(9,17,26,0.95); border: 1px solid var(--gold); border-radius: 14px; padding: 10px 14px; display: none; gap: 10px; align-items: center; flex-wrap: wrap; z-index: 75; font-size: 12px; }
 
   #build-bar { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); display: none; gap: 6px; padding: 8px; max-width: 82vw; overflow-x: auto; touch-action: pan-x; z-index: 28; }
-  .bchip { padding: 7px 10px; border-radius: 10px; background: rgba(30,41,59,0.92); border: 1px solid var(--line); color: #fff; font-size: 11px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+  .bchip { padding: 7px 10px; border-radius: 10px; background: rgba(30,41,59,0.92); border: 1px solid var(--line); color: #fff; font-size: 11px; font-weight: 700; white-space: nowrap; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
   .bchip.active { background: #14b8a6; color: #042f2e; }
 
-  #toast { position: fixed; top: 116px; left: 50%; transform: translateX(-50%); background: rgba(9,17,26,0.92); border: 1px solid var(--accent); padding: 7px 15px; border-radius: 999px; font-size: 12.5px; font-weight: 700; z-index: 60; display: none; white-space: nowrap; box-shadow: 0 8px 28px rgba(0,0,0,0.45); }
-  #realm-banner { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; text-align: center; padding: 18px; z-index: 55; pointer-events: none; background: radial-gradient(circle, rgba(255,255,255,0.18), rgba(7,16,20,0.75)); }
-  #realm-banner h2 { margin: 8px 0 4px; font-size: 28px; letter-spacing: 1.5px; text-shadow: 0 4px 18px #000; }
-  #realm-banner p { margin: 0; color: #fde047; font-weight: 700; font-size: 14px; max-width: 90vw; line-height: 1.45; text-shadow: 0 2px 8px #000; }
+  /* Anti-Overlap Toast */
+  #toast { position: fixed; top: calc(54px + var(--sat)); left: 50%; transform: translateX(-50%); background: rgba(9,17,26,0.94); border: 1px solid var(--accent); padding: 7px 14px; border-radius: 999px; font-size: 12px; font-weight: 700; z-index: 60; display: none; align-items: center; gap: 6px; max-width: 90vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 8px 28px rgba(0,0,0,0.48); pointer-events: none; transition: top .18s; }
+  #toast.boss-open { top: calc(114px + var(--sat)); }
+  @media (max-width: 640px) {
+    #toast { top: calc(108px + var(--sat)); }
+    #toast.boss-open { top: calc(174px + var(--sat)); }
+  }
 
-  /* Modals */
+  #realm-banner { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; text-align: center; padding: 18px; z-index: 55; pointer-events: none; background: radial-gradient(circle, rgba(255,255,255,0.16), rgba(7,16,20,0.75)); }
+  #rb-icon { width: 68px; height: 68px; border-radius: 50%; background: rgba(15,23,42,0.82); border: 2px solid #fde047; display: flex; align-items: center; justify-content: center; color: #fde047; box-shadow: 0 0 28px rgba(250,204,21,0.45); }
+  #realm-banner h2 { margin: 10px 0 4px; font-size: 26px; letter-spacing: 1.5px; text-shadow: 0 4px 18px #000; }
+  #realm-banner p { margin: 0; color: #fde047; font-weight: 700; font-size: 13.5px; max-width: 90vw; line-height: 1.45; text-shadow: 0 2px 8px #000; }
+
+  /* Modals + Live 3D Showcase Dock Mode */
   #modal-wrap { position: fixed; inset: 0; background: rgba(4,10,16,0.68); backdrop-filter: blur(5px); display: none; align-items: center; justify-content: center; padding: 12px; z-index: 50; }
-  .modal-card { width: min(580px, 100%); max-height: 88vh; display: flex; flex-direction: column; background: var(--bg-solid); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; box-shadow: 0 24px 70px rgba(0,0,0,0.6); }
-  .modal-head { display: flex; justify-content: space-between; align-items: center; padding: 11px 15px; border-bottom: 1px solid var(--line); font-weight: 800; font-size: 15px; }
-  .modal-body { padding: 13px; overflow-y: auto; flex: 1; touch-action: pan-y; }
+  #modal-wrap.showcase-mode { background: transparent; backdrop-filter: none; pointer-events: none; justify-content: flex-end; align-items: stretch; padding: 12px; }
+  #modal-wrap.showcase-mode .modal-card { pointer-events: auto; width: min(410px, 46vw); max-height: 100%; background: rgba(11,22,34,0.92); backdrop-filter: blur(10px); }
+  @media (max-width: 759px) {
+    #modal-wrap.showcase-mode { align-items: flex-end; justify-content: center; padding: 0; }
+    #modal-wrap.showcase-mode .modal-card { width: 100%; max-height: 54vh; border-radius: 18px 18px 0 0; }
+  }
+  .showcase-hint { position: fixed; top: calc(56px + var(--sat)); left: 50%; transform: translateX(-50%); background: rgba(9,17,26,0.84); border: 1px solid rgba(94,234,212,0.45); color: #5eead4; font-size: 11px; font-weight: 700; padding: 5px 12px; border-radius: 999px; display: none; align-items: center; gap: 6px; z-index: 48; pointer-events: none; }
+  #modal-wrap.showcase-mode ~ .showcase-hint, body.in-showcase .showcase-hint { display: inline-flex; }
+  body.in-showcase #hud { opacity: 0; pointer-events: none; transition: opacity .2s; }
+
+  .modal-card { width: min(590px, 100%); max-height: 88vh; display: flex; flex-direction: column; background: var(--bg-solid); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; box-shadow: 0 24px 70px rgba(0,0,0,0.6); }
+  .modal-head { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--line); font-weight: 800; font-size: 14px; gap: 8px; }
+  .modal-head-actions { display: flex; gap: 6px; align-items: center; }
+  .modal-body { padding: 12px; overflow-y: auto; flex: 1; touch-action: pan-y; }
   .grid-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
   .item-card { background: rgba(15,23,42,0.86); border: 1px solid var(--line); border-radius: 12px; padding: 9px; display: flex; flex-direction: column; gap: 5px; font-size: 12px; }
-  .item-card .name { font-weight: 800; font-size: 12.5px; }
-  .item-card .sub { color: var(--muted); font-size: 11px; flex: 1; }
-  .char-preview { display: flex; gap: 12px; align-items: center; background: linear-gradient(145deg, rgba(15,23,42,0.92), rgba(10,30,40,0.85)); border: 1px solid rgba(94,234,212,0.28); border-radius: 14px; padding: 11px; margin-bottom: 12px; flex-wrap: wrap; }
-  .char-stage { width: 138px; height: 158px; flex-shrink: 0; border-radius: 12px; background: radial-gradient(circle at 50% 35%, rgba(56,189,248,0.18), rgba(7,16,24,0.92)); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; }
-  .char-stage svg { width: 132px; height: 150px; filter: drop-shadow(0 6px 10px rgba(0,0,0,0.55)); }
-  .char-info { flex: 1; min-width: 190px; display: flex; flex-direction: column; gap: 6px; }
-  .char-slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
-  .slot-chip { background: rgba(15,23,42,0.82); border: 1px solid var(--line); border-radius: 8px; padding: 5px 7px; font-size: 11px; display: flex; align-items: center; justify-content: space-between; gap: 4px; }
-  .slot-chip .sl-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
-  .slot-chip .sl-x { background: rgba(239,68,68,0.22); color: #fca5a5; border: none; border-radius: 5px; padding: 1px 5px; font-size: 10px; font-weight: 800; cursor: pointer; flex-shrink: 0; }
-  .rarity-pill { display: inline-block; font-size: 9.5px; font-weight: 800; padding: 1px 6px; border-radius: 999px; letter-spacing: 0.3px; }
-  .cos-swatch { width: 14px; height: 14px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.45); display: inline-block; vertical-align: middle; margin-right: 4px; }
+  .item-card .name { font-weight: 800; font-size: 12px; display: flex; align-items: center; gap: 5px; }
+  .item-card .sub { color: var(--muted); font-size: 11px; flex: 1; line-height: 1.38; }
+  .diff-pos { color: #4ade80; font-weight: 800; }
+  .diff-neg { color: #f87171; font-weight: 800; }
+  .char-preview { display: flex; gap: 10px; align-items: center; background: linear-gradient(145deg, rgba(15,23,42,0.92), rgba(10,30,40,0.85)); border: 1px solid rgba(94,234,212,0.28); border-radius: 14px; padding: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+  .char-stage { width: 126px; height: 144px; flex-shrink: 0; border-radius: 12px; background: radial-gradient(circle at 50% 35%, rgba(56,189,248,0.18), rgba(7,16,24,0.92)); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; }
+  .char-stage svg { width: 120px; height: 138px; filter: drop-shadow(0 6px 10px rgba(0,0,0,0.55)); }
+  .char-info { flex: 1; min-width: 175px; display: flex; flex-direction: column; gap: 6px; }
+  .char-slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+  .slot-chip { background: rgba(15,23,42,0.82); border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; font-size: 10.5px; display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+  .slot-chip .sl-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; }
+  .slot-chip .sl-x { background: rgba(239,68,68,0.22); color: #fca5a5; border: none; border-radius: 5px; padding: 2px 4px; cursor: pointer; flex-shrink: 0; display: inline-flex; align-items: center; }
+  .rarity-pill { display: inline-block; font-size: 9px; font-weight: 800; padding: 1px 6px; border-radius: 999px; letter-spacing: 0.3px; }
+  .cos-swatch { width: 13px; height: 13px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.45); display: inline-block; flex-shrink: 0; }
   .map-wrap { display: flex; flex-direction: column; gap: 10px; align-items: center; }
   #full-map { width: min(384px, 100%); aspect-ratio: 1; border-radius: 12px; border: 1px solid var(--line); image-rendering: pixelated; }
+  .guide-sec { background: rgba(15,23,42,0.82); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; font-size: 12px; line-height: 1.55; }
+  .guide-sec h4 { margin: 0 0 6px; font-size: 13px; color: #5eead4; display: flex; align-items: center; gap: 6px; }
 </style>
 </head>
 <body>
 <canvas id="game-canvas"></canvas>
 <canvas id="fx-overlay"></canvas>
 
-<!-- LOBBY -->
+<!-- COMPACT ZERO-SCROLL LOBBY -->
 <div id="lobby">
   <div class="lobby-card">
     <div class="brand">
       <h1>VERDANTIA <span class="badge3d">3D</span></h1>
-      <p>Model 3D Sculpted · Smooth 60 FPS · Hemat RAM · 15 Bioma · 50+ Boss</p>
+      <p>15 Bioma · 51 Boss · 380 Kostum · 21 BGM Dinamis · 60 FPS</p>
     </div>
     <div class="tabs" id="auth-tabs">
       <button class="tab active" data-t="play">Main Cepat</button>
@@ -186,18 +252,27 @@
       <button class="tab" data-t="register">Daftar Akun</button>
     </div>
     <div id="auth-guest">
-      <label class="fld">Nama Karakter</label>
-      <input type="text" id="inp-name" value="Pengelana" maxlength="14" />
-      <label class="fld">Warna Jubah</label>
-      <div class="swatches" id="swatches"></div>
-      <div class="row" style="margin-top:8px;">
-        <div style="flex:1"><label class="fld" style="margin-top:0">Room</label><input type="text" id="inp-room" value="PUBLIK" maxlength="10" /></div>
-        <div style="flex:1"><label class="fld" style="margin-top:0">Grafis</label>
-          <select id="inp-gfx"><option value="ultra">⚡ Turbo 60 FPS (Super Ringan)</option><option value="low">Hemat (HP)</option><option value="med" selected>Seimbang (60 FPS)</option><option value="high">Tinggi</option></select>
+      <div class="row" style="align-items:flex-end;">
+        <div style="flex:1.2">
+          <label class="fld" style="margin-top:0">Nama Karakter</label>
+          <input type="text" id="inp-name" value="Pengelana" maxlength="14" />
+        </div>
+        <div style="flex:1">
+          <label class="fld" style="margin-top:0">Warna Jubah</label>
+          <div class="swatches" id="swatches"></div>
         </div>
       </div>
-      <label class="fld">🎵 Musik Latar Default (Bisa diganti kapan saja)</label>
-      <select id="inp-bgm"></select>
+      <details class="adv-box">
+        <summary><span class="ic-row" data-ic="sliders">Opsi Lanjutan (Room, Grafis, Musik)</span><span>+</span></summary>
+        <div class="row">
+          <div style="flex:1"><label class="fld" style="margin-top:0">Room</label><input type="text" id="inp-room" value="PUBLIK" maxlength="10" /></div>
+          <div style="flex:1"><label class="fld" style="margin-top:0">Grafis</label>
+            <select id="inp-gfx"><option value="ultra">Turbo 60 FPS (Super Ringan)</option><option value="low">Hemat (HP)</option><option value="med" selected>Seimbang (60 FPS)</option><option value="high">Tinggi</option></select>
+          </div>
+        </div>
+        <label class="fld" data-ic="music">Musik Latar Default</label>
+        <select id="inp-bgm"></select>
+      </details>
     </div>
     <div id="auth-form" style="display:none">
       <label class="fld">Username (3–16, huruf kecil/angka/_)</label>
@@ -206,12 +281,12 @@
       <input type="password" id="inp-pass" placeholder="minimal 4 karakter" />
       <div id="auth-err" style="color:#f87171;font-size:12px;margin-top:6px;"></div>
     </div>
-    <div style="margin-top:13px;display:flex;flex-direction:column;gap:7px;">
-      <button class="btn btn-gold" id="btn-play">▶ MULAI PETUALANGAN 3D</button>
-      <button class="btn btn-pwa" id="btn-install-lobby">📲 Download App (PWA)</button>
+    <div style="margin-top:11px;display:flex;flex-direction:column;gap:7px;">
+      <button class="btn btn-gold" id="btn-play" data-ic="play">MULAI PETUALANGAN 3D</button>
+      <button class="btn btn-pwa" id="btn-install-lobby" data-ic="download">Download App (PWA)</button>
       <div class="row">
-        <a class="btn btn-dark" style="flex:1;text-align:center;text-decoration:none;font-size:12px;" href="/game3d/refs/" target="_blank">🖼️ Referensi 3D</a>
-        <a class="btn btn-dark" style="flex:1;text-align:center;text-decoration:none;font-size:12px;" href="/game/">↩ Versi 2D</a>
+        <a class="btn btn-dark btn-sm" style="flex:1;text-decoration:none;" href="/game3d/refs/" target="_blank" data-ic="image">Referensi 3D</a>
+        <a class="btn btn-dark btn-sm" style="flex:1;text-decoration:none;" href="/game/" data-ic="back">Versi 2D</a>
       </div>
     </div>
   </div>
@@ -221,51 +296,58 @@
 <div id="hud">
   <div id="hud-tl" class="hud-box">
     <div class="hud-name"><span id="h-name">Pengelana</span><span style="color:#fde047" id="h-lvl">Lv.1</span></div>
-    <div class="bar bar-hp"><i id="b-hp" style="width:100%"></i></div>
+    <div class="bar bar-hp"><i id="b-hp" style="width:100%"></i><span class="bar-txt" id="b-hp-txt">160 / 160</span></div>
     <div class="bar bar-st"><i id="b-st" style="width:100%"></i></div>
     <div class="bar bar-xp"><i id="b-xp" style="width:0%"></i></div>
+    <div id="o2-wrap">
+      <span id="o2-ic"></span>
+      <div class="bar bar-o2" style="flex:1;margin:0"><i id="b-o2" style="width:100%"></i></div>
+      <span id="b-o2-txt">100%</span>
+    </div>
+    <div id="status-row"></div>
     <div class="hud-meta">
-      <span id="h-coins">🪙 120</span>
-      <span id="h-wood">🪵 8</span>
-      <span id="h-ore">⛏️ 8</span>
-      <span id="h-online" style="cursor:pointer;color:#7dd3fc;font-weight:700" title="Lihat Pemain Online di Peta">👥 1</span>
+      <span id="h-coins">120</span>
+      <span id="h-wood">8</span>
+      <span id="h-ore">8</span>
+      <span id="h-online" style="cursor:pointer;color:#7dd3fc;font-weight:700" title="Lihat Pemain Online di Peta"><i class="net-dot" id="net-dot"></i><span id="h-online-n">1</span></span>
       <span id="h-fps" style="color:#5eead4;cursor:pointer;font-weight:700" title="Ketuk untuk ganti preset grafis cepat">60 FPS</span>
     </div>
   </div>
 
-  <div id="biome-pill" class="hud-box">Desa Rimbun</div>
+  <div id="biome-pill" class="hud-box"><span id="bp-ic"></span><span id="bp-txt">Desa Rimbun</span></div>
 
   <div id="boss-bar" class="hud-box">
-    <div class="bt"><span id="bb-name">BOSS</span><span id="bb-hp">0 / 0</span></div>
+    <div class="bt"><span id="bb-name" class="ic-row">BOSS</span><span id="bb-hp">0 / 0</span></div>
     <div class="bar bar-hp"><i id="bb-fill" style="width:100%"></i></div>
     <div id="bb-sub" style="font-size:10px;color:#cbd5e1;margin-top:3px;display:flex;justify-content:space-between;gap:6px;"></div>
   </div>
 
   <div id="hud-tr">
-    <button class="hbtn" id="btn-costume" title="Kostum & Pakaian">👗</button>
-    <button class="hbtn" id="btn-bag" title="Tas & Senjata">🎒</button>
-    <button class="hbtn" id="btn-spells" title="Jurus">✨</button>
-    <button class="hbtn" id="btn-drawer" title="Menu">🧰</button>
-    <button class="hbtn" id="btn-pause" title="Pengaturan">⏸️</button>
+    <button class="hbtn" id="btn-costume" title="Kostum & Pakaian"></button>
+    <button class="hbtn" id="btn-bag" title="Tas & Senjata"></button>
+    <button class="hbtn" id="btn-spells" title="Jurus"></button>
+    <button class="hbtn" id="btn-mute-quick" title="Suara On/Off"></button>
+    <button class="hbtn" id="btn-drawer" title="Menu Lainnya"></button>
+    <button class="hbtn" id="btn-pause" title="Pengaturan"></button>
   </div>
 
   <div id="minimap-box" title="Buka Peta Dunia (M)">
     <canvas id="minimap-canvas" width="128" height="128"></canvas>
-    <div id="minimap-tag">🗺️ M</div>
+    <div id="minimap-tag"></div>
   </div>
 
   <div id="drawer" class="hud-box">
-    <button class="btn btn-dark btn-sm" id="d-costume">👗 Kostum</button>
-    <button class="btn btn-dark btn-sm" id="d-music">🎵 Musik</button>
-    <button class="btn btn-dark btn-sm" id="d-shop">🏪 Toko</button>
-    <button class="btn btn-dark btn-sm" id="d-forge">🔨 Tempa</button>
-    <button class="btn btn-dark btn-sm" id="d-mount">🐉 Mount</button>
-    <button class="btn btn-dark btn-sm" id="d-summon">🧚 Summon</button>
-    <button class="btn btn-dark btn-sm" id="d-build">🏰 Istana</button>
-    <button class="btn btn-dark btn-sm" id="d-map">🗺️ Peta</button>
-    <button class="btn btn-dark btn-sm" id="d-guide">📖 Panduan</button>
-    <button class="btn btn-dark btn-sm" id="d-layout">🎛️ Tombol</button>
-    <button class="btn btn-gold btn-sm" id="d-dev" style="display:none">🛠️ Dev</button>
+    <button class="btn btn-dark btn-sm" id="d-costume" data-ic="wardrobe">Kostum</button>
+    <button class="btn btn-dark btn-sm" id="d-music" data-ic="music">Musik</button>
+    <button class="btn btn-dark btn-sm" id="d-shop" data-ic="shop">Toko</button>
+    <button class="btn btn-dark btn-sm" id="d-forge" data-ic="forge">Tempa</button>
+    <button class="btn btn-dark btn-sm" id="d-mount" data-ic="mount">Mount</button>
+    <button class="btn btn-dark btn-sm" id="d-summon" data-ic="summon">Summon</button>
+    <button class="btn btn-dark btn-sm" id="d-build" data-ic="castle">Istana</button>
+    <button class="btn btn-dark btn-sm" id="d-map" data-ic="map">Peta</button>
+    <button class="btn btn-dark btn-sm" id="d-guide" data-ic="book">Panduan</button>
+    <button class="btn btn-dark btn-sm" id="d-layout" data-ic="sliders">Tombol</button>
+    <button class="btn btn-gold btn-sm" id="d-dev" style="display:none" data-ic="wrench">Dev Panel</button>
   </div>
 
   <!-- 2D-MATCHED FLOATING ANALOG & ACTION BUTTONS -->
@@ -273,15 +355,15 @@
     <div id="joy-zone"></div>
     <div id="joy-base" data-drag="joy"><div id="joy-knob"></div></div>
 
-    <button class="act-btn" id="btn-attack" data-drag="btn-attack"><span class="ic">⚔️</span><span class="lb">SERANG</span></button>
-    <button class="act-btn" id="btn-dash" data-drag="btn-dash"><span class="ic">💨</span><span class="lb">DASH</span></button>
-    <button class="act-btn" id="btn-magic" data-drag="btn-magic"><span class="ic" id="ic-s0">✨</span><span class="lb">SIHIR 1</span><span class="cd-sweep" id="cd-0"></span></button>
-    <button class="act-btn" id="btn-magic-2" data-drag="btn-magic-2"><span class="ic" id="ic-s1">🔥</span><span class="lb">SIHIR 2</span><span class="cd-sweep" id="cd-1"></span></button>
-    <button class="act-btn" id="btn-magic-3" data-drag="btn-magic-3"><span class="ic" id="ic-s2">💚</span><span class="lb">SIHIR 3</span><span class="cd-sweep" id="cd-2"></span></button>
-    <button class="act-btn" id="btn-heal" data-drag="btn-heal"><span class="ic">🧪</span><span class="lb">RAMUAN</span><span id="heal-count">5</span><span class="cd-sweep" id="cd-pot"></span></button>
-    <button class="act-btn" id="btn-interact" data-drag="btn-interact"><span class="ic">🖐️</span><span class="lb">AKSI</span></button>
+    <button class="act-btn" id="btn-attack" data-drag="btn-attack"><span class="ic" id="ic-atk"></span><span class="lb">SERANG</span></button>
+    <button class="act-btn" id="btn-dash" data-drag="btn-dash"><span class="ic" id="ic-dash"></span><span class="lb">DASH</span></button>
+    <button class="act-btn" id="btn-magic" data-drag="btn-magic"><span class="ic" id="ic-s0"></span><span class="lb">SIHIR 1</span><span class="cd-sweep" id="cd-0"></span></button>
+    <button class="act-btn" id="btn-magic-2" data-drag="btn-magic-2"><span class="ic" id="ic-s1"></span><span class="lb">SIHIR 2</span><span class="cd-sweep" id="cd-1"></span></button>
+    <button class="act-btn" id="btn-magic-3" data-drag="btn-magic-3"><span class="ic" id="ic-s2"></span><span class="lb">SIHIR 3</span><span class="cd-sweep" id="cd-2"></span></button>
+    <button class="act-btn" id="btn-heal" data-drag="btn-heal"><span class="ic" id="ic-heal"></span><span class="lb">RAMUAN</span><span id="heal-count">5</span><span class="cd-sweep" id="cd-pot"></span></button>
+    <button class="act-btn" id="btn-interact" data-drag="btn-interact"><span class="ic" id="ic-act"></span><span class="lb">AKSI</span></button>
     <div id="skill-aim-pad"><div id="skill-aim-knob"></div></div>
-    <div id="btn-skill-cancel">✖ SERET KE SINI BATAL</div>
+    <div id="btn-skill-cancel"></div>
   </div>
 
   <div id="build-bar" class="hud-box"></div>
@@ -289,43 +371,227 @@
 
 <!-- LAYOUT EDITOR BAR -->
 <div id="layout-bar">
-  <strong>🎛️ Geser Tombol</strong>
+  <strong class="ic-row" id="ly-title">Geser Tombol</strong>
   <span>Ukuran <input type="range" id="ly-scale" min="0.75" max="1.3" step="0.05" value="1" style="width:76px"></span>
   <span>Opasitas <input type="range" id="ly-alpha" min="0.4" max="1" step="0.05" value="0.92" style="width:76px"></span>
   <button class="btn btn-dark btn-sm" id="ly-reset">Reset</button>
-  <button class="btn btn-gold btn-sm" id="ly-done">✓ Selesai</button>
+  <button class="btn btn-gold btn-sm" id="ly-done" data-ic="check">Selesai</button>
 </div>
 
 <div id="toast"></div>
-<div id="realm-banner"><div id="rb-icon" style="font-size:60px"></div><h2 id="rb-title"></h2><p id="rb-sub"></p></div>
+<div id="realm-banner"><div id="rb-icon"></div><h2 id="rb-title"></h2><p id="rb-sub"></p></div>
 
 <!-- MODAL -->
 <div id="modal-wrap">
   <div class="modal-card">
-    <div class="modal-head"><span id="m-title">Modal</span><button class="btn btn-dark btn-sm" id="m-close">✕</button></div>
+    <div class="modal-head">
+      <span id="m-title" class="ic-row">Modal</span>
+      <div class="modal-head-actions">
+        <button class="btn btn-dark btn-sm" id="m-showcase" style="display:none"></button>
+        <button class="btn btn-dark btn-sm" id="m-spin" style="display:none" title="Putar Karakter 3D"></button>
+        <button class="btn btn-dark btn-sm" id="m-close" title="Tutup"></button>
+      </div>
+    </div>
     <div class="modal-body" id="m-body"></div>
   </div>
 </div>
+<div class="showcase-hint" id="showcase-hint"></div>
 
 <script type="module">
 import { startVerdantia3D } from './engine-3d.js';
 
-window.addEventListener('error', (e) => {
-  const t = document.getElementById('toast');
-  if (t) { t.textContent = '⚠️ ' + (e.message || 'Error'); t.style.display = 'block'; }
-});
+/* =========================================================
+   CRISP CUSTOM RPG SVG ICON SYSTEM (ZERO RAW EMOJIS IN UI!)
+   ========================================================= */
+const SVG_PATHS = {
+  play:      '<polygon points="6,4 20,12 6,20" fill="currentColor" stroke="none"/>',
+  download:  '<path d="M12 3v12m0 0l-4-4m4 4l4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>',
+  image:     '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5" fill="currentColor" stroke="none"/><path d="M21 15l-5-5-8 8"/>',
+  back:      '<path d="M9 14L4 9l5-5"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/>',
+  coin:      '<circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.5 9.5C9.5 8.4 10.6 8 12 8s2.5.6 2.5 1.8c0 2.2-5 1.6-5 4 0 1.2 1.1 2.2 2.5 2.2s2.5-.6 2.5-1.6"/>',
+  wood:      '<ellipse cx="7" cy="12" rx="3" ry="6"/><path d="M7 6h10c1.7 0 3 2.7 3 6s-1.3 6-3 6H7"/><path d="M11 10h5M12 14h4"/>',
+  ore:       '<path d="M14.5 4.5L19.5 9.5M4 20l9.5-9.5"/><path d="M9 4l4 1 6 6 1 4-3-2-5-5-3-4z"/>',
+  users:     '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+  bolt:      '<polygon points="13,2 4,14 11,14 10,22 20,10 13,10" fill="currentColor" stroke="none"/>',
+  leaf:      '<path d="M17 8C8 10 5.9 16.2 3.8 21.3"/><path d="M20 4c-5 0-13 2-15 11 5 2 13 0 15-11z"/>',
+  scale:     '<path d="M12 3v18M5 7h14M6 7l-3 7h6l-3-7zm12 0l-3 7h6l-3-7z"/>',
+  sparkle:   '<path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z" fill="currentColor" stroke="none"/>',
+  wardrobe:  '<path d="M12 5a2 2 0 1 0-2-2"/><path d="M12 5v2l8 5a2 2 0 0 1-1 3.7H5A2 2 0 0 1 4 12l8-5z"/><path d="M7 16v5h10v-5"/>',
+  bag:       '<path d="M6 8h12l1.5 12a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2L6 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/><path d="M9 13h6"/>',
+  magic:     '<path d="M15 4V2m0 14v-2M8 9h2m10 0h2M17.8 11.8L19 13M17.8 6.2L19 5M3 21l9-9M12.2 6.2L11 5"/>',
+  menu:      '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  pause:     '<rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor" stroke="none"/><rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor" stroke="none"/>',
+  volumeOn:  '<polygon points="11,5 6,9 2,9 2,15 6,15 11,19"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a9.5 9.5 0 0 1 0 14"/>',
+  volumeOff: '<polygon points="11,5 6,9 2,9 2,15 6,15 11,19"/><path d="M22 9l-6 6M16 9l6 6"/>',
+  music:     '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+  shop:      '<path d="M3 9l1.5-5h15L21 9"/><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M5 12v8h14v-8"/>',
+  forge:     '<path d="M14 4l6 6-3 3-6-6z"/><path d="M11 7L3 15v5h5l8-8"/><path d="M15 17h6v3H12z"/>',
+  mount:     '<path d="M4 17c2-6 6-10 12-10l4 3-3 3 2 4-5-1-3 3-3-2z"/><circle cx="15" cy="10" r="1" fill="currentColor" stroke="none"/>',
+  summon:    '<circle cx="12" cy="12" r="9"/><polygon points="12,5 14.5,10 20,10.5 15.8,14 17,19.5 12,16.5 7,19.5 8.2,14 4,10.5 9.5,10"/>',
+  castle:    '<path d="M4 21V9h4v3h3V7h2v5h3V9h4v12H4z"/><path d="M4 9V5h2v2h2V5h2v4M14 9V5h2v2h2V5h2v4"/><path d="M10 21v-5a2 2 0 0 1 4 0v5"/>',
+  map:       '<polygon points="3,6 9,3 15,6 21,3 21,18 15,21 9,18 3,21"/><path d="M9 3v15M15 6v15"/>',
+  book:      '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
+  sliders:   '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 16h4"/>',
+  wrench:    '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4l-6 6a2 2 0 1 0 2.8 2.8l6-6a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.8-2.8z"/>',
+  sword:     '<path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6-6M16 16l4 4M19 21l2-2"/>',
+  dash:      '<path d="M3 8h11a3 3 0 1 0-3-3"/><path d="M3 12h15a3 3 0 1 1-3 3"/><path d="M3 16h8"/>',
+  potion:    '<path d="M9 3h6M10 3v5l-5 8a3 3 0 0 0 2.6 4.5h8.8A3 3 0 0 0 19 16l-5-8V3"/><path d="M7.5 14h9"/>',
+  hand:      '<path d="M18 11V6a2 2 0 0 0-4 0M14 10V4a2 2 0 0 0-4 0v6M10 10V6a2 2 0 0 0-4 0v8a6 6 0 0 0 12 0v-3a2 2 0 0 0-2-2z"/>',
+  close:     '<path d="M18 6L6 18M6 6l12 12"/>',
+  check:     '<polyline points="20,6 9,17 4,12"/>',
+  lock:      '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  star:      '<polygon points="12,2 15,9 22,9.5 16.8,14 18.5,21 12,17.2 5.5,21 7.2,14 2,9.5 9,9"/>',
+  search:    '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/>',
+  hat:       '<path d="M2 17h20"/><path d="M5 17l2-9 5-3 5 3 2 9"/><path d="M6 14h12"/>',
+  top:       '<path d="M6 4l3-1a3 3 0 0 0 6 0l3 1 4 4-3 3-2-1v10H7V10l-2 1-3-3z"/>',
+  pants:     '<path d="M6 3h12l2 18h-5l-3-10-3 10H4z"/>',
+  shoes:     '<path d="M4 17h16a2 2 0 0 0 0-4h-3l-3-6-5 2-2 5H4a2 2 0 0 0 0 3z"/>',
+  wings:     '<path d="M12 12C9 6 3 4 2 9c0 4 4 7 10 6 6 1 10-2 10-6-1-5-7-3-10 3z"/>',
+  shield:    '<path d="M12 2l8 4v6c0 5.2-3.4 9.2-8 10-4.6-.8-8-4.8-8-10V6z"/>',
+  armor:     '<path d="M7 3h10l3 4-3 3v10H7V10L4 7z"/><path d="M12 6v14"/>',
+  ring:      '<circle cx="12" cy="14" r="6"/><polygon points="12,4 9,8 15,8"/>',
+  skull:     '<path d="M12 3a8 8 0 0 0-7 11.8V19h14v-4.2A8 8 0 0 0 12 3z"/><circle cx="9" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="1.5" fill="currentColor" stroke="none"/><path d="M10 19v2M14 19v2"/>',
+  crown:     '<path d="M3 18h18l-2-11-4 4-3-6-3 6-4-4z"/>',
+  compass:   '<circle cx="12" cy="12" r="9"/><polygon points="16,8 14,14 8,16 10,10"/>',
+  flame:     '<path d="M12 2c3 4 6 7 6 11a6 6 0 1 1-12 0c0-2.5 1.5-5 3-6.5 0 2 1 3 2 3 0-3 1-5.5 1-7.5z"/>',
+  ice:       '<path d="M12 2v20M2 12h20M4.9 4.9l14.2 14.2M19.1 4.9L4.9 19.1"/>',
+  poison:    '<path d="M12 2.5C8 8 5 11 5 14.5a7 7 0 0 0 14 0C19 11 16 8 12 2.5z"/><circle cx="10" cy="14" r="1.2" fill="currentColor" stroke="none"/><circle cx="14.5" cy="16" r="1" fill="currentColor" stroke="none"/>',
+  heart:     '<path d="M12 21s-7.5-4.8-9.5-9.5A5.5 5.5 0 0 1 12 6a5.5 5.5 0 0 1 9.5 5.5C19.5 16.2 12 21 12 21z" fill="currentColor" stroke="none"/>',
+  bubble:    '<circle cx="10" cy="13" r="6"/><circle cx="18" cy="7" r="3"/><circle cx="18" cy="17" r="2"/>',
+  dice:      '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.3" fill="currentColor" stroke="none"/><circle cx="16" cy="8" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="8" cy="16" r="1.3" fill="currentColor" stroke="none"/><circle cx="16" cy="16" r="1.3" fill="currentColor" stroke="none"/>',
+  broom:     '<path d="M20 4l-9 9M11 13l-7 3 4 4 3-7z"/><path d="M5 17l-2 4"/>',
+  eye:       '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  rotate:    '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><polyline points="21,3 21,8 16,8"/>',
+  save:      '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17,21 17,13 7,13 7,21"/><polyline points="7,3 7,8 15,8"/>',
+  info:      '<circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/>',
+  shuffle:   '<polyline points="16,3 21,3 21,8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21,16 21,21 16,21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/>',
+  tree:      '<path d="M12 2L5 12h4l-3 6h12l-3-6h4z"/><path d="M12 18v4"/>',
+  wave:      '<path d="M2 12c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/><path d="M2 17c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/>',
+  crystal:   '<polygon points="12,2 19,9 12,22 5,9"/><path d="M5 9h14M12 2v20"/>',
+  flower:    '<circle cx="12" cy="12" r="2.5"/><circle cx="12" cy="6" r="2.5"/><circle cx="17.5" cy="9.5" r="2.5"/><circle cx="15.5" cy="16.5" r="2.5"/><circle cx="8.5" cy="16.5" r="2.5"/><circle cx="6.5" cy="9.5" r="2.5"/>',
+  sun:       '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  moon:      '<path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/>',
+  trophy:    '<path d="M6 9H3V4h3M18 9h3V4h-3"/><path d="M6 4h12v6a6 6 0 0 1-12 0V4z"/><path d="M12 16v5M8 21h8"/>',
+};
+
+function svgIc(name, size = 15, col = '') {
+  const path = SVG_PATHS[name] || SVG_PATHS.sparkle;
+  const st = col ? ` style="color:${col}"` : '';
+  return `<svg class="svg-ic" width="${size}" height="${size}" viewBox="0 0 24 24"${st}>${path}</svg>`;
+}
+function stripEmoji(str) {
+  return String(str ?? '')
+    .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0E}\u{FE0F}\u{200D}]/gu, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+function itemIconName(it) {
+  if (!it) return 'bag';
+  if (it.slot === 'shield') return 'shield';
+  if (it.slot === 'armor') return 'armor';
+  if (it.slot === 'accessory') return 'ring';
+  if (it.slot === 'weapon') return 'sword';
+  return 'bag';
+}
+function spellIconName(sp) {
+  if (!sp) return 'sparkle';
+  const id = String(sp.id || '').toLowerCase();
+  if (/heal|emerald|seraph/.test(id)) return 'heart';
+  if (/shield/.test(id)) return 'shield';
+  if (/fire|meteor|magma|flame|inferno|solar|dragon/.test(id)) return 'flame';
+  if (/ice|frost|glacier|chrono/.test(id)) return 'ice';
+  if (/poison|hydra|venom|toxic/.test(id)) return 'poison';
+  if (/bolt|lightning|thunder|tempest/.test(id)) return 'bolt';
+  if (/wind|shadow|dash|valkyrie/.test(id)) return 'dash';
+  if (/crystal|prism|diamond/.test(id)) return 'crystal';
+  if (/sakura|petal|barong|pura/.test(id)) return 'flower';
+  if (/void|galaxy|astral|nebula|multiverse|singularity/.test(id)) return 'moon';
+  return 'sparkle';
+}
+function biomeIconName(label) {
+  const s = String(label || '').toLowerCase();
+  if (s.includes('desa')) return 'castle';
+  if (s.includes('hutan') || s.includes('padang')) return 'tree';
+  if (s.includes('danau') || s.includes('laut')) return 'wave';
+  if (s.includes('gurun')) return 'sun';
+  if (s.includes('vulkan') || s.includes('naga')) return 'flame';
+  if (s.includes('beku') || s.includes('tundra') || s.includes('salju')) return 'ice';
+  if (s.includes('rawa')) return 'poison';
+  if (s.includes('astral') || s.includes('galaksi')) return 'moon';
+  if (s.includes('bali')) return 'sun';
+  if (s.includes('sakura')) return 'flower';
+  if (s.includes('kristal')) return 'crystal';
+  return 'compass';
+}
+function toastIconName(msg) {
+  const s = String(msg || '').toLowerCase();
+  if (s.includes('kostum') || s.includes('gaya')) return 'wardrobe';
+  if (s.includes('musik') || s.includes('default:') || s.includes('memutar')) return 'music';
+  if (s.includes('boss') || s.includes('dikalahkan') || s.includes('amuk')) return 'crown';
+  if (s.includes('level') || s.includes('upgrade')) return 'bolt';
+  if (s.includes('simpan') || s.includes('terpasang')) return 'save';
+  if (s.includes('kompas')) return 'compass';
+  if (s.includes('koin') || s.includes('terjual') || s.includes('peti')) return 'coin';
+  if (s.includes('hp') || s.includes('pulih')) return 'heart';
+  if (s.includes('mute') || s.includes('suara')) return 'volumeOn';
+  if (s.includes('mount')) return 'mount';
+  if (s.includes('batal') || s.includes('kurang') || s.includes('error') || s.includes('gagal')) return 'info';
+  return 'sparkle';
+}
 
 const $ = (id) => document.getElementById(id);
 const escHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+
+// Hydrate static buttons & labels with crisp SVG icons on boot!
+function hydrateStaticIcons() {
+  document.querySelectorAll('[data-ic]').forEach((el) => {
+    const ic = el.dataset.ic;
+    if (ic && !el.querySelector('.svg-ic')) el.insertAdjacentHTML('afterbegin', svgIc(ic, 14));
+  });
+  $('btn-costume').innerHTML = svgIc('wardrobe', 17, '#f472b6');
+  $('btn-bag').innerHTML = svgIc('bag', 17, '#fbbf24');
+  $('btn-spells').innerHTML = svgIc('magic', 17, '#c084fc');
+  $('btn-mute-quick').innerHTML = svgIc('volumeOn', 17, '#5eead4');
+  $('btn-drawer').innerHTML = svgIc('menu', 17, '#e2e8f0');
+  $('btn-pause').innerHTML = svgIc('pause', 16, '#e2e8f0');
+  $('minimap-tag').innerHTML = `${svgIc('map', 10, '#fde047')} M`;
+  $('o2-ic').innerHTML = svgIc('bubble', 13, '#67e8f9');
+  $('ic-atk').innerHTML = svgIc('sword', 28);
+  $('ic-dash').innerHTML = svgIc('dash', 20);
+  $('ic-s0').innerHTML = svgIc('sparkle', 20);
+  $('ic-s1').innerHTML = svgIc('flame', 20);
+  $('ic-s2').innerHTML = svgIc('heart', 20);
+  $('ic-heal').innerHTML = svgIc('potion', 20);
+  $('ic-act').innerHTML = svgIc('hand', 22);
+  $('btn-skill-cancel').innerHTML = `${svgIc('close', 13)} SERET KE SINI BATAL`;
+  $('ly-title').insertAdjacentHTML('afterbegin', svgIc('sliders', 14, '#fde047'));
+  $('m-close').innerHTML = svgIc('close', 15);
+  $('m-spin').innerHTML = `${svgIc('rotate', 14)} Putar`;
+  $('showcase-hint').innerHTML = `${svgIc('rotate', 13)} Geser layar 3D untuk memutar karakter 360°`;
+}
+hydrateStaticIcons();
+
+window.addEventListener('error', (e) => {
+  toast('Error: ' + (e.message || 'Terjadi kesalahan'));
+});
+
 const LAYOUT_KEY = 'verdantia3d_layout_v1';
 let toastTimer = null;
 function toast(msg) {
-  const el = $('toast'); el.textContent = msg; el.style.display = 'block';
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.style.display = 'none'; }, 2400);
+  const el = $('toast');
+  const clean = stripEmoji(msg);
+  el.innerHTML = `${svgIc(toastIconName(msg), 14, '#5eead4')}<span>${escHtml(clean)}</span>`;
+  el.classList.toggle('boss-open', $('boss-bar').style.display === 'block');
+  el.style.display = 'inline-flex';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.style.display = 'none'; }, 2400);
 }
 let realmBannerTimer = null;
 function showRealmBanner(icon, title, sub) {
-  $('rb-icon').textContent = icon; $('rb-title').textContent = title; $('rb-sub').textContent = sub;
+  const isWin = String(title || '').toUpperCase().includes('DIKALAHKAN');
+  $('rb-icon').innerHTML = svgIc(isWin ? 'trophy' : biomeIconName(title), 36, '#fde047');
+  $('rb-title').textContent = stripEmoji(title);
+  $('rb-sub').textContent = stripEmoji(sub);
   $('realm-banner').style.display = 'flex';
   clearTimeout(realmBannerTimer);
   realmBannerTimer = setTimeout(() => { $('realm-banner').style.display = 'none'; }, 3400);
@@ -333,6 +599,8 @@ function showRealmBanner(icon, title, sub) {
 
 let selectedSpellSlot = 0, selectedSpellCat = 'all', selectedShopTab = 'weapon', selectedMapTab = 'bosses';
 let selectedCostumeSlot = 'hat', selectedCostumeFilter = 'owned', selectedCostumeBiome = 'all', costumeSearchQuery = '';
+let selectedBagCat = 'all', selectedGuideTab = 'controls';
+let activeModalName = null, showcaseEnabled = true;
 let game = null;
 let mapRefreshTimer = null;
 
@@ -344,44 +612,85 @@ function setSweep(el, cd, maxCd) {
   } else { el.style.background = 'transparent'; el.textContent = ''; }
 }
 
+let lastSpellIcons = ['', '', ''];
 const ui = {
   toast, showRealmBanner, openModal, closeAllModals,
   onBuildToggle(on) { $('build-bar').style.display = on ? 'flex' : 'none'; if (on) renderBuildBar(); },
   updateHud(s) {
     $('h-name').textContent = s.name;
     $('h-lvl').textContent = `Lv.${s.level}`;
-    $('b-hp').style.width = `${Math.max(0, Math.min(100, (s.hp / Math.max(1, s.maxHp)) * 100))}%`;
+    const hpPct = Math.max(0, Math.min(100, (s.hp / Math.max(1, s.maxHp)) * 100));
+    $('b-hp').style.width = `${hpPct}%`;
+    $('b-hp-txt').textContent = `${s.hp.toLocaleString()} / ${s.maxHp.toLocaleString()}`;
     $('b-st').style.width = `${Math.max(0, Math.min(100, (s.stamina / Math.max(1, s.maxStamina)) * 100))}%`;
     $('b-xp').style.width = `${Math.max(0, Math.min(100, (s.xp / Math.max(1, s.xpNeed)) * 100))}%`;
-    $('h-coins').textContent = `🪙 ${s.coins.toLocaleString()}`;
-    $('h-wood').textContent = `🪵 ${s.wood ?? 0}`;
-    $('h-ore').textContent = `⛏️ ${s.ore}`;
-    $('h-online').textContent = `👥 ${s.online}`;
-    const gfxBadge = s.gfxKey === 'ultra' ? '⚡' : s.gfxKey === 'low' ? '🍃' : s.gfxKey === 'high' ? '✨' : '⚖️';
-    $('h-fps').textContent = `${gfxBadge} ${s.fps} FPS`;
+
+    // Oxygen Bar when swimming
+    const showO2 = s.swimming || s.oxygen < 99;
+    $('o2-wrap').style.display = showO2 ? 'flex' : 'none';
+    if (showO2) {
+      $('b-o2').style.width = `${Math.max(0, Math.min(100, s.oxygen))}%`;
+      $('b-o2-txt').textContent = `${s.oxygen}%`;
+      $('o2-wrap').classList.toggle('low', s.oxygen <= 30);
+    }
+
+    // Active Buff / Debuff Badges
+    let stHtml = '';
+    if (s.poisonTimer > 0.1) stHtml += `<span class="st-chip st-poison">${svgIc('poison', 10)} ${s.poisonTimer.toFixed(1)}d</span>`;
+    if (s.slowTimer > 0.1) stHtml += `<span class="st-chip st-slow">${svgIc('ice', 10)} ${s.slowTimer.toFixed(1)}d</span>`;
+    if (s.shieldTimer > 0.1) stHtml += `<span class="st-chip st-shield">${svgIc('shield', 10)} ${s.shieldHp}</span>`;
+    if (s.orbitTimer > 0.1) stHtml += `<span class="st-chip st-orbit">${svgIc('sword', 10)} ${s.orbitTimer.toFixed(0)}d</span>`;
+    if ($('status-row').innerHTML !== stHtml) $('status-row').innerHTML = stHtml;
+
+    $('h-coins').innerHTML = `${svgIc('coin', 12, '#fde047')} ${s.coins.toLocaleString()}`;
+    $('h-wood').innerHTML = `${svgIc('wood', 12, '#d97706')} ${s.wood ?? 0}`;
+    $('h-ore').innerHTML = `${svgIc('ore', 12, '#93c5fd')} ${s.ore}`;
+    $('h-online-n').innerHTML = `${svgIc('users', 12, '#7dd3fc')} ${s.online}`;
+    const nd = $('net-dot');
+    nd.className = 'net-dot' + (s.wsState === 'online' ? '' : s.wsState === 'connecting' ? ' connecting' : ' offline');
+    nd.title = s.wsState === 'online' ? 'Multiplayer Terhubung' : s.wsState === 'connecting' ? 'Menghubungkan...' : 'Mode Offline';
+
+    const gfxIc = s.gfxKey === 'ultra' ? 'bolt' : s.gfxKey === 'low' ? 'leaf' : s.gfxKey === 'high' ? 'sparkle' : 'scale';
+    $('h-fps').innerHTML = `${svgIc(gfxIc, 11)} ${s.fps} FPS`;
     $('h-fps').style.color = s.fps >= 45 ? '#5eead4' : s.fps >= 30 ? '#fde047' : '#fb7185';
     $('heal-count').textContent = (s.potions || 0) + (s.elixirs || 0);
-    $('biome-pill').textContent = s.mount ? `${s.biome} · ${s.mount.icon}` : s.biome;
-    $('d-dev').style.display = s.isDev ? 'inline-block' : 'none';
+
+    const bTxt = stripEmoji(s.biome);
+    $('bp-ic').innerHTML = svgIc(biomeIconName(bTxt), 13, '#5eead4');
+    $('bp-txt').textContent = s.mount ? `${bTxt} · ${stripEmoji(s.mount.name)}` : bTxt;
+
+    const mq = $('btn-mute-quick');
+    mq.classList.toggle('muted', !!s.muted);
+    mq.innerHTML = svgIc(s.muted ? 'volumeOff' : 'volumeOn', 17, s.muted ? '#f87171' : '#5eead4');
+
+    $('d-dev').style.display = s.isDev ? 'inline-flex' : 'none';
     if (!document.body.classList.contains('editing-layout')) $('btn-interact').style.display = s.canInteract ? 'flex' : 'none';
 
     for (let i = 0; i < 3; i++) {
       const sp = game.D.SPELLS[s.spellSlots[i]];
-      if (sp) $(`ic-s${i}`).textContent = sp.icon;
+      const icName = spellIconName(sp);
+      if (lastSpellIcons[i] !== icName) {
+        lastSpellIcons[i] = icName;
+        $(`ic-s${i}`).innerHTML = svgIc(icName, i === 0 ? 21 : 18);
+      }
       setSweep($(`cd-${i}`), s.skillCds[i], sp ? sp.cd : 4);
     }
     setSweep($('cd-pot'), s.healCd, 4.5);
 
     if (s.nearBoss) {
       $('boss-bar').style.display = 'block';
-      const phaseTag = s.nearBoss.enraged ? ' · 🔥 AMUK' : '';
-      const castTag = s.nearBoss.castLabel ? ` · ⚡ ${s.nearBoss.castLabel}` : '';
-      $('bb-name').textContent = `👑 ${s.nearBoss.label} (Lv.${s.nearBoss.level})${phaseTag}${castTag}`;
+      $('toast').classList.add('boss-open');
+      const phaseTag = s.nearBoss.enraged ? ` · AMUK` : '';
+      const castTag = s.nearBoss.castLabel ? ` · ${stripEmoji(s.nearBoss.castLabel)}` : '';
+      $('bb-name').innerHTML = `${svgIc('crown', 13, '#fde047')}<span>${escHtml(stripEmoji(s.nearBoss.label))} (Lv.${s.nearBoss.level})${phaseTag}${escHtml(castTag)}</span>`;
       $('bb-hp').textContent = `${s.nearBoss.hp.toLocaleString()} / ${s.nearBoss.maxHp.toLocaleString()}`;
       $('bb-fill').style.width = `${(s.nearBoss.hp / Math.max(1, s.nearBoss.maxHp)) * 100}%`;
-      const drops = [s.nearBoss.dropSkill, s.nearBoss.dropWeapon].filter(Boolean).join(' · ');
-      $('bb-sub').textContent = drops ? `🎁 Drop: ${drops}` : '';
-    } else $('boss-bar').style.display = 'none';
+      const drops = [stripEmoji(s.nearBoss.dropSkill), stripEmoji(s.nearBoss.dropWeapon)].filter(Boolean).join(' · ');
+      $('bb-sub').innerHTML = drops ? `<span class="ic-row">${svgIc('star', 11, '#fde047')} Drop: ${escHtml(drops)}</span>` : '';
+    } else {
+      $('boss-bar').style.display = 'none';
+      $('toast').classList.remove('boss-open');
+    }
   },
 };
 
@@ -400,7 +709,7 @@ if (bgmSel) {
   game.BGM_CATALOG.forEach(t => {
     const opt = document.createElement('option');
     opt.value = t.id;
-    opt.textContent = `${t.name} — ${t.vibe}`;
+    opt.textContent = `${stripEmoji(t.name)} — ${stripEmoji(t.vibe)}`;
     bgmSel.appendChild(opt);
   });
   bgmSel.value = game.getBgmState().defaultBgm;
@@ -440,7 +749,7 @@ $('btn-play').onclick = async () => {
     try {
       const u = await game.loginOrRegister(authTab, $('inp-user').value.trim(), $('inp-pass').value, $('inp-user').value.trim(), pickedCloak);
       if ($('inp-bgm')) $('inp-bgm').value = game.getBgmState().defaultBgm;
-      toast(`✅ Masuk sebagai ${u.displayName}`);
+      toast(`Masuk sebagai ${u.displayName}`);
     } catch (e) { $('auth-err').textContent = e.message; return; }
   }
   $('lobby').style.display = 'none';
@@ -485,7 +794,7 @@ const endJoy = (e) => { if (e.pointerId === jPid) { jPid = null; game.setJoy(fal
 jz.addEventListener('pointerup', endJoy); jz.addEventListener('pointercancel', endJoy);
 
 /* =========================================================
-   2D-MATCHED LAYOUT EDITOR (🎛️ Atur Tombol)
+   2D-MATCHED LAYOUT EDITOR
    ========================================================= */
 let savedLayout = {};
 try { savedLayout = JSON.parse(localStorage.getItem(LAYOUT_KEY) || '{}') || {}; } catch (_) {}
@@ -527,7 +836,7 @@ window.addEventListener('pointerup', () => { draggingEl = null; });
 function toggleLayoutEditor(on) {
   document.body.classList.toggle('editing-layout', on);
   $('layout-bar').style.display = on ? 'flex' : 'none';
-  if (!on) { localStorage.setItem(LAYOUT_KEY, JSON.stringify(savedLayout)); game.saveProgress(true); toast('🎛️ Tata letak tombol disimpan!'); }
+  if (!on) { localStorage.setItem(LAYOUT_KEY, JSON.stringify(savedLayout)); game.saveProgress(true); toast('Tata letak tombol disimpan!'); }
 }
 $('ly-scale').oninput = (e) => { savedLayout.scale = parseFloat(e.target.value); applySavedLayout(); };
 $('ly-alpha').oninput = (e) => { savedLayout.alpha = parseFloat(e.target.value); applySavedLayout(); };
@@ -543,7 +852,7 @@ $('btn-dash').onpointerdown = fireIfNotEdit(() => game.doDash());
 $('btn-heal').onpointerdown = fireIfNotEdit(() => game.doPotion());
 $('btn-interact').onpointerdown = fireIfNotEdit(() => game.doInteract());
 
-// 2D-matched Manual Skill Aiming (hold & drag SIHIR 1/2/3 to aim in 3D, quick tap to auto-aim, drag to cancel!)
+// Manual Skill Aiming (hold & drag SIHIR 1/2/3 to aim in 3D, quick tap to auto-aim, drag to cancel!)
 const aimPad = $('skill-aim-pad'), aimKnob = $('skill-aim-knob'), aimCancel = $('btn-skill-cancel');
 const touchAim = { active: false, slot: 0, pid: null, cx: 0, cy: 0, dx: 0, dy: 0, dragged: false, cancelled: false };
 function bindSkillAimBtn(btnId, slotIdx) {
@@ -558,7 +867,7 @@ function bindSkillAimBtn(btnId, slotIdx) {
     touchAim.dx = 0; touchAim.dy = 0; touchAim.dragged = false; touchAim.cancelled = false;
     aimPad.style.left = touchAim.cx + 'px'; aimPad.style.top = touchAim.cy + 'px';
     aimPad.style.display = 'block'; aimKnob.style.transform = 'translate(0px,0px)';
-    aimCancel.style.display = 'block'; aimCancel.classList.remove('hot');
+    aimCancel.style.display = 'inline-flex'; aimCancel.classList.remove('hot');
     game.setSkillAim(slotIdx, 0, 0, false, false);
   };
   el.onpointermove = (e) => {
@@ -584,7 +893,7 @@ function bindSkillAimBtn(btnId, slotIdx) {
     const { slot, dx, dy, dragged, cancelled } = touchAim;
     touchAim.active = false; touchAim.pid = null;
     aimPad.style.display = 'none'; aimCancel.style.display = 'none'; aimCancel.classList.remove('hot');
-    if (cancelled) { game.clearSkillAim(); toast('✖ Jurus dibatalkan'); }
+    if (cancelled) { game.clearSkillAim(); toast('Jurus dibatalkan'); }
     else game.releaseSkillAim(slot, dx, dy, dragged);
   };
   el.onpointerup = endAim;
@@ -606,10 +915,15 @@ $('h-fps').onclick = () => {
   const order = ['ultra', 'low', 'med', 'high'];
   const cur = localStorage.getItem('verdantia3d_gfx_v1') || 'med';
   const next = order[(order.indexOf(cur) + 1) % order.length];
-  const labels = { ultra: '⚡ Turbo 60 FPS', low: '🍃 Hemat', med: '⚖️ Seimbang', high: '✨ Tinggi' };
+  const labels = { ultra: 'Turbo 60 FPS', low: 'Hemat', med: 'Seimbang', high: 'Tinggi' };
   game.setGfxPreset(next);
   $('inp-gfx').value = next;
   toast(`Grafis: ${labels[next]}`);
+};
+$('btn-mute-quick').onclick = () => {
+  const nxt = !game.getBgmState().muted;
+  game.setMuted(nxt);
+  toast(nxt ? 'Suara dimatikan' : 'Suara diaktifkan');
 };
 $('btn-drawer').onclick = () => { const d = $('drawer'); d.style.display = d.style.display === 'flex' ? 'none' : 'flex'; };
 $('btn-costume').onclick = () => openModal('costume');
@@ -628,27 +942,49 @@ $('d-guide').onclick = () => { $('drawer').style.display = 'none'; openModal('gu
 $('d-layout').onclick = () => { $('drawer').style.display = 'none'; toggleLayoutEditor(true); };
 $('d-dev').onclick = () => { $('drawer').style.display = 'none'; openModal('dev'); };
 $('m-close').onclick = closeAllModals;
-$('modal-wrap').onclick = (e) => { if (e.target === $('modal-wrap')) closeAllModals(); };
+$('m-spin').onclick = () => game.rotateShowcase(Math.PI / 2);
+$('m-showcase').onclick = () => {
+  showcaseEnabled = !showcaseEnabled;
+  if (activeModalName) openModal(activeModalName);
+};
+$('modal-wrap').onclick = (e) => {
+  if (e.target === $('modal-wrap') && !$('modal-wrap').classList.contains('showcase-mode')) closeAllModals();
+};
 
 function renderBuildBar() {
   const bb = $('build-bar'); bb.innerHTML = '';
   D.STRUCT_ORDER.forEach(id => {
     const s = D.STRUCT_TYPES[id];
     const c = document.createElement('button'); c.className = 'bchip';
-    c.textContent = `${s.icon} ${s.name} (${s.price})`;
+    c.innerHTML = `${svgIc('castle', 12)} ${escHtml(stripEmoji(s.name))} (${s.price})`;
     c.onclick = () => { game.setBuildType(id); bb.querySelectorAll('.bchip').forEach(x => x.classList.remove('active')); c.classList.add('active'); };
     bb.appendChild(c);
   });
-  const x = document.createElement('button'); x.className = 'bchip'; x.textContent = '✕ Tutup'; x.onclick = () => game.toggleBuildMode(false);
+  const x = document.createElement('button'); x.className = 'bchip';
+  x.innerHTML = `${svgIc('close', 12)} Tutup`;
+  x.onclick = () => game.toggleBuildMode(false);
   bb.appendChild(x);
+}
+
+function setShowcaseUi(active) {
+  $('modal-wrap').classList.toggle('showcase-mode', active);
+  document.body.classList.toggle('in-showcase', active);
+  game.setShowcaseMode(active);
 }
 
 function closeAllModals() {
   if (mapRefreshTimer) { clearInterval(mapRefreshTimer); mapRefreshTimer = null; }
+  activeModalName = null;
+  setShowcaseUi(false);
   $('modal-wrap').style.display = 'none';
+  $('m-showcase').style.display = 'none';
+  $('m-spin').style.display = 'none';
   game.setPaused(false);
 }
 
+/* =========================================================
+   LIVE CHARACTER SVG PREVIEW (WITH ALL 17 HATS, 9 WINGS, 15 WEAPONS, 6 SHIELDS!)
+   ========================================================= */
 function renderHeroSvg(gs) {
   const out = gs.outfit || {};
   const hat = out.hat ? D.COSTUMES[out.hat] : null;
@@ -669,7 +1005,6 @@ function renderHeroSvg(gs) {
   const capeCol = cape?.color || cloakCol;
   const capeAcc = cape?.accent || '#fbbf24';
 
-  // Cape / Wings back layer
   let backSvg = `<path d="M52 60 L92 60 L102 128 L42 128 Z" fill="${capeCol}" opacity="0.88"/>`;
   if (cape) {
     if (cape.style === 'angel_wings' || cape.style === 'phoenix_wings') {
@@ -698,7 +1033,6 @@ function renderHeroSvg(gs) {
     }
   }
 
-  // Hat layer (12 distinct styles)
   let hatSvg = `<path d="M56 32 Q72 18 88 32 L85 38 L59 38 Z" fill="#451a03"/>`;
   if (hat) {
     const hc = hat.color, ha = hat.accent;
@@ -721,149 +1055,65 @@ function renderHeroSvg(gs) {
     else hatSvg = `<ellipse cx="72" cy="35" rx="26" ry="6" fill="${hc}"/><path d="M56 35 L60 18 L84 18 L88 35 Z" fill="${hc}"/><rect x="58" y="29" width="28" height="4" fill="${ha}"/>`;
   }
 
-  // Pants layer (pants / sarong / hakama / greaves)
   let pantsSvg = `<rect x="56" y="96" width="13" height="34" rx="4" fill="${pantsCol}"/><rect x="75" y="96" width="13" height="34" rx="4" fill="${pantsCol}"/>`;
-  if (pants?.style === 'sarong') {
-    pantsSvg = `<path d="M54 95 L90 95 L94 132 L50 132 Z" fill="${pantsCol}"/><rect x="52" y="122" width="40" height="5" fill="${pantsAcc}"/>`;
-  } else if (pants?.style === 'hakama') {
-    pantsSvg = `<path d="M55 95 L70 95 L69 133 L49 133 Z" fill="${pantsCol}"/><path d="M74 95 L89 95 L95 133 L75 133 Z" fill="${pantsCol}"/><rect x="54" y="95" width="36" height="5" fill="${pantsAcc}"/>`;
-  } else if (pants?.style === 'greaves') {
-    pantsSvg += `<rect x="55" y="109" width="15" height="9" rx="2" fill="${pantsAcc}"/><rect x="74" y="109" width="15" height="9" rx="2" fill="${pantsAcc}"/>`;
-  }
+  if (pants?.style === 'sarong') pantsSvg = `<path d="M54 95 L90 95 L94 132 L50 132 Z" fill="${pantsCol}"/><rect x="52" y="122" width="40" height="5" fill="${pantsAcc}"/>`;
+  else if (pants?.style === 'hakama') pantsSvg = `<path d="M55 95 L70 95 L69 133 L49 133 Z" fill="${pantsCol}"/><path d="M74 95 L89 95 L95 133 L75 133 Z" fill="${pantsCol}"/><rect x="54" y="95" width="36" height="5" fill="${pantsAcc}"/>`;
+  else if (pants?.style === 'greaves') pantsSvg += `<rect x="55" y="109" width="15" height="9" rx="2" fill="${pantsAcc}"/><rect x="74" y="109" width="15" height="9" rx="2" fill="${pantsAcc}"/>`;
 
-  // Shoes layer
   let shoesSvg = `<rect x="54" y="128" width="17" height="12" rx="4" fill="${shoeCol}"/><rect x="73" y="128" width="17" height="12" rx="4" fill="${shoeCol}"/>`;
-  if (shoes?.style === 'geta') {
-    shoesSvg = `<rect x="54" y="131" width="17" height="5" fill="${shoeCol}"/><rect x="56" y="136" width="4" height="5" fill="${shoeAcc}"/><rect x="65" y="136" width="4" height="5" fill="${shoeAcc}"/>
-      <rect x="73" y="131" width="17" height="5" fill="${shoeCol}"/><rect x="75" y="136" width="4" height="5" fill="${shoeAcc}"/><rect x="84" y="136" width="4" height="5" fill="${shoeAcc}"/>`;
-  } else if (shoes?.style === 'winged') {
-    shoesSvg += `<polygon points="54,132 44,126 52,138" fill="${shoeAcc}"/><polygon points="90,132 100,126 92,138" fill="${shoeAcc}"/>`;
-  } else if (shoes?.style === 'heavy') {
-    shoesSvg = `<rect x="52" y="125" width="19" height="15" rx="4" fill="${shoeCol}" stroke="${shoeAcc}" stroke-width="1.8"/><rect x="73" y="125" width="19" height="15" rx="4" fill="${shoeCol}" stroke="${shoeAcc}" stroke-width="1.8"/>`;
-  }
+  if (shoes?.style === 'geta') shoesSvg = `<rect x="54" y="131" width="17" height="5" fill="${shoeCol}"/><rect x="56" y="136" width="4" height="5" fill="${shoeAcc}"/><rect x="65" y="136" width="4" height="5" fill="${shoeAcc}"/><rect x="73" y="131" width="17" height="5" fill="${shoeCol}"/><rect x="75" y="136" width="4" height="5" fill="${shoeAcc}"/><rect x="84" y="136" width="4" height="5" fill="${shoeAcc}"/>`;
+  else if (shoes?.style === 'winged') shoesSvg += `<polygon points="54,132 44,126 52,138" fill="${shoeAcc}"/><polygon points="90,132 100,126 92,138" fill="${shoeAcc}"/>`;
+  else if (shoes?.style === 'heavy') shoesSvg = `<rect x="52" y="125" width="19" height="15" rx="4" fill="${shoeCol}" stroke="${shoeAcc}" stroke-width="1.8"/><rect x="73" y="125" width="19" height="15" rx="4" fill="${shoeCol}" stroke="${shoeAcc}" stroke-width="1.8"/>`;
 
-  // Top layer
-  let topSvg = `<rect x="52" y="57" width="40" height="40" rx="8" fill="${topCol}"/>
-    <rect x="52" y="88" width="40" height="6" fill="${topAcc}"/>
-    <rect x="68" y="86" width="8" height="10" rx="2" fill="#fde047"/>`;
-  if (top?.style === 'haori') {
-    topSvg += `<path d="M52 57 L66 57 L64 97 L52 97 Z" fill="${topAcc}" opacity="0.4"/><path d="M78 57 L92 57 L92 97 L80 97 Z" fill="${topAcc}" opacity="0.4"/>`;
-  } else if (top?.style === 'royal' || top?.style === 'armor_coat') {
-    topSvg += `<rect x="46" y="56" width="12" height="12" rx="4" fill="${topAcc}"/><rect x="86" y="56" width="12" height="12" rx="4" fill="${topAcc}"/>
-      <polygon points="72,62 66,73 72,82 78,73" fill="${topAcc}"/>`;
-  } else if (top?.style === 'robe') {
-    topSvg += `<path d="M50 57 L94 57 L98 104 L46 104 Z" fill="${topCol}" opacity="0.95"/><line x1="72" y1="57" x2="72" y2="104" stroke="${topAcc}" stroke-width="3"/>`;
-  } else if (top?.style === 'parka') {
-    topSvg += `<rect x="50" y="56" width="44" height="8" rx="4" fill="${topAcc}"/>`;
-  }
+  let topSvg = `<rect x="52" y="57" width="40" height="40" rx="8" fill="${topCol}"/><rect x="52" y="88" width="40" height="6" fill="${topAcc}"/><rect x="68" y="86" width="8" height="10" rx="2" fill="#fde047"/>`;
+  if (top?.style === 'haori') topSvg += `<path d="M52 57 L66 57 L64 97 L52 97 Z" fill="${topAcc}" opacity="0.4"/><path d="M78 57 L92 57 L92 97 L80 97 Z" fill="${topAcc}" opacity="0.4"/>`;
+  else if (top?.style === 'royal' || top?.style === 'armor_coat') topSvg += `<rect x="46" y="56" width="12" height="12" rx="4" fill="${topAcc}"/><rect x="86" y="56" width="12" height="12" rx="4" fill="${topAcc}"/><polygon points="72,62 66,73 72,82 78,73" fill="${topAcc}"/>`;
+  else if (top?.style === 'robe') topSvg += `<path d="M50 57 L94 57 L98 104 L46 104 Z" fill="${topCol}" opacity="0.95"/><line x1="72" y1="57" x2="72" y2="104" stroke="${topAcc}" stroke-width="3"/>`;
+  else if (top?.style === 'parka') topSvg += `<rect x="50" y="56" width="44" height="8" rx="4" fill="${topAcc}"/>`;
 
-  // Distinct Iconic Weapon SVG (right hand, x ~ 108..134)
-  const wb = weapon.bladeColor || weapon.color || '#e2e8f0';
-  const wh = weapon.hiltColor || '#f59e0b';
-  const wg = weapon.gemColor || '#38bdf8';
-  const sh = weapon.shape || 'sword';
+  const wb = weapon.bladeColor || weapon.color || '#e2e8f0', wh = weapon.hiltColor || '#f59e0b', wg = weapon.gemColor || '#38bdf8', sh = weapon.shape || 'sword';
   let weapSvg = '';
-  if (sh === 'keris') {
-    weapSvg = `<g transform="translate(114,82) rotate(14)">
-      <rect x="-3" y="4" width="6" height="15" rx="2" fill="${wh}"/><path d="M-9 5 Q0 -1 9 5 L6 9 L-6 9 Z" fill="${wh}"/>
-      <path d="M0 4 Q5 -6 -3 -16 Q5 -26 -3 -36 Q4 -44 0 -54 Q-4 -44 3 -36 Q-5 -26 3 -16 Q-5 -6 0 4 Z" fill="${wb}" stroke="${wg}" stroke-width="1"/>
-      <circle cx="0" cy="4" r="3" fill="${wg}"/></g>`;
-  } else if (sh === 'katana') {
-    weapSvg = `<g transform="translate(115,82) rotate(16)">
-      <rect x="-2.5" y="4" width="5" height="18" rx="1.5" fill="${wh}"/><rect x="-7" y="2" width="14" height="3.5" rx="1" fill="${wh}"/>
-      <path d="M-2 2 Q3 -28 6 -58 L2 -60 Q-2 -30 -3 2 Z" fill="${wb}"/></g>`;
-  } else if (sh === 'scythe') {
-    weapSvg = `<g transform="translate(114,88) rotate(10)">
-      <rect x="-2.5" y="-56" width="5" height="78" rx="2" fill="${wh}"/>
-      <path d="M0 -54 Q-28 -52 -36 -28 Q-18 -38 0 -42 Z" fill="${wb}" stroke="${wg}" stroke-width="1.4"/>
-      <circle cx="0" cy="-48" r="4" fill="${wg}"/></g>`;
-  } else if (sh === 'trident') {
-    weapSvg = `<g transform="translate(114,86) rotate(12)">
-      <rect x="-2.5" y="-44" width="5" height="68" rx="2" fill="${wh}"/>
-      <path d="M-12 -36 L-12 -54 L-7 -44 L0 -60 L7 -44 L12 -54 L12 -36 Z" fill="${wb}" stroke="${wg}" stroke-width="1.2"/></g>`;
-  } else if (sh === 'hammer') {
-    weapSvg = `<g transform="translate(114,84) rotate(14)">
-      <rect x="-3" y="-36" width="6" height="58" rx="2" fill="${wh}"/>
-      <rect x="-15" y="-54" width="30" height="20" rx="4" fill="${wb}" stroke="${wg}" stroke-width="2"/></g>`;
-  } else if (sh === 'staff') {
-    weapSvg = `<g transform="translate(114,86) rotate(10)">
-      <rect x="-2.5" y="-48" width="5" height="72" rx="2" fill="${wh}"/>
-      <circle cx="0" cy="-54" r="9" fill="${wg}" opacity="0.88" stroke="${wb}" stroke-width="2"/></g>`;
-  } else if (sh === 'axe') {
-    weapSvg = `<g transform="translate(114,84) rotate(14)">
-      <rect x="-2.5" y="-44" width="5" height="64" rx="2" fill="${wh}"/>
-      <path d="M2 -42 Q18 -38 16 -20 Q8 -24 2 -24 Z" fill="${wb}"/><path d="M-2 -42 Q-18 -38 -16 -20 Q-8 -24 -2 -24 Z" fill="${wb}"/></g>`;
-  } else if (sh === 'greatsword') {
-    weapSvg = `<g transform="translate(115,84) rotate(16)">
-      <rect x="-3" y="4" width="6" height="18" rx="2" fill="${wh}"/><rect x="-12" y="0" width="24" height="5" rx="2" fill="${wh}"/>
-      <polygon points="-7,0 7,0 5,-50 0,-60 -5,-50" fill="${wb}" stroke="${wg}" stroke-width="1.3"/><circle cx="0" cy="2" r="3.5" fill="${wg}"/></g>`;
-  } else if (sh === 'claw') {
-    weapSvg = `<g transform="translate(114,82) rotate(15)">
-      <rect x="-7" y="-2" width="14" height="12" rx="3" fill="${wh}"/>
-      <polygon points="-6,-2 -8,-28 -3,-2" fill="${wb}"/><polygon points="-1,-2 0,-32 2,-2" fill="${wb}"/><polygon points="4,-2 8,-28 6,-2" fill="${wb}"/></g>`;
-  } else if (sh === 'whip') {
-    weapSvg = `<g transform="translate(112,84)">
-      <rect x="-3" y="0" width="6" height="14" rx="2" fill="${wh}"/>
-      <path d="M0 0 Q18 -14 4 -28 Q-10 -40 12 -52" fill="none" stroke="${wb}" stroke-width="3.5" stroke-linecap="round"/></g>`;
-  } else if (sh === 'spear') {
-    weapSvg = `<g transform="translate(115,86) rotate(12)">
-      <rect x="-2" y="-44" width="4" height="70" rx="2" fill="${wh}"/>
-      <polygon points="-6,-42 6,-42 0,-62" fill="${wb}"/></g>`;
-  } else if (sh === 'scimitar') {
-    weapSvg = `<g transform="translate(115,84) rotate(16)">
-      <rect x="-2.5" y="4" width="5" height="14" rx="2" fill="${wh}"/><rect x="-8" y="1" width="16" height="4" rx="1.5" fill="${wh}"/>
-      <path d="M-3 1 Q10 -24 6 -52 Q-6 -32 -4 1 Z" fill="${wb}"/></g>`;
-  } else if (sh === 'dagger') {
-    weapSvg = `<g transform="translate(112,84) rotate(20)">
-      <rect x="-2.5" y="3" width="5" height="12" rx="1.5" fill="${wh}"/><rect x="-7" y="0" width="14" height="3.5" rx="1" fill="${wh}"/>
-      <polygon points="-4,0 4,0 0,-28" fill="${wb}"/></g>`;
-  } else {
-    weapSvg = `<g transform="translate(114,84) rotate(16)">
-      <rect x="-2.5" y="4" width="5" height="15" rx="1.5" fill="${wh}"/><rect x="-10" y="0" width="20" height="4.5" rx="1.5" fill="${wh}"/>
-      <polygon points="-4.5,0 4.5,0 3.5,-44 0,-54 -3.5,-44" fill="${wb}"/><circle cx="0" cy="2" r="3" fill="${wg}"/></g>`;
-  }
+  if (sh === 'keris') weapSvg = `<g transform="translate(114,82) rotate(14)"><rect x="-3" y="4" width="6" height="15" rx="2" fill="${wh}"/><path d="M-9 5 Q0 -1 9 5 L6 9 L-6 9 Z" fill="${wh}"/><path d="M0 4 Q5 -6 -3 -16 Q5 -26 -3 -36 Q4 -44 0 -54 Q-4 -44 3 -36 Q-5 -26 3 -16 Q-5 -6 0 4 Z" fill="${wb}" stroke="${wg}" stroke-width="1"/><circle cx="0" cy="4" r="3" fill="${wg}"/></g>`;
+  else if (sh === 'katana') weapSvg = `<g transform="translate(115,82) rotate(16)"><rect x="-2.5" y="4" width="5" height="18" rx="1.5" fill="${wh}"/><rect x="-7" y="2" width="14" height="3.5" rx="1" fill="${wh}"/><path d="M-2 2 Q3 -28 6 -58 L2 -60 Q-2 -30 -3 2 Z" fill="${wb}"/></g>`;
+  else if (sh === 'scythe') weapSvg = `<g transform="translate(114,88) rotate(10)"><rect x="-2.5" y="-56" width="5" height="78" rx="2" fill="${wh}"/><path d="M0 -54 Q-28 -52 -36 -28 Q-18 -38 0 -42 Z" fill="${wb}" stroke="${wg}" stroke-width="1.4"/><circle cx="0" cy="-48" r="4" fill="${wg}"/></g>`;
+  else if (sh === 'trident') weapSvg = `<g transform="translate(114,86) rotate(12)"><rect x="-2.5" y="-44" width="5" height="68" rx="2" fill="${wh}"/><path d="M-12 -36 L-12 -54 L-7 -44 L0 -60 L7 -44 L12 -54 L12 -36 Z" fill="${wb}" stroke="${wg}" stroke-width="1.2"/></g>`;
+  else if (sh === 'hammer') weapSvg = `<g transform="translate(114,84) rotate(14)"><rect x="-3" y="-36" width="6" height="58" rx="2" fill="${wh}"/><rect x="-15" y="-54" width="30" height="20" rx="4" fill="${wb}" stroke="${wg}" stroke-width="2"/></g>`;
+  else if (sh === 'staff') weapSvg = `<g transform="translate(114,86) rotate(10)"><rect x="-2.5" y="-48" width="5" height="72" rx="2" fill="${wh}"/><circle cx="0" cy="-54" r="9" fill="${wg}" opacity="0.88" stroke="${wb}" stroke-width="2"/></g>`;
+  else if (sh === 'axe') weapSvg = `<g transform="translate(114,84) rotate(14)"><rect x="-2.5" y="-44" width="5" height="64" rx="2" fill="${wh}"/><path d="M2 -42 Q18 -38 16 -20 Q8 -24 2 -24 Z" fill="${wb}"/><path d="M-2 -42 Q-18 -38 -16 -20 Q-8 -24 -2 -24 Z" fill="${wb}"/></g>`;
+  else if (sh === 'greatsword') weapSvg = `<g transform="translate(115,84) rotate(16)"><rect x="-3" y="4" width="6" height="18" rx="2" fill="${wh}"/><rect x="-12" y="0" width="24" height="5" rx="2" fill="${wh}"/><polygon points="-7,0 7,0 5,-50 0,-60 -5,-50" fill="${wb}" stroke="${wg}" stroke-width="1.3"/><circle cx="0" cy="2" r="3.5" fill="${wg}"/></g>`;
+  else if (sh === 'claw') weapSvg = `<g transform="translate(114,82) rotate(15)"><rect x="-7" y="-2" width="14" height="12" rx="3" fill="${wh}"/><polygon points="-6,-2 -8,-28 -3,-2" fill="${wb}"/><polygon points="-1,-2 0,-32 2,-2" fill="${wb}"/><polygon points="4,-2 8,-28 6,-2" fill="${wb}"/></g>`;
+  else if (sh === 'whip') weapSvg = `<g transform="translate(112,84)"><rect x="-3" y="0" width="6" height="14" rx="2" fill="${wh}"/><path d="M0 0 Q18 -14 4 -28 Q-10 -40 12 -52" fill="none" stroke="${wb}" stroke-width="3.5" stroke-linecap="round"/></g>`;
+  else if (sh === 'spear') weapSvg = `<g transform="translate(115,86) rotate(12)"><rect x="-2" y="-44" width="4" height="70" rx="2" fill="${wh}"/><polygon points="-6,-42 6,-42 0,-62" fill="${wb}"/></g>`;
+  else if (sh === 'scimitar') weapSvg = `<g transform="translate(115,84) rotate(16)"><rect x="-2.5" y="4" width="5" height="14" rx="2" fill="${wh}"/><rect x="-8" y="1" width="16" height="4" rx="1.5" fill="${wh}"/><path d="M-3 1 Q10 -24 6 -52 Q-6 -32 -4 1 Z" fill="${wb}"/></g>`;
+  else if (sh === 'dagger') weapSvg = `<g transform="translate(112,84) rotate(20)"><rect x="-2.5" y="3" width="5" height="12" rx="1.5" fill="${wh}"/><rect x="-7" y="0" width="14" height="3.5" rx="1" fill="${wh}"/><polygon points="-4,0 4,0 0,-28" fill="${wb}"/></g>`;
+  else weapSvg = `<g transform="translate(114,84) rotate(16)"><rect x="-2.5" y="4" width="5" height="15" rx="1.5" fill="${wh}"/><rect x="-10" y="0" width="20" height="4.5" rx="1.5" fill="${wh}"/><polygon points="-4.5,0 4.5,0 3.5,-44 0,-54 -3.5,-44" fill="${wb}"/><circle cx="0" cy="2" r="3" fill="${wg}"/></g>`;
 
-  // Distinct Iconic Shield SVG (left hand, x ~ 30)
   let shieldSvg = '';
   if (shield) {
-    const sc = shield.color || '#92400e';
-    const sid = shield.id || '';
-    if (sid.includes('dragon')) {
-      shieldSvg = `<g transform="translate(30,86)"><polygon points="0,-24 17,-12 13,18 0,27 -13,18 -17,-12" fill="${sc}" stroke="#facc15" stroke-width="2.5"/><polygon points="0,-12 7,0 0,12 -7,0" fill="#fb923c"/></g>`;
-    } else if (sid.includes('crystal')) {
-      shieldSvg = `<g transform="translate(30,86)"><polygon points="0,-24 16,0 0,24 -16,0" fill="${sc}" stroke="#e0f2fe" stroke-width="2.2"/><polygon points="0,-12 8,0 0,12 -8,0" fill="#e879f9" opacity="0.85"/></g>`;
-    } else if (sid.includes('sun')) {
-      shieldSvg = `<g transform="translate(30,86)"><circle r="19" fill="${sc}" stroke="#fef08a" stroke-width="2.5"/><circle r="8" fill="#fef08a"/></g>`;
-    } else if (sid.includes('forest')) {
-      shieldSvg = `<g transform="translate(30,86)"><path d="M0 -22 C16 -14 16 10 0 24 C-16 10 -16 -14 0 -22 Z" fill="${sc}" stroke="#86efac" stroke-width="2.2"/><line x1="0" y1="-14" x2="0" y2="16" stroke="#86efac" stroke-width="2"/></g>`;
-    } else if (sid.includes('iron')) {
-      shieldSvg = `<g transform="translate(30,86)"><path d="M-15 -20 L15 -20 L15 4 Q0 24 -15 4 Z" fill="${sc}" stroke="#e2e8f0" stroke-width="2.2"/><line x1="0" y1="-16" x2="0" y2="14" stroke="#f59e0b" stroke-width="3"/><line x1="-11" y1="-4" x2="11" y2="-4" stroke="#f59e0b" stroke-width="3"/></g>`;
-    } else {
-      shieldSvg = `<g transform="translate(30,86)"><circle r="17" fill="${sc}" stroke="#d97706" stroke-width="2.5"/><circle r="5" fill="#94a3b8"/></g>`;
-    }
+    const sc = shield.color || '#92400e', sid = shield.id || '';
+    if (sid.includes('dragon')) shieldSvg = `<g transform="translate(30,86)"><polygon points="0,-24 17,-12 13,18 0,27 -13,18 -17,-12" fill="${sc}" stroke="#facc15" stroke-width="2.5"/><polygon points="0,-12 7,0 0,12 -7,0" fill="#fb923c"/></g>`;
+    else if (sid.includes('crystal')) shieldSvg = `<g transform="translate(30,86)"><polygon points="0,-24 16,0 0,24 -16,0" fill="${sc}" stroke="#e0f2fe" stroke-width="2.2"/><polygon points="0,-12 8,0 0,12 -8,0" fill="#e879f9" opacity="0.85"/></g>`;
+    else if (sid.includes('sun')) shieldSvg = `<g transform="translate(30,86)"><circle r="19" fill="${sc}" stroke="#fef08a" stroke-width="2.5"/><circle r="8" fill="#fef08a"/></g>`;
+    else if (sid.includes('forest')) shieldSvg = `<g transform="translate(30,86)"><path d="M0 -22 C16 -14 16 10 0 24 C-16 10 -16 -14 0 -22 Z" fill="${sc}" stroke="#86efac" stroke-width="2.2"/><line x1="0" y1="-14" x2="0" y2="16" stroke="#86efac" stroke-width="2"/></g>`;
+    else if (sid.includes('iron')) shieldSvg = `<g transform="translate(30,86)"><path d="M-15 -20 L15 -20 L15 4 Q0 24 -15 4 Z" fill="${sc}" stroke="#e2e8f0" stroke-width="2.2"/><line x1="0" y1="-16" x2="0" y2="14" stroke="#f59e0b" stroke-width="3"/><line x1="-11" y1="-4" x2="11" y2="-4" stroke="#f59e0b" stroke-width="3"/></g>`;
+    else shieldSvg = `<g transform="translate(30,86)"><circle r="17" fill="${sc}" stroke="#d97706" stroke-width="2.5"/><circle r="5" fill="#94a3b8"/></g>`;
   }
 
   return `<svg viewBox="0 0 144 160" xmlns="http://www.w3.org/2000/svg">
     <ellipse cx="72" cy="144" rx="34" ry="8" fill="rgba(0,0,0,0.42)"/>
-    ${backSvg}
-    ${pantsSvg}
-    ${shoesSvg}
+    ${backSvg}${pantsSvg}${shoesSvg}
     <rect x="41" y="61" width="12" height="31" rx="5" fill="${topCol}"/>
     <rect x="91" y="61" width="12" height="31" rx="5" fill="${topCol}"/>
-    <circle cx="47" cy="94" r="5.5" fill="#f6c79c"/>
-    <circle cx="97" cy="94" r="5.5" fill="#f6c79c"/>
+    <circle cx="47" cy="94" r="5.5" fill="#f6c79c"/><circle cx="97" cy="94" r="5.5" fill="#f6c79c"/>
     ${topSvg}
     <circle cx="72" cy="44" r="14" fill="#f6c79c"/>
-    <circle cx="66.5" cy="43" r="2.2" fill="#1e293b"/>
-    <circle cx="77.5" cy="43" r="2.2" fill="#1e293b"/>
+    <circle cx="66.5" cy="43" r="2.2" fill="#1e293b"/><circle cx="77.5" cy="43" r="2.2" fill="#1e293b"/>
     <path d="M68 50 Q72 53 76 50" fill="none" stroke="#92400e" stroke-width="1.6" stroke-linecap="round"/>
-    ${hatSvg}
-    ${shieldSvg}
-    ${weapSvg}
+    ${hatSvg}${shieldSvg}${weapSvg}
   </svg>`;
 }
 
-function buildHeroPreviewCard(gs, sourceModal) {
+function buildHeroPreviewCard(gs, sourceModal, compact = false) {
   const out = gs.outfit || {};
   const w = D.getItem(gs.weaponId, gs.customItems);
   const a = D.getItem(gs.armorId, gs.customItems);
@@ -871,51 +1121,40 @@ function buildHeroPreviewCard(gs, sourceModal) {
   const wrap = document.createElement('div');
   wrap.className = 'char-preview';
 
-  const stage = document.createElement('div');
-  stage.className = 'char-stage';
-  stage.innerHTML = renderHeroSvg(gs);
-  wrap.appendChild(stage);
+  if (!compact) {
+    const stage = document.createElement('div');
+    stage.className = 'char-stage';
+    stage.innerHTML = renderHeroSvg(gs);
+    wrap.appendChild(stage);
+  }
 
   const info = document.createElement('div');
   info.className = 'char-info';
   info.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-    <strong style="font-size:13.5px;color:#fde047;">${escHtml(gs.name)} (Lv.${gs.level})</strong>
-    <span style="font-size:11px;color:#5eead4;font-weight:700;">👗 ${(gs.ownedCostumes || []).length}/${D.COSTUME_ORDER.length}</span>
+    <strong style="font-size:13px;color:#fde047;">${escHtml(gs.name)} (Lv.${gs.level})</strong>
+    <span class="ic-row" style="font-size:11px;color:#5eead4;font-weight:700;">${svgIc('wardrobe', 13, '#f472b6')} ${(gs.ownedCostumes || []).length}/${D.COSTUME_ORDER.length}</span>
   </div>`;
 
   const slots = document.createElement('div');
   slots.className = 'char-slots';
-  const cosEntries = [
-    ['hat', '🎩', 'Topi'],
-    ['top', '👕', 'Baju'],
-    ['pants', '👖', 'Celana'],
-    ['shoes', '👢', 'Sepatu'],
-    ['cape', '🪽', 'Jubah'],
-  ];
-  cosEntries.forEach(([k, ic, lbl]) => {
+  [['hat','hat','Topi'],['top','top','Baju'],['pants','pants','Celana'],['shoes','shoes','Sepatu'],['cape','wings','Sayap/Jubah']].forEach(([k, ic, lbl]) => {
     const c = out[k] ? D.COSTUMES[out[k]] : null;
     const chip = document.createElement('div');
     chip.className = 'slot-chip';
-    chip.innerHTML = `<span class="sl-t" title="${c ? c.name : lbl + ' Default'}">${ic} ${c ? c.name : lbl + ' Default'}</span>`;
+    chip.innerHTML = `<span class="sl-t" title="${escHtml(c ? c.name : lbl + ' Default')}">${svgIc(ic, 12, '#5eead4')} ${escHtml(c ? c.name : lbl + ' Default')}</span>`;
     if (c) {
       const xb = document.createElement('button');
-      xb.className = 'sl-x'; xb.textContent = '✖'; xb.title = 'Lepas ' + lbl;
+      xb.className = 'sl-x'; xb.innerHTML = svgIc('close', 10); xb.title = 'Lepas ' + lbl;
       xb.onclick = () => { game.equipCostume(k, null); openModal(sourceModal); };
       chip.appendChild(xb);
     }
     slots.appendChild(chip);
   });
-
-  // Equipment chips (Weapon, Shield, Armor)
-  [
-    ['⚔️', w ? w.name : 'Tanpa Senjata'],
-    ['🛡️', s ? s.name : 'Tanpa Perisai'],
-    ['🧥', a ? a.name : 'Tanpa Zirah'],
-  ].forEach(([ic, txt]) => {
+  [['sword', w ? stripEmoji(w.name) : 'Tanpa Senjata'], ['shield', s ? stripEmoji(s.name) : 'Tanpa Perisai'], ['armor', a ? stripEmoji(a.name) : 'Tanpa Zirah']].forEach(([ic, txt]) => {
     const chip = document.createElement('div');
     chip.className = 'slot-chip';
     chip.style.borderColor = 'rgba(245,158,11,0.35)';
-    chip.innerHTML = `<span class="sl-t" title="${escHtml(txt)}">${ic} ${escHtml(txt)}</span>`;
+    chip.innerHTML = `<span class="sl-t" title="${escHtml(txt)}">${svgIc(ic, 12, '#fbbf24')} ${escHtml(txt)}</span>`;
     slots.appendChild(chip);
   });
   info.appendChild(slots);
@@ -923,12 +1162,12 @@ function buildHeroPreviewCard(gs, sourceModal) {
   const actRow = document.createElement('div');
   actRow.className = 'row';
   if (sourceModal === 'bag') {
-    const b = document.createElement('button'); b.className = 'btn btn-sm'; b.textContent = '👗 Buka Lemari Kostum';
+    const b = document.createElement('button'); b.className = 'btn btn-sm'; b.innerHTML = `${svgIc('wardrobe', 13)} Lemari Kostum`;
     b.onclick = () => openModal('costume'); actRow.appendChild(b);
   } else {
-    const b1 = document.createElement('button'); b1.className = 'btn btn-dark btn-sm'; b1.textContent = '🎒 Ganti Senjata/Perisai';
+    const b1 = document.createElement('button'); b1.className = 'btn btn-dark btn-sm'; b1.innerHTML = `${svgIc('bag', 13)} Senjata/Perisai`;
     b1.onclick = () => openModal('bag'); actRow.appendChild(b1);
-    const b2 = document.createElement('button'); b2.className = 'btn btn-gold btn-sm'; b2.textContent = '🎲 Acak Gaya';
+    const b2 = document.createElement('button'); b2.className = 'btn btn-gold btn-sm'; b2.innerHTML = `${svgIc('dice', 13)} Acak Gaya`;
     b2.onclick = () => {
       const owned = game.isDevAccount() ? D.COSTUME_ORDER : (gs.ownedCostumes || []);
       if (!owned.length) { toast('Belum punya kostum! Tebang pohon, buka peti, atau kalahkan musuh!'); return; }
@@ -936,7 +1175,7 @@ function buildHeroPreviewCard(gs, sourceModal) {
         const pool = owned.filter(id => D.COSTUMES[id]?.slot === sl);
         if (pool.length) game.equipCostume(sl, pool[Math.floor(Math.random() * pool.length)]);
       });
-      toast('✨ Gaya kostum diacak!'); openModal('costume');
+      toast('Gaya kostum diacak!'); openModal('costume');
     };
     actRow.appendChild(b2);
   }
@@ -945,9 +1184,26 @@ function buildHeroPreviewCard(gs, sourceModal) {
   return wrap;
 }
 
+function statDiffHtml(it, eq) {
+  if (!it || !eq || it.id === eq.id) return '';
+  const parts = [];
+  [['atk','ATK'],['def','DEF'],['hp','HP'],['spd','SPD']].forEach(([k, lbl]) => {
+    const d = (it[k] || 0) - (eq[k] || 0);
+    if (d !== 0) parts.push(`<span class="${d > 0 ? 'diff-pos' : 'diff-neg'}">${d > 0 ? '+' : ''}${d} ${lbl}</span>`);
+  });
+  return parts.length ? `<div style="font-size:10.5px;">${parts.join(' · ')}</div>` : '';
+}
+
 function openModal(name) {
   if (mapRefreshTimer) { clearInterval(mapRefreshTimer); mapRefreshTimer = null; }
+  activeModalName = name;
   $('modal-wrap').style.display = 'flex';
+  const canShowcase = name === 'costume' || name === 'bag';
+  const useShowcase = canShowcase && showcaseEnabled;
+  setShowcaseUi(useShowcase);
+  $('m-showcase').style.display = canShowcase ? 'inline-flex' : 'none';
+  $('m-showcase').innerHTML = useShowcase ? `${svgIc('eye', 13)} Penuh` : `${svgIc('eye', 13)} 3D Live`;
+  $('m-spin').style.display = useShowcase ? 'inline-flex' : 'none';
   game.setPaused(name === 'pause');
   const gs = game.getState(), body = $('m-body');
   body.innerHTML = '';
@@ -955,60 +1211,56 @@ function openModal(name) {
   if (name === 'costume') {
     const ownedSet = new Set(gs.ownedCostumes || []);
     const isDev = game.isDevAccount();
-    $('m-title').textContent = `👗 Lemari Kostum Modular (${ownedSet.size}/${D.COSTUME_ORDER.length})`;
-
-    // Live interactive character visual preview card
-    body.appendChild(buildHeroPreviewCard(gs, 'costume'));
+    $('m-title').innerHTML = `${svgIc('wardrobe', 16, '#f472b6')} <span>Kostum Modular (${ownedSet.size}/${D.COSTUME_ORDER.length})</span>`;
+    body.appendChild(buildHeroPreviewCard(gs, 'costume', useShowcase));
 
     const note = document.createElement('div');
-    note.style.cssText = 'font-size:11.5px;color:#94a3b8;margin-bottom:10px;line-height:1.45;';
-    note.innerHTML = '✨ <strong style="color:#5eead4;">Terpisah 100% dari Zirah/Perisai!</strong> Ganti topi, baju, celana, sepatu, atau jubah secara terpisah. Didapat dari <strong>Boss (100%)</strong>, <strong>Peti (100%)</strong>, <strong>Musuh</strong>, & <strong>Tebang Pohon / Tambang Batu / Panen Berry</strong> di tiap bioma.';
+    note.style.cssText = 'font-size:11px;color:#94a3b8;margin-bottom:8px;line-height:1.4;';
+    note.innerHTML = '<strong style="color:#5eead4;">Terpisah 100% dari Zirah/Perisai!</strong> Ganti tiap bagian secara terpisah. Drop dari <strong>Boss (100%)</strong>, <strong>Peti (100%)</strong>, <strong>Musuh</strong>, & <strong>Tebang/Tambang/Panen</strong>.';
     body.appendChild(note);
 
-    // 5 independent slot tabs
+    const slotIcMap = { hat: 'hat', top: 'top', pants: 'pants', shoes: 'shoes', cape: 'wings' };
     const slotRow = document.createElement('div'); slotRow.className = 'tabs';
     D.COSTUME_SLOTS.forEach(sl => {
       const b = document.createElement('button');
       b.className = 'tab' + (selectedCostumeSlot === sl.id ? ' active' : '');
       const hasEq = gs.outfit && gs.outfit[sl.id];
-      b.textContent = `${sl.icon} ${sl.label.split(' ')[0]}${hasEq ? ' •' : ''}`;
+      b.innerHTML = `${svgIc(slotIcMap[sl.id] || 'wardrobe', 13)} ${sl.label.split(' ')[0]}${hasEq ? ' •' : ''}`;
       b.onclick = () => { selectedCostumeSlot = sl.id; openModal('costume'); };
       slotRow.appendChild(b);
     });
     body.appendChild(slotRow);
 
-    // Owned vs All filter + Unequip slot button
     const filterRow = document.createElement('div');
-    filterRow.style.cssText = 'display:flex;gap:6px;align-items:center;margin-bottom:10px;flex-wrap:wrap;';
+    filterRow.style.cssText = 'display:flex;gap:6px;align-items:center;margin-bottom:8px;flex-wrap:wrap;';
     const slotAll = D.COSTUME_ORDER.map(id => D.COSTUMES[id]).filter(c => c.slot === selectedCostumeSlot);
     const slotOwned = slotAll.filter(c => isDev || ownedSet.has(c.id));
-    [['owned', `✅ Dimiliki (${slotOwned.length})`], ['all', `📖 Semua (${slotAll.length})`]].forEach(([fk, fl]) => {
+    [['owned', 'check', `Dimiliki (${slotOwned.length})`], ['all', 'book', `Semua (${slotAll.length})`]].forEach(([fk, ic, fl]) => {
       const b = document.createElement('button');
       b.className = 'btn btn-sm ' + (selectedCostumeFilter === fk ? '' : 'btn-dark');
-      b.textContent = fl;
+      b.innerHTML = `${svgIc(ic, 12)} ${fl}`;
       b.onclick = () => { selectedCostumeFilter = fk; openModal('costume'); };
       filterRow.appendChild(b);
     });
     const unEq = document.createElement('button');
     unEq.className = 'btn btn-dark btn-sm';
-    unEq.textContent = '🧹 Lepas Slot Ini';
+    unEq.innerHTML = `${svgIc('broom', 12)} Lepas`;
     unEq.onclick = () => { game.equipCostume(selectedCostumeSlot, null); toast('Slot dilepas ke tampilan default.'); openModal('costume'); };
     filterRow.appendChild(unEq);
     body.appendChild(filterRow);
 
     const shownBase = selectedCostumeFilter === 'owned' ? slotOwned : slotAll;
-    // Biome filter + live search bar (updates only the grid so search input NEVER loses focus!)
     const searchRow = document.createElement('div');
     searchRow.className = 'row';
-    searchRow.style.marginBottom = '10px';
+    searchRow.style.marginBottom = '9px';
     const bSel = document.createElement('select');
     bSel.style.flex = '1';
-    bSel.innerHTML = `<option value="all">🗺️ Semua Daerah (${slotAll.length})</option>` +
-      Object.entries(D.BIOME_NAMES).map(([bk, bn]) => `<option value="${bk}">${bn}</option>`).join('') +
-      `<option value="boss">👑 Khusus Boss</option><option value="chest">🧰 Khusus Peti</option>`;
+    bSel.innerHTML = `<option value="all">Semua Daerah (${slotAll.length})</option>` +
+      Object.entries(D.BIOME_NAMES).map(([bk, bn]) => `<option value="${bk}">${escHtml(stripEmoji(bn))}</option>`).join('') +
+      `<option value="boss">Khusus Boss</option><option value="chest">Khusus Peti</option>`;
     bSel.value = selectedCostumeBiome;
     const sInp = document.createElement('input');
-    sInp.type = 'text'; sInp.placeholder = '🔍 Cari nama/tema...'; sInp.value = costumeSearchQuery; sInp.style.flex = '1';
+    sInp.type = 'text'; sInp.placeholder = 'Cari nama atau tema...'; sInp.value = costumeSearchQuery; sInp.style.flex = '1';
     searchRow.appendChild(bSel); searchRow.appendChild(sInp);
     body.appendChild(searchRow);
 
@@ -1022,7 +1274,7 @@ function openModal(name) {
         return true;
       });
       if (!shown.length) {
-        list.innerHTML = `<div class="item-card" style="grid-column:1/-1;"><div class="name">Belum ada kostum yang cocok</div><div class="sub">Tebang pohon, tambang batu/kristal, buka peti harta karun, kalahkan musuh atau boss untuk mendapatkan kostum! Klik <strong>📖 Semua</strong> untuk melihat daftar & lokasi drop.</div></div>`;
+        list.innerHTML = `<div class="item-card" style="grid-column:1/-1;"><div class="name">Belum ada kostum yang cocok</div><div class="sub">Tebang pohon, tambang batu/kristal, buka peti, kalahkan musuh atau boss untuk mengumpulkan kostum! Klik <strong>Semua</strong> untuk melihat daftar lokasi drop.</div></div>`;
         return;
       }
       const RARITY_COL = { common: '#94a3b8', uncommon: '#4ade80', rare: '#38bdf8', epic: '#c084fc', legendary: '#facc15', mythic: '#fb7185' };
@@ -1034,19 +1286,15 @@ function openModal(name) {
         card.className = 'item-card';
         card.style.opacity = owned ? '1' : '0.58';
         if (equipped) card.style.borderColor = '#5eead4';
-        card.innerHTML = `<div class="name"><span class="cos-swatch" style="background:${c.color};box-shadow:inset 0 0 0 2px ${c.accent}"></span>${escHtml(c.name)}</div>
+        card.innerHTML = `<div class="name"><span class="cos-swatch" style="background:${c.color};box-shadow:inset 0 0 0 2px ${c.accent}"></span><span>${escHtml(c.name)}</span></div>
           <div><span class="rarity-pill" style="background:${rCol}22;color:${rCol};border:1px solid ${rCol}66;">${c.rarity.toUpperCase()}</span></div>
-          <div class="sub">${escHtml(c.desc)}</div>`;
+          <div class="sub">${escHtml(stripEmoji(c.desc))}</div>`;
         const b = document.createElement('button');
         b.className = 'btn btn-sm ' + (equipped ? 'btn-gold' : owned ? '' : 'btn-dark');
-        b.textContent = equipped ? '✅ Dipakai (Lepas)' : owned ? 'Pakai' : '🔒 Belum Dimiliki';
+        b.innerHTML = equipped ? `${svgIc('check', 12)} Dipakai (Lepas)` : owned ? 'Pakai' : `${svgIc('lock', 11)} Terkunci`;
         b.disabled = !owned;
-        b.onclick = () => {
-          game.equipCostume(c.slot, equipped ? null : c.id);
-          openModal('costume');
-        };
-        card.appendChild(b);
-        list.appendChild(card);
+        b.onclick = () => { game.equipCostume(c.slot, equipped ? null : c.id); openModal('costume'); };
+        card.appendChild(b); list.appendChild(card);
       });
     };
     bSel.onchange = (e) => { selectedCostumeBiome = e.target.value; renderCostumeGrid(); };
@@ -1055,123 +1303,164 @@ function openModal(name) {
     body.appendChild(list);
   }
   else if (name === 'bag') {
-    $('m-title').textContent = '🎒 Tas & Perlengkapan';
-    // Live character UI preview that updates immediately when weapon/shield/armor changes!
-    body.appendChild(buildHeroPreviewCard(gs, 'bag'));
-    const eq = document.createElement('div'); eq.className = 'grid-list'; eq.style.marginBottom = '12px';
-    [['Senjata', gs.weaponId], ['Zirah', gs.armorId], ['Perisai', gs.shieldId], ['Aksesori', gs.accessoryId]].forEach(([lbl, id]) => {
-      const it = D.getItem(id, gs.customItems);
-      eq.innerHTML += `<div class="item-card"><div class="name">${it ? it.icon + ' ' + escHtml(it.name) : '— Kosong'}</div><div class="sub">${lbl}${it ? ' · ' + escHtml(D.itemStatText(it)) : ''}</div></div>`;
+    $('m-title').innerHTML = `${svgIc('bag', 16, '#fbbf24')} <span>Tas & Perlengkapan</span>`;
+    body.appendChild(buildHeroPreviewCard(gs, 'bag', useShowcase));
+
+    // Category Tabs for clean gear browsing!
+    const bagTabs = document.createElement('div'); bagTabs.className = 'tabs';
+    [['all','bag','Semua'],['weapon','sword','Senjata'],['armor','armor','Zirah'],['shield','shield','Perisai'],['accessory','ring','Aksesori']].forEach(([k, ic, lbl]) => {
+      const b = document.createElement('button');
+      b.className = 'tab' + (selectedBagCat === k ? ' active' : '');
+      b.innerHTML = `${svgIc(ic, 12)} ${lbl}`;
+      b.onclick = () => { selectedBagCat = k; openModal('bag'); };
+      bagTabs.appendChild(b);
     });
-    body.appendChild(eq);
+    body.appendChild(bagTabs);
+
+    const eqBySlot = {
+      weapon: D.getItem(gs.weaponId, gs.customItems),
+      armor: D.getItem(gs.armorId, gs.customItems),
+      shield: gs.shieldId ? D.getItem(gs.shieldId, gs.customItems) : null,
+      accessory: gs.accessoryId ? D.getItem(gs.accessoryId, gs.customItems) : null,
+    };
+
     const list = document.createElement('div'); list.className = 'grid-list';
-    Object.entries(gs.bag || {}).forEach(([id, qty]) => {
-      const it = D.getItem(id, gs.customItems); if (!it || qty <= 0) return;
+    const entries = Object.entries(gs.bag || {}).filter(([id, qty]) => {
+      const it = D.getItem(id, gs.customItems);
+      return it && qty > 0 && (selectedBagCat === 'all' || it.slot === selectedBagCat);
+    });
+    if (!entries.length) {
+      list.innerHTML = `<div class="item-card" style="grid-column:1/-1;"><div class="sub">Tidak ada perlengkapan di kategori ini.</div></div>`;
+    }
+    entries.forEach(([id, qty]) => {
+      const it = D.getItem(id, gs.customItems);
       const isEq = gs.weaponId === id || gs.armorId === id || gs.shieldId === id || gs.accessoryId === id;
+      const sellVal = Math.max(10, Math.round(it.sell || ((it.atk || 0) * 1.5 + (it.def || 0) * 2 + (it.hp || 0) * 0.25 + 15)));
       const card = document.createElement('div'); card.className = 'item-card';
       if (isEq) card.style.borderColor = '#f59e0b';
-      card.innerHTML = `<div class="name">${it.icon} ${escHtml(it.name)} ×${qty}</div><div class="sub">${escHtml(D.itemStatText(it))}</div>`;
-      const b = document.createElement('button'); b.className = 'btn btn-sm ' + (isEq ? 'btn-gold' : ''); b.textContent = isEq ? '✅ Dipakai' : 'Pakai';
+      card.innerHTML = `<div class="name">${svgIc(itemIconName(it), 14, it.color || '#5eead4')} <span>${escHtml(stripEmoji(it.name))} ×${qty}</span></div>
+        <div class="sub">${escHtml(stripEmoji(D.itemStatText(it)))}</div>
+        ${!isEq ? statDiffHtml(it, eqBySlot[it.slot]) : ''}`;
+      const row = document.createElement('div'); row.className = 'row';
+      const b = document.createElement('button');
+      b.className = 'btn btn-sm ' + (isEq ? 'btn-gold' : ''); b.style.flex = '1';
+      b.innerHTML = isEq ? `${svgIc('check', 12)} Dipakai` : 'Pakai';
       b.onclick = () => { game.equipItem(id); openModal('bag'); };
-      card.appendChild(b); list.appendChild(card);
+      row.appendChild(b);
+      if (!isEq || qty > 1) {
+        const sb = document.createElement('button');
+        sb.className = 'btn btn-dark btn-sm';
+        sb.innerHTML = `${svgIc('coin', 11, '#fde047')} ${sellVal}`;
+        sb.title = `Jual 1 (+${sellVal} Koin)`;
+        sb.onclick = () => { if (game.sellItem(id)) openModal('bag'); };
+        row.appendChild(sb);
+      }
+      card.appendChild(row); list.appendChild(card);
     });
     body.appendChild(list);
   }
   else if (name === 'spells') {
-    $('m-title').textContent = '✨ Pilih Jurus (54 Skill)';
+    $('m-title').innerHTML = `${svgIc('magic', 16, '#c084fc')} <span>Pilih Jurus (54 Skill)</span>`;
     const slotRow = document.createElement('div'); slotRow.className = 'tabs';
     [0, 1, 2].forEach(i => {
+      const sp = D.SPELLS[gs.spellSlots[i]];
       const b = document.createElement('button'); b.className = 'tab' + (selectedSpellSlot === i ? ' active' : '');
-      b.textContent = `Slot ${i + 1}: ${D.SPELLS[gs.spellSlots[i]]?.icon || ''}`;
+      b.innerHTML = `${svgIc(spellIconName(sp), 13)} Slot ${i + 1}: ${escHtml(sp ? stripEmoji(sp.name) : '-')}`;
       b.onclick = () => { selectedSpellSlot = i; openModal('spells'); }; slotRow.appendChild(b);
     });
     body.appendChild(slotRow);
     const catRow = document.createElement('div'); catRow.className = 'tabs';
     D.SPELL_CATS.forEach(cat => {
       const b = document.createElement('button'); b.className = 'tab' + (selectedSpellCat === cat.id ? ' active' : '');
-      b.textContent = cat.label; b.onclick = () => { selectedSpellCat = cat.id; openModal('spells'); }; catRow.appendChild(b);
+      b.textContent = stripEmoji(cat.label); b.onclick = () => { selectedSpellCat = cat.id; openModal('spells'); }; catRow.appendChild(b);
     });
     body.appendChild(catRow);
     const list = document.createElement('div'); list.className = 'grid-list';
     D.SPELL_ORDER.map(id => D.SPELLS[id]).filter(sp => selectedSpellCat === 'all' || sp.cat === selectedSpellCat).forEach(sp => {
       const locked = sp.bossReq && !game.isDevAccount() && !(gs.unlockedSpells || []).includes(sp.id);
-      const card = document.createElement('div'); card.className = 'item-card'; card.style.opacity = locked ? '0.5' : '1';
-      card.innerHTML = `<div class="name">${sp.icon} ${sp.name}</div><div class="sub">${sp.desc}<br>CD ${sp.cd}d${locked ? ' · 🔒 ' + sp.bossName : ''}</div>`;
-      const b = document.createElement('button'); b.className = 'btn btn-sm'; b.textContent = locked ? 'Terkunci' : `Pasang Slot ${selectedSpellSlot + 1}`;
-      b.disabled = locked; b.onclick = () => { game.setSpellSlot(selectedSpellSlot, sp.id); toast(`Pasang ${sp.name}`); openModal('spells'); };
+      const card = document.createElement('div'); card.className = 'item-card'; card.style.opacity = locked ? '0.52' : '1';
+      card.innerHTML = `<div class="name">${svgIc(spellIconName(sp), 14, sp.color || '#c084fc')} <span>${escHtml(stripEmoji(sp.name))}</span></div>
+        <div class="sub">${escHtml(stripEmoji(sp.desc))}<br>CD ${sp.cd}d${locked ? ` · Kunci: ${escHtml(stripEmoji(sp.bossName))}` : ''}</div>`;
+      const b = document.createElement('button'); b.className = 'btn btn-sm ' + (locked ? 'btn-dark' : '');
+      b.innerHTML = locked ? `${svgIc('lock', 11)} Terkunci` : `Pasang Slot ${selectedSpellSlot + 1}`;
+      b.disabled = locked; b.onclick = () => { game.setSpellSlot(selectedSpellSlot, sp.id); toast(`Pasang ${stripEmoji(sp.name)}`); openModal('spells'); };
       card.appendChild(b); list.appendChild(card);
     });
     body.appendChild(list);
   }
   else if (name === 'shop') {
-    $('m-title').textContent = `🏪 Toko Verdantia (🪙 ${gs.coins.toLocaleString()})`;
+    $('m-title').innerHTML = `${svgIc('shop', 16, '#5eead4')} <span>Toko Verdantia (${gs.coins.toLocaleString()} Koin)</span>`;
     const tabs = document.createElement('div'); tabs.className = 'tabs';
-    [['weapon','Senjata & Perisai'],['armor','Zirah & Aksesori'],['castle','Istana'],['summon','Summon & Ramuan']].forEach(([k, lbl]) => {
+    [['weapon','sword','Senjata & Perisai'],['armor','armor','Zirah & Aksesori'],['castle','castle','Istana'],['summon','potion','Summon & Ramuan']].forEach(([k, ic, lbl]) => {
       const b = document.createElement('button'); b.className = 'tab' + (selectedShopTab === k ? ' active' : '');
-      b.textContent = lbl; b.onclick = () => { selectedShopTab = k; openModal('shop'); }; tabs.appendChild(b);
+      b.innerHTML = `${svgIc(ic, 12)} ${lbl}`; b.onclick = () => { selectedShopTab = k; openModal('shop'); }; tabs.appendChild(b);
     });
     body.appendChild(tabs);
     const list = document.createElement('div'); list.className = 'grid-list';
     (D.SHOP_STOCK[selectedShopTab] || []).forEach(entry => {
       const info = entry.kind === 'struct' ? D.STRUCT_TYPES[entry.id] : entry.kind === 'scroll' ? D.SUMMON_TYPES[entry.id] : D.ITEMS[entry.id];
       if (!info) return;
+      const ic = entry.kind === 'struct' ? 'castle' : entry.kind === 'scroll' ? 'summon' : (entry.id.includes('potion') || entry.id.includes('elixir') ? 'potion' : itemIconName(info));
       const card = document.createElement('div'); card.className = 'item-card';
-      card.innerHTML = `<div class="name">${info.icon} ${info.name}</div><div class="sub">${info.desc || D.itemStatText(info)}</div>`;
-      const b = document.createElement('button'); b.className = 'btn btn-gold btn-sm'; b.textContent = `Beli 🪙${entry.price}`;
+      card.innerHTML = `<div class="name">${svgIc(ic, 14, info.color || '#fde047')} <span>${escHtml(stripEmoji(info.name))}</span></div><div class="sub">${escHtml(stripEmoji(info.desc || D.itemStatText(info)))}</div>`;
+      const b = document.createElement('button'); b.className = 'btn btn-gold btn-sm';
+      b.innerHTML = `${svgIc('coin', 12)} Beli ${entry.price}`;
       b.onclick = () => { if (game.buyShopItem(entry.kind, entry.id, entry.price)) { if (entry.kind === 'struct') closeAllModals(); else openModal('shop'); } };
       card.appendChild(b); list.appendChild(card);
     });
     body.appendChild(list);
   }
   else if (name === 'forge') {
-    $('m-title').textContent = '🔨 Tempa & Rakit Senjata';
+    $('m-title').innerHTML = `${svgIc('forge', 16, '#fb923c')} <span>Tempa & Rakit Senjata</span>`;
     const upg = document.createElement('div'); upg.className = 'grid-list'; upg.style.marginBottom = '12px';
-    [['sword','⚔️ Pedang'],['armor','🛡️ Zirah'],['boots','👢 Sepatu'],['magic','✨ Sihir'],['crit','⚡ CRIT'],['luck','🍀 Luck']].forEach(([k, lbl]) => {
+    [['sword','sword','Pedang'],['armor','shield','Zirah'],['boots','shoes','Sepatu'],['magic','magic','Sihir'],['crit','bolt','CRIT'],['luck','star','Luck']].forEach(([k, ic, lbl]) => {
       const lv = gs.upgrades[k] || 1, cost = 45 * lv;
       const card = document.createElement('div'); card.className = 'item-card';
-      card.innerHTML = `<div class="name">${lbl} Lv.${lv}/10</div><div class="sub">${lv >= 10 ? 'MAX' : '🪙 ' + cost}</div>`;
+      card.innerHTML = `<div class="name">${svgIc(ic, 14, '#fde047')} ${lbl} Lv.${lv}/10</div><div class="sub">${lv >= 10 ? 'MAX' : `${cost} Koin`}</div>`;
       const b = document.createElement('button'); b.className = 'btn btn-sm'; b.textContent = lv >= 10 ? 'MAX' : 'Upgrade'; b.disabled = lv >= 10;
       b.onclick = () => { game.upgradeStat(k); openModal('forge'); }; card.appendChild(b); upg.appendChild(card);
     });
     body.appendChild(upg);
     const fbox = document.createElement('div'); fbox.className = 'item-card';
     const blades = Object.values(D.PARTS).filter(p => p.kind === 'blade'), hilts = Object.values(D.PARTS).filter(p => p.kind === 'hilt'), gems = Object.values(D.PARTS).filter(p => p.kind === 'gem');
-    fbox.innerHTML = `<div class="name">⚒️ Rakit Senjata Modular</div>
-      <label class="fld">Bilah</label><select id="f-b">${blades.map(p => `<option value="${p.id}">${p.icon} ${p.name} (x${gs.parts[p.id]||0})</option>`).join('')}</select>
-      <label class="fld">Gagang</label><select id="f-h">${hilts.map(p => `<option value="${p.id}">${p.icon} ${p.name} (x${gs.parts[p.id]||0})</option>`).join('')}</select>
-      <label class="fld">Permata</label><select id="f-g">${gems.map(p => `<option value="${p.id}">${p.icon} ${p.name} (${p.free?'Gratis':'x'+(gs.parts[p.id]||0)})</option>`).join('')}</select>
+    fbox.innerHTML = `<div class="name">${svgIc('forge', 14, '#5eead4')} Rakit Senjata Modular</div>
+      <label class="fld">Bilah</label><select id="f-b">${blades.map(p => `<option value="${p.id}">${escHtml(stripEmoji(p.name))} (x${gs.parts[p.id]||0})</option>`).join('')}</select>
+      <label class="fld">Gagang</label><select id="f-h">${hilts.map(p => `<option value="${p.id}">${escHtml(stripEmoji(p.name))} (x${gs.parts[p.id]||0})</option>`).join('')}</select>
+      <label class="fld">Permata</label><select id="f-g">${gems.map(p => `<option value="${p.id}">${escHtml(stripEmoji(p.name))} (${p.free?'Gratis':'x'+(gs.parts[p.id]||0)})</option>`).join('')}</select>
       <label class="fld">Nama Kustom</label><input type="text" id="f-n" placeholder="Pedang Legenda" maxlength="22" />`;
-    const fb = document.createElement('button'); fb.className = 'btn btn-gold'; fb.style.marginTop = '8px'; fb.textContent = '🔨 Rakit & Pakai';
+    const fb = document.createElement('button'); fb.className = 'btn btn-gold'; fb.style.marginTop = '8px';
+    fb.innerHTML = `${svgIc('forge', 14)} Rakit & Pakai`;
     fb.onclick = () => { if (game.forgeWeapon($('f-b').value, $('f-h').value, $('f-g').value, $('f-n').value)) openModal('forge'); };
     fbox.appendChild(fb); body.appendChild(fbox);
   }
   else if (name === 'mount') {
-    $('m-title').textContent = '🐉 Kendaraan Terbang';
+    $('m-title').innerHTML = `${svgIc('mount', 16, '#38bdf8')} <span>Kendaraan Terbang</span>`;
     const list = document.createElement('div'); list.className = 'grid-list';
     D.MOUNT_ORDER.forEach(id => {
       const mt = D.MOUNTS[id], unlocked = game.isDevAccount() || (gs.unlockedMounts || []).includes(id), active = gs.activeMount === id;
       const card = document.createElement('div'); card.className = 'item-card';
-      card.innerHTML = `<div class="name">${mt.icon} ${mt.name}</div><div class="sub">${mt.speedMult}× · ${mt.flyLava ? 'Air & Lava' : 'Air'}<br>${unlocked ? '✅ Terbuka' : '🔒 ' + mt.req}</div>`;
+      card.innerHTML = `<div class="name">${svgIc('mount', 14, '#38bdf8')} ${escHtml(stripEmoji(mt.name))}</div>
+        <div class="sub">${mt.speedMult}× · ${mt.flyLava ? 'Air & Lava' : 'Air'}<br>${unlocked ? 'Terbuka' : 'Terkunci: ' + escHtml(stripEmoji(mt.req))}</div>`;
       const b = document.createElement('button'); b.className = active ? 'btn btn-red btn-sm' : 'btn btn-sm';
-      b.textContent = active ? 'Turun' : unlocked ? 'Naiki' : 'Terkunci'; b.disabled = !unlocked;
+      b.innerHTML = active ? 'Turun' : unlocked ? 'Naiki' : `${svgIc('lock', 11)} Terkunci`; b.disabled = !unlocked;
       b.onclick = () => { game.setMount(active ? null : id); openModal('mount'); }; card.appendChild(b); list.appendChild(card);
     });
     body.appendChild(list);
   }
   else if (name === 'summon') {
-    $('m-title').textContent = '🧚 Summon Sekutu';
+    $('m-title').innerHTML = `${svgIc('summon', 16, '#c084fc')} <span>Summon Sekutu</span>`;
     const list = document.createElement('div'); list.className = 'grid-list';
     D.SUMMON_ORDER.forEach(id => {
       const s = D.SUMMON_TYPES[id];
       const card = document.createElement('div'); card.className = 'item-card';
-      card.innerHTML = `<div class="name">${s.icon} ${s.name} (×${gs.scrolls?.[id]||0})</div><div class="sub">${s.desc}</div>`;
+      card.innerHTML = `<div class="name">${svgIc('summon', 14, s.color || '#c084fc')} ${escHtml(stripEmoji(s.name))} (×${gs.scrolls?.[id]||0})</div><div class="sub">${escHtml(stripEmoji(s.desc))}</div>`;
       const b = document.createElement('button'); b.className = 'btn btn-sm'; b.textContent = 'Panggil';
       b.onclick = () => { if (game.summonAlly(id)) openModal('summon'); }; card.appendChild(b); list.appendChild(card);
     });
     body.appendChild(list);
   }
   else if (name === 'map') {
-    $('m-title').textContent = '🗺️ Peta Dunia Verdantia (320×320)';
+    $('m-title').innerHTML = `${svgIc('map', 16, '#5eead4')} <span>Peta Dunia Verdantia (320×320)</span>`;
     const wrap = document.createElement('div'); wrap.className = 'map-wrap';
     const cv = document.createElement('canvas'); cv.id = 'full-map'; cv.width = 384; cv.height = 384;
     game.renderFullMap(cv);
@@ -1181,19 +1470,19 @@ function openModal(name) {
     }, 250);
     wrap.appendChild(cv);
 
-    // Quick region compass chips
     const regRow = document.createElement('div'); regRow.className = 'tabs'; regRow.style.width = '100%';
-    [['🏘️ Desa',80.5,82.6,'#fef08a'],['🏝️ Bali',196,84,'#5eead4'],['🌸 Sakura',80,186,'#fbcfe8'],['💎 Kristal',196,196,'#7dd3fc'],['🌊 Laut',274,108,'#22d3ee'],['🌌 Galaksi',110,276,'#c084fc'],['🐉 Naga',284,284,'#fb923c']].forEach(([lbl, tx, ty, col]) => {
-      const b = document.createElement('button'); b.className = 'tab'; b.textContent = `🎯 ${lbl}`;
-      b.onclick = () => { game.setCompass({ x: tx * D.TILE, y: ty * D.TILE, label: lbl, color: col }); toast(`🎯 Kompas diarahkan ke ${lbl}`); closeAllModals(); };
+    [['Desa','castle',80.5,82.6,'#fef08a'],['Bali','sun',196,84,'#5eead4'],['Sakura','flower',80,186,'#fbcfe8'],['Kristal','crystal',196,196,'#7dd3fc'],['Laut','wave',274,108,'#22d3ee'],['Galaksi','moon',110,276,'#c084fc'],['Naga','flame',284,284,'#fb923c']].forEach(([lbl, ic, tx, ty, col]) => {
+      const b = document.createElement('button'); b.className = 'tab';
+      b.innerHTML = `${svgIc(ic, 12, col)} ${lbl}`;
+      b.onclick = () => { game.setCompass({ x: tx * D.TILE, y: ty * D.TILE, label: lbl, color: col }); toast(`Kompas diarahkan ke ${lbl}`); closeAllModals(); };
       regRow.appendChild(b);
     });
     wrap.appendChild(regRow);
 
     const mtabs = document.createElement('div'); mtabs.className = 'tabs'; mtabs.style.width = '100%';
-    [['bosses', `💀 Altar Boss (${D.BOSS_ALTAR_SPECS.length})`], ['peers', `👥 Pemain Online (${game.getMapPeers().length + 1})`], ['structs', `🏰 Bangunan (${game.getStructures().length})`]].forEach(([k, lbl]) => {
+    [['bosses','skull',`Altar Boss (${D.BOSS_ALTAR_SPECS.length})`], ['peers','users',`Pemain Online (${game.getMapPeers().length + 1})`], ['structs','castle',`Bangunan (${game.getStructures().length})`]].forEach(([k, ic, lbl]) => {
       const b = document.createElement('button'); b.className = 'tab' + (selectedMapTab === k ? ' active' : '');
-      b.textContent = lbl; b.onclick = () => { selectedMapTab = k; openModal('map'); }; mtabs.appendChild(b);
+      b.innerHTML = `${svgIc(ic, 12)} ${lbl}`; b.onclick = () => { selectedMapTab = k; openModal('map'); }; mtabs.appendChild(b);
     });
     wrap.appendChild(mtabs);
 
@@ -1201,10 +1490,10 @@ function openModal(name) {
     if (selectedMapTab === 'bosses') {
       D.BOSS_ALTAR_SPECS.forEach(a => {
         const card = document.createElement('div'); card.className = 'item-card';
-        card.innerHTML = `<div class="name" style="color:${a.color}">💀 ${a.name}</div><div class="sub">Lv.${a.level} · (${a.tx}, ${a.ty})</div>`;
+        card.innerHTML = `<div class="name" style="color:${a.color}">${svgIc('skull', 13, a.color)} <span>${escHtml(stripEmoji(a.name))}</span></div><div class="sub">Lv.${a.level} · (${a.tx}, ${a.ty})</div>`;
         const row = document.createElement('div'); row.className = 'row';
-        const pin = document.createElement('button'); pin.className = 'btn btn-dark btn-sm'; pin.textContent = '🎯 Kompas';
-        pin.onclick = () => { game.setCompass({ x: (a.tx + 0.5) * D.TILE, y: (a.ty + 0.5) * D.TILE, label: a.name, color: a.color }); closeAllModals(); };
+        const pin = document.createElement('button'); pin.className = 'btn btn-dark btn-sm'; pin.innerHTML = `${svgIc('compass', 12)} Kompas`;
+        pin.onclick = () => { game.setCompass({ x: (a.tx + 0.5) * D.TILE, y: (a.ty + 0.5) * D.TILE, label: stripEmoji(a.name), color: a.color }); closeAllModals(); };
         row.appendChild(pin);
         if (game.isDevAccount()) {
           const tp = document.createElement('button'); tp.className = 'btn btn-sm'; tp.textContent = 'TP';
@@ -1221,10 +1510,10 @@ function openModal(name) {
         const pct = Math.max(0, Math.min(100, (hp / mx) * 100));
         const col = pct > 50 ? '#22c55e' : pct > 25 ? '#facc15' : '#ef4444';
         const card = document.createElement('div'); card.className = 'item-card';
-        card.innerHTML = `<div class="name">👤 ${escHtml(p.name || 'Pemain')} (Lv.${p.lvl || 1})</div>
+        card.innerHTML = `<div class="name">${svgIc('users', 13, '#38bdf8')} <span>${escHtml(p.name || 'Pemain')} (Lv.${p.lvl || 1})</span></div>
           <div class="bar" style="height:7px;margin:2px 0"><i style="width:${pct}%;background:${col}"></i></div>
-          <div class="sub">❤️ ${hp.toLocaleString()} / ${mx.toLocaleString()} · Posisi (${Math.round((p.x||0)/D.TILE)}, ${Math.round((p.y||0)/D.TILE)})</div>`;
-        const pin = document.createElement('button'); pin.className = 'btn btn-dark btn-sm'; pin.textContent = '🎯 Kompas';
+          <div class="sub">${svgIc('heart', 11, col)} ${hp.toLocaleString()} / ${mx.toLocaleString()} · (${Math.round((p.x||0)/D.TILE)}, ${Math.round((p.y||0)/D.TILE)})</div>`;
+        const pin = document.createElement('button'); pin.className = 'btn btn-dark btn-sm'; pin.innerHTML = `${svgIc('compass', 12)} Kompas`;
         pin.onclick = () => { game.setCompass({ x: p.x, y: p.y, label: p.name || 'Pemain', color: '#38bdf8' }); closeAllModals(); };
         card.appendChild(pin); list.appendChild(card);
       });
@@ -1232,11 +1521,11 @@ function openModal(name) {
       const sts = game.getStructures();
       if (!sts.length) list.innerHTML = '<div class="item-card"><div class="sub">Belum ada bangunan istana.</div></div>';
       sts.slice(0, 40).forEach(s => {
-        const sp = D.STRUCT_TYPES[s.type] || { icon: '🏰', name: s.type };
+        const sp = D.STRUCT_TYPES[s.type] || { name: s.type };
         const card = document.createElement('div'); card.className = 'item-card';
-        card.innerHTML = `<div class="name">${sp.icon} ${sp.name}</div><div class="sub">(${Math.round(s.x/D.TILE)}, ${Math.round(s.y/D.TILE)})</div>`;
-        const pin = document.createElement('button'); pin.className = 'btn btn-dark btn-sm'; pin.textContent = '🎯 Kompas';
-        pin.onclick = () => { game.setCompass({ x: s.x, y: s.y, label: sp.name, color: '#5eead4' }); closeAllModals(); };
+        card.innerHTML = `<div class="name">${svgIc('castle', 13, '#5eead4')} ${escHtml(stripEmoji(sp.name))}</div><div class="sub">(${Math.round(s.x/D.TILE)}, ${Math.round(s.y/D.TILE)})</div>`;
+        const pin = document.createElement('button'); pin.className = 'btn btn-dark btn-sm'; pin.innerHTML = `${svgIc('compass', 12)} Kompas`;
+        pin.onclick = () => { game.setCompass({ x: s.x, y: s.y, label: stripEmoji(sp.name), color: '#5eead4' }); closeAllModals(); };
         card.appendChild(pin); list.appendChild(card);
       });
     }
@@ -1244,14 +1533,51 @@ function openModal(name) {
     body.appendChild(wrap);
   }
   else if (name === 'guide') {
-    $('m-title').textContent = '📖 Buku Panduan Item';
-    const list = document.createElement('div'); list.className = 'grid-list';
-    Object.values(D.ITEMS).forEach(it => { list.innerHTML += `<div class="item-card"><div class="name">${it.icon} ${it.name}</div><div class="sub">${D.itemStatText(it)}</div></div>`; });
-    body.appendChild(list);
+    $('m-title').innerHTML = `${svgIc('book', 16, '#5eead4')} <span>Panduan Petualang</span>`;
+    const gtabs = document.createElement('div'); gtabs.className = 'tabs';
+    [['controls','info','Kontrol & Tips'],['items','sword','Daftar Item'],['bosses','crown','51 Boss & Drop']].forEach(([k, ic, lbl]) => {
+      const b = document.createElement('button'); b.className = 'tab' + (selectedGuideTab === k ? ' active' : '');
+      b.innerHTML = `${svgIc(ic, 12)} ${lbl}`; b.onclick = () => { selectedGuideTab = k; openModal('guide'); }; gtabs.appendChild(b);
+    });
+    body.appendChild(gtabs);
+
+    if (selectedGuideTab === 'controls') {
+      body.innerHTML += `
+        <div class="guide-sec">
+          <h4>${svgIc('sliders', 14)} Kontrol Dasar (HP & Desktop)</h4>
+          <div><strong>Gerak:</strong> Joystick Kiri (HP) / <strong>WASD</strong> atau Panah (Desktop) · <strong>Putar Kamera:</strong> Geser layar / <strong>Q & E</strong></div>
+          <div><strong>Serang 3-Hit Combo & Tebang/Tambang:</strong> Tombol <strong>SERANG</strong> / <strong>Spasi</strong> · <strong>Dash:</strong> <strong>Shift</strong></div>
+          <div><strong>Bidik Skill Manual:</strong> Tahan & seret tombol <strong>SIHIR 1/2/3</strong> (HP) atau tahan <strong>1 / 2 / 3</strong> + arahkan mouse (Desktop). Ketuk cepat = auto-aim!</div>
+          <div><strong>Interaksi (NPC / Peti / Kuil / Altar Boss):</strong> Tombol <strong>AKSI</strong> / <strong>F</strong> · <strong>Ramuan:</strong> <strong>R</strong> · <strong>Peta:</strong> <strong>M</strong></div>
+        </div>
+        <div class="guide-sec">
+          <h4>${svgIc('wardrobe', 14)} Cara Mengumpulkan 380 Kostum Modular</h4>
+          <div>Kostum (Topi, Baju, Celana, Sepatu, Sayap/Jubah) <strong>100% terpisah dari Zirah/Perisai</strong> dan didapat dari: <strong>Kalahkan Boss (100%)</strong>, <strong>Buka Peti (100%)</strong>, <strong>Musuh Liar (25%)</strong>, serta <strong>Tebang Pohon / Tambang Batu / Panen Berry (24%)</strong> sesuai bioma tempat kamu berada!</div>
+        </div>
+        <div class="guide-sec">
+          <h4>${svgIc('crown', 14)} Cara Summon Boss & Dapat Jurus Khusus</h4>
+          <div>Buka <strong>Peta (M)</strong> → pilih Altar Boss → klik <strong>Kompas</strong> → dekati Altar lalu tekan <strong>AKSI (F)</strong>. Mengalahkan Boss menjamin <strong>100% Jurus Khusus Boss + Senjata Khusus + Kostum Bioma</strong>!</div>
+        </div>`;
+    } else if (selectedGuideTab === 'items') {
+      const list = document.createElement('div'); list.className = 'grid-list';
+      Object.values(D.ITEMS).forEach(it => {
+        list.innerHTML += `<div class="item-card"><div class="name">${svgIc(itemIconName(it), 13, it.color || '#5eead4')} ${escHtml(stripEmoji(it.name))}</div><div class="sub">${escHtml(stripEmoji(D.itemStatText(it)))}</div></div>`;
+      });
+      body.appendChild(list);
+    } else {
+      const list = document.createElement('div'); list.className = 'grid-list';
+      D.BOSS_ALTAR_SPECS.forEach(a => {
+        const sk = D.SPELLS[D.BOSS_SKILL_BY_TYPE[a.bossType]];
+        const wp = D.ITEMS[D.BOSS_WEAPON_DROP[a.bossType]];
+        list.innerHTML += `<div class="item-card"><div class="name" style="color:${a.color}">${svgIc('crown', 13, a.color)} ${escHtml(stripEmoji(a.name))}</div>
+          <div class="sub">Lv.${a.level} · (${a.tx}, ${a.ty})<br>Skill: ${escHtml(sk ? stripEmoji(sk.name) : '-')}<br>Senjata: ${escHtml(wp ? stripEmoji(wp.name) : '-')}</div></div>`;
+      });
+      body.appendChild(list);
+    }
   }
   else if (name === 'music') {
     const bs = game.getBgmState();
-    $('m-title').textContent = `🎵 Pilihan Musik & BGM (${game.BGM_CATALOG.length} Lagu)`;
+    $('m-title').innerHTML = `${svgIc('music', 16, '#5eead4')} <span>Pilihan Musik & BGM (${game.BGM_CATALOG.length} Lagu)</span>`;
     const topBox = document.createElement('div');
     topBox.className = 'item-card';
     topBox.style.marginBottom = '12px';
@@ -1260,130 +1586,120 @@ function openModal(name) {
     topBox.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
         <div>
-          <div class="name" style="color:#5eead4;">Sedang Diputar: ${curMeta.name}</div>
-          <div class="sub">Mode: <strong>${bs.mode === 'auto' ? '🔀 Otomatis sesuai Tempat & Boss' : '🔒 Kunci 1 Lagu'}</strong> · Default: <strong>${defMeta.name}</strong></div>
+          <div class="name" style="color:#5eead4;">${svgIc('music', 13, '#5eead4')} Sedang Diputar: ${escHtml(stripEmoji(curMeta.name))}</div>
+          <div class="sub">Mode: <strong>${bs.mode === 'auto' ? 'Otomatis sesuai Tempat & Boss' : 'Kunci 1 Lagu'}</strong> · Default: <strong>${escHtml(stripEmoji(defMeta.name))}</strong></div>
         </div>
         <div class="row">
-          <button class="btn btn-sm ${bs.mode === 'auto' ? 'btn-gold' : 'btn-dark'}" id="mu-auto">🔀 Otomatis per Map & Boss</button>
-          <button class="btn btn-dark btn-sm" id="mu-mute">${bs.muted ? '🔇 Unmute' : '🔊 Mute'}</button>
+          <button class="btn btn-sm ${bs.mode === 'auto' ? 'btn-gold' : 'btn-dark'}" id="mu-auto">${svgIc('shuffle', 12)} Otomatis</button>
+          <button class="btn btn-dark btn-sm" id="mu-mute">${svgIc(bs.muted ? 'volumeOff' : 'volumeOn', 12)} ${bs.muted ? 'Unmute' : 'Mute'}</button>
         </div>
       </div>
       <label class="fld" style="margin-top:6px;">Volume Musik (${Math.round(bs.vol * 100)}%)</label>
       <input type="range" id="mu-vol" min="0" max="1" step="0.05" value="${bs.vol}" />`;
     body.appendChild(topBox);
 
-    $('mu-auto').onclick = () => { game.setBgmMode('auto'); toast('🔀 Mode Otomatis: musik berganti sesuai bioma & boss!'); openModal('music'); };
-    $('mu-mute').onclick = () => { game.setMuted(!bs.muted); toast(!bs.muted ? '🔇 Suara Dimatikan' : '🔊 Suara Aktif'); openModal('music'); };
+    $('mu-auto').onclick = () => { game.setBgmMode('auto'); toast('Mode Otomatis: musik berganti sesuai bioma & boss!'); openModal('music'); };
+    $('mu-mute').onclick = () => { game.setMuted(!bs.muted); toast(!bs.muted ? 'Suara dimatikan' : 'Suara diaktifkan'); openModal('music'); };
     $('mu-vol').oninput = (e) => { game.setBgmVolume(parseFloat(e.target.value)); };
 
-    const renderGroup = (title, items) => {
+    const renderGroup = (ic, title, items) => {
       const h = document.createElement('div');
-      h.style.cssText = 'font-weight:800;font-size:12.5px;color:#fde047;margin:10px 0 6px;';
-      h.textContent = title;
+      h.style.cssText = 'font-weight:800;font-size:12.5px;color:#fde047;margin:10px 0 6px;display:flex;align-items:center;gap:6px;';
+      h.innerHTML = `${svgIc(ic, 14, '#fde047')} ${title}`;
       body.appendChild(h);
       const list = document.createElement('div'); list.className = 'grid-list';
       items.forEach(t => {
-        const isDef = bs.defaultBgm === t.id;
-        const isLocked = bs.mode === t.id;
-        const isPlaying = bs.current === t.id;
+        const isDef = bs.defaultBgm === t.id, isLocked = bs.mode === t.id, isPlaying = bs.current === t.id;
         const card = document.createElement('div'); card.className = 'item-card';
         if (isPlaying) card.style.borderColor = '#5eead4';
-        card.innerHTML = `<div class="name">${t.name}${isPlaying ? ' 🔊' : ''}</div><div class="sub">${t.vibe}</div>`;
+        card.innerHTML = `<div class="name">${svgIc(isPlaying ? 'volumeOn' : 'music', 13, isPlaying ? '#5eead4' : '#94a3b8')} <span>${escHtml(stripEmoji(t.name))}</span></div><div class="sub">${escHtml(stripEmoji(t.vibe))}</div>`;
         const row = document.createElement('div'); row.className = 'row';
         const bDef = document.createElement('button');
-        bDef.className = 'btn btn-sm ' + (isDef ? 'btn-gold' : 'btn-dark');
-        bDef.style.flex = '1';
-        bDef.textContent = isDef ? '⭐ Default' : 'Set Default';
+        bDef.className = 'btn btn-sm ' + (isDef ? 'btn-gold' : 'btn-dark'); bDef.style.flex = '1';
+        bDef.innerHTML = isDef ? `${svgIc('star', 11)} Default` : 'Set Default';
         bDef.onclick = () => {
-          game.setDefaultBgm(t.id);
-          game.setBgmMode('auto');
+          game.setDefaultBgm(t.id); game.setBgmMode('auto');
           if ($('inp-bgm')) $('inp-bgm').value = t.id;
-          toast(`⭐ Default: ${t.name}`);
-          openModal('music');
+          toast(`Default: ${stripEmoji(t.name)}`); openModal('music');
         };
         const bPlay = document.createElement('button');
-        bPlay.className = 'btn btn-sm ' + (isLocked ? '' : 'btn-dark');
-        bPlay.style.flex = '1';
-        bPlay.textContent = isLocked ? '🔒 Diputar' : '▶️ Putar';
-        bPlay.onclick = () => {
-          game.setBgmMode(t.id);
-          toast(`🎵 Memutar terus: ${t.name}`);
-          openModal('music');
-        };
+        bPlay.className = 'btn btn-sm ' + (isLocked ? '' : 'btn-dark'); bPlay.style.flex = '1';
+        bPlay.innerHTML = isLocked ? `${svgIc('lock', 11)} Diputar` : `${svgIc('play', 11)} Putar`;
+        bPlay.onclick = () => { game.setBgmMode(t.id); toast(`Memutar terus: ${stripEmoji(t.name)}`); openModal('music'); };
         row.appendChild(bDef); row.appendChild(bPlay);
         card.appendChild(row); list.appendChild(card);
       });
       body.appendChild(list);
     };
-    renderGroup('🗺️ Lagu per Bioma & Tempat (Otomatis Berganti saat Jelajah)', game.BGM_CATALOG.filter(t => t.group === 'biome'));
-    renderGroup('👑 Lagu Boss per Daerah & Pilihan Tempur', game.BGM_CATALOG.filter(t => t.group === 'boss'));
+    renderGroup('map', 'Lagu per Bioma & Tempat (Otomatis Berganti saat Jelajah)', game.BGM_CATALOG.filter(t => t.group === 'biome'));
+    renderGroup('crown', 'Lagu Boss per Daerah & Pilihan Tempur', game.BGM_CATALOG.filter(t => t.group === 'boss'));
   }
   else if (name === 'pause') {
     const bs = game.getBgmState();
-    $('m-title').textContent = '⏸️ Pengaturan & Grafis';
-    const defOpts = game.BGM_CATALOG.map(t => `<option value="${t.id}">${t.name}</option>`).join('');
-    const modeOpts = `<option value="auto">🔀 Otomatis (Musik Default + Boss/Bioma)</option>` + defOpts;
+    $('m-title').innerHTML = `${svgIc('pause', 15, '#5eead4')} <span>Pengaturan & Grafis</span>`;
+    const defOpts = game.BGM_CATALOG.map(t => `<option value="${t.id}">${escHtml(stripEmoji(t.name))}</option>`).join('');
+    const modeOpts = `<option value="auto">Otomatis (Sesuai Tempat & Boss)</option>` + defOpts;
     body.innerHTML = `
       <label class="fld">Kualitas Grafis (Smooth & Hemat RAM)</label>
-      <select id="p-gfx"><option value="ultra">⚡ Turbo 60 FPS (Super Ringan · Auto-Scale)</option><option value="low">Hemat (HP Kentang · Auto-Scale)</option><option value="med">Seimbang (Direkomendasikan · 60 FPS)</option><option value="high">Tinggi (Detail & Bayangan)</option></select>
+      <select id="p-gfx"><option value="ultra">Turbo 60 FPS (Super Ringan · Auto-Scale)</option><option value="low">Hemat (HP · Auto-Scale)</option><option value="med">Seimbang (Direkomendasikan · 60 FPS)</option><option value="high">Tinggi (Detail & Bayangan)</option></select>
       <label class="fld">Zoom Kamera 3D</label>
       <input type="range" id="p-zoom" min="0.65" max="1.55" step="0.05" value="${localStorage.getItem('verdantia3d_zoom_v1') || 1}" />
-      <label class="fld">⭐ Musik Default (Saat Jelajah Normal)</label>
+      <label class="fld">Musik Default (Saat Jelajah Normal)</label>
       <select id="p-defbgm">${defOpts}</select>
-      <label class="fld">🎵 Mode Pemutaran Musik (BGM)</label>
+      <label class="fld">Mode Pemutaran Musik (BGM)</label>
       <select id="p-bgm">${modeOpts}</select>
       <label class="fld">Volume Musik (${Math.round(bs.vol * 100)}%)</label>
       <input type="range" id="p-vol" min="0" max="1" step="0.05" value="${bs.vol}" />
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
-        <button class="btn" id="p-save">💾 Simpan</button>
-        <button class="btn btn-gold" id="p-music">🎵 Daftar ${game.BGM_CATALOG.length} Lagu</button>
-        <button class="btn btn-pwa" id="p-install" style="${isRunningStandalone() ? 'display:none' : ''}">📲 Download App (PWA)</button>
-        <button class="btn btn-dark" id="p-layout">🎛️ Atur Tombol</button>
-        <button class="btn btn-dark" id="p-mute">${bs.muted ? '🔇 Unmute' : '🔊 Mute'}</button>
-        <a class="btn btn-dark" style="text-decoration:none" href="/game3d/refs/" target="_blank">🖼️ Referensi 3D</a>
-        <a class="btn btn-gold" style="text-decoration:none" href="/game/">↩ Versi 2D</a>
+      <div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:13px;">
+        <button class="btn btn-sm" id="p-save">${svgIc('save', 13)} Simpan</button>
+        <button class="btn btn-gold btn-sm" id="p-music">${svgIc('music', 13)} Daftar ${game.BGM_CATALOG.length} Lagu</button>
+        <button class="btn btn-pwa btn-sm" id="p-install" style="${isRunningStandalone() ? 'display:none' : ''}">${svgIc('download', 13)} Download App</button>
+        <button class="btn btn-dark btn-sm" id="p-layout">${svgIc('sliders', 13)} Atur Tombol</button>
+        <button class="btn btn-dark btn-sm" id="p-mute">${svgIc(bs.muted ? 'volumeOff' : 'volumeOn', 13)} ${bs.muted ? 'Unmute' : 'Mute'}</button>
+        <a class="btn btn-dark btn-sm" style="text-decoration:none" href="/game3d/refs/" target="_blank">${svgIc('image', 13)} Referensi 3D</a>
+        <a class="btn btn-gold btn-sm" style="text-decoration:none" href="/game/">${svgIc('back', 13)} Versi 2D</a>
       </div>`;
     $('p-gfx').value = localStorage.getItem('verdantia3d_gfx_v1') || 'med';
     $('p-defbgm').value = bs.defaultBgm;
     $('p-bgm').value = bs.mode;
     $('p-gfx').onchange = (e) => { game.setGfxPreset(e.target.value); toast('Grafis diperbarui!'); };
     $('p-zoom').oninput = (e) => game.setZoom(parseFloat(e.target.value));
-    $('p-defbgm').onchange = (e) => { game.setDefaultBgm(e.target.value); if ($('inp-bgm')) $('inp-bgm').value = e.target.value; toast('⭐ Musik Default diperbarui!'); };
-    $('p-bgm').onchange = (e) => { game.setBgmMode(e.target.value); toast('🎵 Musik diperbarui!'); };
+    $('p-defbgm').onchange = (e) => { game.setDefaultBgm(e.target.value); if ($('inp-bgm')) $('inp-bgm').value = e.target.value; toast('Musik Default diperbarui!'); };
+    $('p-bgm').onchange = (e) => { game.setBgmMode(e.target.value); toast('Musik diperbarui!'); };
     $('p-vol').oninput = (e) => game.setBgmVolume(parseFloat(e.target.value));
-    $('p-save').onclick = () => { game.saveProgress(true); toast('💾 Disimpan!'); };
+    $('p-save').onclick = () => { game.saveProgress(true); toast('Progres disimpan!'); };
     $('p-music').onclick = () => openModal('music');
     $('p-install').onclick = () => triggerPwaInstall();
     $('p-layout').onclick = () => { closeAllModals(); toggleLayoutEditor(true); };
-    $('p-mute').onclick = () => { const nxt = !game.getBgmState().muted; game.setMuted(nxt); toast(nxt ? '🔇 Mute' : '🔊 Suara Aktif'); openModal('pause'); };
+    $('p-mute').onclick = () => { const nxt = !game.getBgmState().muted; game.setMuted(nxt); toast(nxt ? 'Suara dimatikan' : 'Suara diaktifkan'); openModal('pause'); };
   }
   else if (name === 'pwa_help') {
-    $('m-title').textContent = '📲 Install Verdantia 3D (PWA)';
+    $('m-title').innerHTML = `${svgIc('download', 16, '#10b981')} <span>Install Verdantia 3D (PWA)</span>`;
     const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
     body.innerHTML = `
       <div class="item-card" style="gap:9px;font-size:13px;line-height:1.5;">
         <div class="name" style="color:#5eead4;">Pasang Verdantia 3D seperti Aplikasi Native (Full-Screen)</div>
         ${isIOS
-          ? `<div>1. Ketuk ikon <strong>Bagikan (Share ⬆️)</strong> di bagian bawah/atas Safari.<br>2. Pilih <strong>"Tambah ke Layar Utama" (Add to Home Screen)</strong>.<br>3. Ketuk <strong>Tambah</strong> — ikon Verdantia 3D langsung muncul di layar utama!</div>`
+          ? `<div>1. Ketuk ikon <strong>Bagikan (Share)</strong> di bagian bawah/atas Safari.<br>2. Pilih <strong>"Tambah ke Layar Utama" (Add to Home Screen)</strong>.<br>3. Ketuk <strong>Tambah</strong> — ikon Verdantia 3D langsung muncul di layar utama!</div>`
           : isMobile
-            ? `<div>1. Ketuk menu browser <strong>⋮</strong> (pojok kanan atas Chrome/Edge).<br>2. Pilih <strong>"Install app"</strong> atau <strong>"Tambahkan ke layar utama"</strong>.<br>3. Ketuk <strong>Install</strong> untuk membuka layar penuh tanpa address bar.</div>`
-            : `<div>1. Klik ikon <strong>Install (⊕ / 💻↓)</strong> di sisi kanan address bar Chrome/Edge.<br>2. Atau buka menu <strong>⋮ → Cast, save, and share → Install Verdantia 3D</strong>.<br>3. Aplikasi langsung berjalan di jendela tersendiri.</div>`
+            ? `<div>1. Ketuk menu browser (pojok kanan atas Chrome/Edge).<br>2. Pilih <strong>"Install app"</strong> atau <strong>"Tambahkan ke layar utama"</strong>.<br>3. Ketuk <strong>Install</strong> untuk membuka layar penuh tanpa address bar.</div>`
+            : `<div>1. Klik ikon <strong>Install</strong> di sisi kanan address bar Chrome/Edge.<br>2. Atau buka menu browser → <strong>Install Verdantia 3D</strong>.<br>3. Aplikasi langsung berjalan di jendela tersendiri.</div>`
         }
-        <div class="sub">💡 Tips: Jika baru saja menutup popup install browser, muat ulang halaman sekali agar tombol install otomatis aktif kembali.</div>
+        <div class="sub">Tips: Jika baru saja menutup popup install browser, muat ulang halaman sekali agar tombol install otomatis aktif kembali.</div>
       </div>`;
   }
   else if (name === 'dev' && game.isDevAccount()) {
-    $('m-title').textContent = '🛠️ Developer Panel (@bisma)';
+    $('m-title').innerHTML = `${svgIc('wrench', 16, '#fde047')} <span>Developer Panel (@bisma)</span>`;
     const dv = game.getDev();
     body.innerHTML = `
       <div class="row" style="flex-wrap:wrap;margin-bottom:10px;">
-        <button class="btn btn-gold btn-sm" id="dv-costumes">👗 Buka ${D.COSTUME_ORDER.length} Kostum</button>
-        <button class="btn btn-gold btn-sm" id="dv-mounts">🐴 Buka 3 Mount</button>
-        <button class="btn btn-sm" id="dv-spells">👑 Buka Semua Jurus</button>
-        <button class="btn btn-sm" id="dv-coins">+50K Koin</button>
-        <button class="btn btn-sm" id="dv-god">${dv.god ? '✅' : '☐'} God Mode</button>
-        <button class="btn btn-sm" id="dv-nocd">${dv.noCd ? '✅' : '☐'} No CD</button>
+        <button class="btn btn-gold btn-sm" id="dv-costumes">${svgIc('wardrobe', 12)} Buka ${D.COSTUME_ORDER.length} Kostum</button>
+        <button class="btn btn-gold btn-sm" id="dv-mounts">${svgIc('mount', 12)} Buka 3 Mount</button>
+        <button class="btn btn-sm" id="dv-spells">${svgIc('crown', 12)} Semua Jurus</button>
+        <button class="btn btn-sm" id="dv-coins">${svgIc('coin', 12)} +50K Koin</button>
+        <button class="btn btn-sm ${dv.god ? 'btn-gold' : 'btn-dark'}" id="dv-god">${svgIc('shield', 12)} God Mode</button>
+        <button class="btn btn-sm ${dv.noCd ? 'btn-gold' : 'btn-dark'}" id="dv-nocd">${svgIc('bolt', 12)} No CD</button>
       </div>
       <label class="fld">Level Karakter</label>
       <div class="row"><input type="number" id="dv-lvl" value="${gs.level}" min="1" max="9999" /><button class="btn btn-sm" id="dv-lset">Set</button></div>
@@ -1396,8 +1712,9 @@ function openModal(name) {
     $('dv-god').onclick = () => { dv.god = !dv.god; openModal('dev'); };
     $('dv-nocd').onclick = () => { dv.noCd = !dv.noCd; openModal('dev'); };
     $('dv-lset').onclick = () => { gs.level = Math.max(1, parseInt($('dv-lvl').value) || 1); game.saveProgress(true); toast(`Level diset ke ${gs.level}`); };
-    [['🏘️ Desa',80.5,82.6],['🌲 Hutan',35,35],['💧 Danau',34,122],['🏜️ Gurun',120,120],['🌋 Vulkanik',130,28],['❄️ Tundra',22,42],['☠️ Rawa',80,140],['🌌 Astral',132,132],['🏝️ Bali (Pura)',196,84],['🌸 Sakura',80,186],['💎 Kristal',196,196],['🌊 Bawah Laut',274,108],['🌌 Galaksi',110,276],['🐉 Istana Naga',284,284]].forEach(([lbl, tx, ty]) => {
-      const b = document.createElement('button'); b.className = 'btn btn-dark btn-sm'; b.textContent = lbl;
+    [['Desa','castle',80.5,82.6],['Hutan','tree',35,35],['Danau','wave',34,122],['Gurun','sun',120,120],['Vulkanik','flame',130,28],['Tundra','ice',22,42],['Rawa','poison',80,140],['Astral','moon',132,132],['Bali (Pura)','sun',196,84],['Sakura','flower',80,186],['Kristal','crystal',196,196],['Bawah Laut','wave',274,108],['Galaksi','moon',110,276],['Istana Naga','flame',284,284]].forEach(([lbl, ic, tx, ty]) => {
+      const b = document.createElement('button'); b.className = 'btn btn-dark btn-sm';
+      b.innerHTML = `${svgIc(ic, 12)} ${lbl}`;
       b.onclick = () => { game.teleport(tx * D.TILE, ty * D.TILE); closeAllModals(); }; $('dv-tp').appendChild(b);
     });
   }
@@ -1417,19 +1734,19 @@ function isRunningStandalone() {
 function updateInstallButtons() {
   const show = !isRunningStandalone();
   const lb = $('btn-install-lobby');
-  if (lb) lb.style.display = show ? 'block' : 'none';
+  if (lb) lb.style.display = show ? 'inline-flex' : 'none';
   const pb = $('p-install');
-  if (pb) pb.style.display = show ? 'inline-block' : 'none';
+  if (pb) pb.style.display = show ? 'inline-flex' : 'none';
 }
 async function triggerPwaInstall() {
-  if (isRunningStandalone()) { toast('✅ Verdantia 3D sudah terpasang!'); return; }
+  if (isRunningStandalone()) { toast('Verdantia 3D sudah terpasang!'); return; }
   if (deferredInstallPrompt) {
     try {
       deferredInstallPrompt.prompt();
       const res = await deferredInstallPrompt.userChoice;
       deferredInstallPrompt = null;
       if (res && res.outcome === 'accepted') {
-        toast('🎉 Verdantia 3D sedang dipasang!');
+        toast('Verdantia 3D sedang dipasang!');
         updateInstallButtons();
       } else {
         toast('Install dibatalkan.');
@@ -1447,7 +1764,7 @@ window.addEventListener('beforeinstallprompt', (e) => {
 window.addEventListener('appinstalled', () => {
   deferredInstallPrompt = null;
   updateInstallButtons();
-  toast('🎉 Verdantia 3D berhasil dipasang sebagai App!');
+  toast('Verdantia 3D berhasil dipasang sebagai App!');
 });
 $('btn-install-lobby').onclick = () => triggerPwaInstall();
 updateInstallButtons();

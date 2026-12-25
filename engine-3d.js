@@ -67,10 +67,10 @@ const BIOME_SKY = {
 
 const MAP_BIOME_LABELS = [
   ['Desa', 80, 80, '#fef08a'], ['Hutan', 42, 42, '#86efac'], ['Danau', 36, 122, '#7dd3fc'],
-  ['Gurun', 120, 120, '#fde68a'], ['Vulkanik', 126, 36, '#fb923c'], ['❄️ Tundra', 22, 44, '#e0f2fe'],
-  ['☠️ Rawa', 80, 138, '#a3e635'], ['🌌 Astral', 132, 134, '#d8b4fe'], ['🏝️ Bali', 196, 84, '#5eead4'],
-  ['🌸 Sakura', 80, 192, '#fbcfe8'], ['💎 Kristal', 192, 192, '#7dd3fc'],
-  ['🌊 Laut', 278, 108, '#22d3ee'], ['🌌 Galaksi', 102, 278, '#c084fc'], ['🐉 Naga', 278, 278, '#fb923c'],
+  ['Gurun', 120, 120, '#fde68a'], ['Vulkanik', 126, 36, '#fb923c'], ['Tundra', 22, 44, '#e0f2fe'],
+  ['Rawa', 80, 138, '#a3e635'], ['Astral', 132, 134, '#d8b4fe'], ['Bali', 196, 84, '#5eead4'],
+  ['Sakura', 80, 192, '#fbcfe8'], ['Kristal', 192, 192, '#7dd3fc'],
+  ['Laut', 278, 108, '#22d3ee'], ['Galaksi', 102, 278, '#c084fc'], ['Naga', 278, 278, '#fb923c'],
 ];
 
 const apiBase = () => (location.pathname.startsWith('/game3d') ? '/game3d/api' : '/api');
@@ -1324,7 +1324,7 @@ export function startVerdantia3D(ui) {
         fxCtx.strokeStyle = compassTarget.color || '#fde047'; fxCtx.lineWidth = 1.5; fxCtx.stroke();
         fxCtx.fillStyle = compassTarget.color || '#fde047';
         fxCtx.font = '800 12px system-ui';
-        fxCtx.fillText(`🎯 ${compassTarget.label} · ${dTiles}m`, cx + 8, cy + 4);
+        fxCtx.fillText(`${compassTarget.label} · ${dTiles}m`, cx + 8, cy + 4);
         fxCtx.translate(cx - 88, cy);
         fxCtx.rotate(-relAng + Math.PI);
         fxCtx.beginPath(); fxCtx.moveTo(0, -7); fxCtx.lineTo(5, 6); fxCtx.lineTo(0, 3); fxCtx.lineTo(-5, 6); fxCtx.closePath(); fxCtx.fill();
@@ -3092,6 +3092,7 @@ export function startVerdantia3D(ui) {
   const keys = new Set();
   const joy = { active: false, dx: 0, dy: 0 };
   let camDragPid = null, lastDragX = 0, lastDragY = 0;
+  let showcaseMode = false, showcaseYaw = 0;
   let keyAimSlot = -1, keyAimStartT = 0, lastMouseX = window.innerWidth / 2, lastMouseY = window.innerHeight / 2;
 
   function updateDesktopKeyAim() {
@@ -3185,8 +3186,12 @@ export function startVerdantia3D(ui) {
       }
     }
     if (camDragPid !== e.pointerId) return;
-    camYaw -= (e.clientX - lastDragX) * 0.0062;
-    camPitch = clamp(camPitch + (e.clientY - lastDragY) * 0.0042, 0.3, 1.2);
+    if (showcaseMode) {
+      showcaseYaw -= (e.clientX - lastDragX) * 0.009;
+    } else {
+      camYaw -= (e.clientX - lastDragX) * 0.0062;
+      camPitch = clamp(camPitch + (e.clientY - lastDragY) * 0.0042, 0.3, 1.2);
+    }
     lastDragX = e.clientX; lastDragY = e.clientY;
   });
   const endCamDrag = (e) => { if (camDragPid === e.pointerId) camDragPid = null; };
@@ -4212,21 +4217,37 @@ export function startVerdantia3D(ui) {
     }
 
     const px = toX3(player.x), pz = toZ3(player.y);
-    const camDist = 17.5 / viewZoom;
-    const hDist = Math.cos(camPitch) * camDist, vDist = Math.sin(camPitch) * camDist;
-    const sx = camShake > 0 ? (Math.random() - 0.5) * camShake * 1.4 : 0;
-    const sz = camShake > 0 ? (Math.random() - 0.5) * camShake * 1.4 : 0;
-    camShake = Math.max(0, camShake - dt * 1.6);
-    const camX = px + Math.sin(camYaw) * hDist + sx;
-    const camZ = pz + Math.cos(camYaw) * hDist + sz;
-    const camGround = Math.max(
-      getTerrainHeight(fromX3(camX), fromZ3(camZ)),
-      getTerrainHeight(fromX3((px + camX) * 0.5), fromZ3((pz + camZ) * 0.5)),
-      -0.15
-    );
-    const camY = Math.max(heroBaseH + vDist + 1.45, camGround + 1.05);
-    camera.position.set(camX, camY, camZ);
-    camera.lookAt(px, heroBaseH + 1.38, pz);
+    if (showcaseMode) {
+      // Live 3D Showcase Camera: zooms close in front of Hero so player sees real 3D wings/costumes/weapons!
+      const isMobile = window.innerWidth < 760;
+      const dist3 = isMobile ? 4.8 : 4.5;
+      const yaw = showcaseYaw;
+      const cx = px + Math.sin(yaw) * dist3;
+      const cz = pz + Math.cos(yaw) * dist3;
+      const cy = heroBaseH + (isMobile ? 1.85 : 1.55);
+      // Offset lookAt so Hero sits cleanly in the open half beside/above the docked Wardrobe/Bag sheet!
+      const rgtX = Math.cos(yaw), rgtZ = -Math.sin(yaw);
+      const sideShift = isMobile ? 0 : 1.05;
+      const vertShift = isMobile ? -0.58 : 0;
+      camera.position.lerp(_v3.set(cx + rgtX * sideShift, cy, cz + rgtZ * sideShift), Math.min(1, dt * 8));
+      camera.lookAt(px + rgtX * sideShift, heroBaseH + 1.18 + vertShift, pz + rgtZ * sideShift);
+    } else {
+      const camDist = 17.5 / viewZoom;
+      const hDist = Math.cos(camPitch) * camDist, vDist = Math.sin(camPitch) * camDist;
+      const sx = camShake > 0 ? (Math.random() - 0.5) * camShake * 1.4 : 0;
+      const sz = camShake > 0 ? (Math.random() - 0.5) * camShake * 1.4 : 0;
+      camShake = Math.max(0, camShake - dt * 1.6);
+      const camX = px + Math.sin(camYaw) * hDist + sx;
+      const camZ = pz + Math.cos(camYaw) * hDist + sz;
+      const camGround = Math.max(
+        getTerrainHeight(fromX3(camX), fromZ3(camZ)),
+        getTerrainHeight(fromX3((px + camX) * 0.5), fromZ3((pz + camZ) * 0.5)),
+        -0.15
+      );
+      const camY = Math.max(heroBaseH + vDist + 1.45, camGround + 1.05);
+      camera.position.set(camX, camY, camZ);
+      camera.lookAt(px, heroBaseH + 1.38, pz);
+    }
     if (gfx.shadows) { sunLight.position.set(px + 20, heroBaseH + 36, pz + 16); sunLight.target.position.set(px, heroBaseH, pz); }
   }
 
@@ -4238,13 +4259,17 @@ export function startVerdantia3D(ui) {
       chestVisuals.some(c => !c.data.opened && dist(player.x, player.y, c.data.x, c.data.y) < 145) ||
       shrineVisuals.some(s => !gs.shrines[s.data.id] && dist(player.x, player.y, s.data.x, s.data.y) < 185) ||
       altarVisuals.some(a => dist(player.x, player.y, a.data.x, a.data.y) < 195);
+    const wsState = wsReady() ? 'online' : (ws && ws.readyState === WebSocket.CONNECTING ? 'connecting' : 'offline');
     return {
       name: gs.name, level: gs.level, xp: gs.xp, xpNeed: st.xpNeed,
       hp: Math.round(player.hp), maxHp: st.maxHp, stamina: Math.round(player.stamina), maxStamina: player.maxStamina,
+      oxygen: Math.round(player.oxygen), swimming: !!player.swimming,
+      poisonTimer: player.poisonTimer || 0, slowTimer: player.slowTimer || 0,
+      shieldTimer: player.shieldTimer || 0, shieldHp: Math.round(player.shieldHp || 0), orbitTimer: player.orbitTimer || 0,
       coins: gs.coins, ore: gs.ore, wood: gs.wood || 0, potions: gs.potions, elixirs: gs.elixirs || 0, biome: BIOME_NAMES[currentBiome] || currentBiome,
       mount: gs.activeMount ? MOUNTS[gs.activeMount] : null,
       skillCds: [...player.skillCds], spellSlots: [...gs.spellSlots], healCd: player.healCd,
-      online: onlineCount, fps: fpsVal, gfxKey,
+      online: onlineCount, wsState, muted: audio.muted, fps: fpsVal, gfxKey,
       peersList: getAllPeersList(),
       nearBoss: nearBoss ? (() => {
         const skId = BOSS_SKILL_BY_TYPE[nearBoss.type] || nearBoss.spec.dropSkill;
@@ -4254,8 +4279,8 @@ export function startVerdantia3D(ui) {
           hp: Math.max(0, nearBoss.hp), maxHp: nearBoss.maxHp,
           enraged: !!nearBoss.enraged,
           castLabel: nearBoss.castLabelTimer > 0 ? nearBoss.castLabel : '',
-          dropSkill: skId && SPELLS[skId] ? `${SPELLS[skId].icon} ${SPELLS[skId].name}` : '',
-          dropWeapon: wId && ITEMS[wId] ? `${ITEMS[wId].icon} ${ITEMS[wId].name}` : '',
+          dropSkill: skId && SPELLS[skId] ? SPELLS[skId].name : '',
+          dropWeapon: wId && ITEMS[wId] ? ITEMS[wId].name : '',
         };
       })() : null,
       canInteract, isDev: isDevAccount(), stats: st,
@@ -4288,6 +4313,26 @@ export function startVerdantia3D(ui) {
       connectWs(room); saveProgress(!!authToken);
     },
     setPaused: (v) => { paused = v; },
+    setShowcaseMode: (on) => {
+      showcaseMode = !!on;
+      if (showcaseMode) showcaseYaw = player.yaw;
+    },
+    rotateShowcase: (delta) => { showcaseYaw += delta; },
+    sellItem: (id) => {
+      const qty = (gs.bag && gs.bag[id]) || 0;
+      const it = getItem(id, gs.customItems);
+      if (!it || qty <= 0) return false;
+      const isEq = gs.weaponId === id || gs.armorId === id || gs.shieldId === id || gs.accessoryId === id;
+      if (isEq && qty <= 1) { ui.toast('Tidak bisa menjual perlengkapan yang sedang dipakai!'); return false; }
+      const price = Math.max(10, Math.round(it.sell || ((it.atk || 0) * 1.5 + (it.def || 0) * 2 + (it.hp || 0) * 0.25 + 15)));
+      gs.bag[id] = qty - 1;
+      if (gs.bag[id] <= 0) delete gs.bag[id];
+      gs.coins = (gs.coins || 0) + price;
+      audio.playSfx('coin', 0.52, 0.06);
+      saveProgress(true);
+      ui.toast(`Terjual ${it.name} (+${price} Koin)`);
+      return price;
+    },
     setJoy: (active, dx, dy) => { joy.active = active; joy.dx = dx; joy.dy = dy; },
     doAttack, doDash, doPotion, doInteract, castSkillSlot, setSkillAim, releaseSkillAim, clearSkillAim, summonAlly, toggleBuildMode,
     setBuildType: (t) => { buildType = t; },

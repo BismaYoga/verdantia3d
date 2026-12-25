@@ -5,8 +5,18 @@
 > **3D Reference Gallery:** `https://bisma1821.tail5d542c.ts.net/game3d/refs/`  
 > **Directory:** `/root/verdantia-3d/` *(100% terpisah dari `/root/openworld-game/` / `/game`)*  
 > **Port:** `127.0.0.1:8094` (`verdantia-3d.service`)  
-> **PWA Cache:** `verdantia3d-pwa-v25`  
+> **PWA Cache:** `verdantia3d-pwa-v26`  
 > **Last Updated:** `2026-12-25` (UTC)
+
+## Pembaruan v26 (`2026-12-25`, `fd431ff1-efda-406b-b5ac-584cbe4b3688`)
+1. **100% Ikon SVG Vektor RPG (0 Emoji Mentah di Seluruh UI) (`index.html`, `engine-3d.js`):**
+   - Membangun sistem **68 ikon SVG vektor RPG kustom (`SVG_PATHS` + `svgIc`)** menggantikan seluruh emoji mentah OS di Lobby, HUD, tombol aksi (`SERANG/DASH/SIHIR 1-3/RAMUAN/AKSI`), Drawer, Minimap, Toast, Banner Bioma/Boss, serta semua Modal (`Kostum`, `Tas`, `Jurus`, `Toko`, `Tempa`, `Mount`, `Summon`, `Peta`, `Panduan`, `Musik`, `Pengaturan`, `Dev`) — terverifikasi `0` emoji mentah di `index.html`.
+2. **Perombakan UI/UX Menyeluruh (5 Peningkatan Utama) (`index.html`, `engine-3d.js`):**
+   - **Mode Kamera "3D Live Showcase" di `Kostum` & `Tas`:** otomatis men-dock panel ke samping (desktop) / bawah (HP) dan men-zoom kamera 3D langsung ke depan Hero sehingga pemain bisa melihat **sayap mengepak, topi, kostum, senjata & perisai 3D aslinya secara langsung** + geser layar 360° untuk memutar karakter (atau tombol `Putar` / `Penuh`).
+   - **HUD Status Lengkap & Responsif HP:** angka pasti **`HP / MaxHP`** di dalam bar darah, **bar Oksigen otomatis** saat berenang (berkedip merah saat `< 30%`), **badge Buff/Debuff aktif** (`Racun`, `Slow`, `Perisai Suci`, `Orbit Blades`), titik status **Koneksi Multiplayer** (hijau/kuning/abu), tombol **Mute Cepat** di HUD atas, `@media` responsif untuk layar HP sempit, serta `#toast` anti-tabrak `#boss-bar`.
+   - **`Tas` dengan Tab Kategori + Perbandingan Stat (`+ATK/-ATK`) + Tombol `Jual` (`sellItem`):** filter `Semua / Senjata / Zirah / Perisai / Aksesori`, diff warna hijau/merah dibanding perlengkapan aktif, dan tombol jual gear lama menjadi Koin.
+   - **Lobby Ringkas Tanpa Scroll:** input nama + warna jubah sejajar & `Opsi Lanjutan (Room, Grafis, Musik)` dalam panel lipat `<details>` sehingga tombol **`MULAI PETUALANGAN 3D`** & **`Download App (PWA)`** langsung terlihat.
+   - **`Panduan` 3 Tab:** `Kontrol & Tips`, `Daftar Item`, & `51 Boss & Drop`. Cache PWA: **`verdantia3d-pwa-v26`**.
 
 ## Pembaruan v25 (`2026-12-25`, `fd431ff1-efda-406b-b5ac-584cbe4b3688`)
 - **Audit & Perbaikan Menyeluruh 14 Bug (`models-3d.js`, `engine-3d.js`, `index.html`, `server.js`, `sw.js`):**
