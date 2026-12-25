@@ -5,8 +5,13 @@
 > **3D Reference Gallery:** `https://bisma1821.tail5d542c.ts.net/game3d/refs/`  
 > **Directory:** `/root/verdantia-3d/` *(100% terpisah dari `/root/openworld-game/` / `/game`)*  
 > **Port:** `127.0.0.1:8094` (`verdantia-3d.service`)  
-> **PWA Cache:** `verdantia3d-pwa-v32`  
+> **PWA Cache:** `verdantia3d-pwa-v34`  
 > **Last Updated:** `2026-12-25` (UTC)
+
+## Pembaruan v33–v34 (`2026-12-25`, `78e8d25e-4b87-4974-b2c0-d1f41c6dbd42`)
+- **Hotfix `v33` (`engine-3d.js`):** menghilangkan error TDZ `Cannot access 'HM_W' before initialization` saat memulai dengan Companion Pet aktif.
+- **Fix Rumput Terbang & Lily Pad Sungai (`v34`, `models-3d.js`, `engine-3d.js`):** menghapus rotasi `InstancedMesh.rotation.z` di titik pusat `(0,0,0)` yang membuat rumput jauh melayang ke langit; menggantinya dengan **GPU Vertex Wind Sway terjangkar di akar (`foliageWindUniform`, `position.y === 0` terkunci ke tanah)** sehingga hanya ujung rumput/pakis/padi yang melambai mengikuti gelombang angin tanpa pernah melayang, sekaligus menyesuaikan tinggi `lily_pad` ke `getWaterLevelAt()` sungai miring.
+- **Upgrade Pencahayaan & Bayangan Perbukitan 3D (`v34`, `engine-3d.js`):** menerapkan **3-Point Stylized Outdoor Lighting** — menyeimbangkan intensitas matahari (`1.42` siang agar puncak bukit tidak silau/overexposed), mengangkat `hemiLight` (`0.84`) + *ground bounce*, menambahkan **lampu pantul langit lawan arah (`fillLight`, shadowless 0 cost)** agar sisi belakang bukit tetap berdimensi & tidak gelap kusam, memperluas frustum bayangan bukit (`sCam = 36`, `far = 140`, `sunDist = 56`, `normalBias = 0.11`, elevasi min `0.48`), serta mengaktifkan `castShadow` pada mesh terrain agar perbukitan benar-benar melempar bayangan lembut ke lembah. Cache PWA: **`verdantia3d-pwa-v34`**.
 
 ## Pembaruan v32 (`2026-12-25`, `78e8d25e-4b87-4974-b2c0-d1f41c6dbd42`)
 1. **Terrain 3D Nyata (Dataran Tinggi, Bukit, Lembah, Gumuk Pasir & Terasering) + Auto-Flatten Pad (`game-data.js`, `engine-3d.js`):**

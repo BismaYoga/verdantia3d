@@ -2236,23 +2236,56 @@ export function getInstancedPropDefs() {
 }
 
 /* =========================================================
-   INSTANCED GROUND MICRO-FOLIAGE (Zero-lag lush biomes!)
+   INSTANCED GROUND MICRO-FOLIAGE (Root-anchored GPU Wind Sway!)
    ========================================================= */
+export const foliageWindUniform = { value: 0 };
+
+function makeWindFoliageMat(hex) {
+  const m = new THREE.MeshLambertMaterial({ color: new THREE.Color(hex), flatShading: true });
+  m.onBeforeCompile = (shader) => {
+    shader.uniforms.uWindTime = foliageWindUniform;
+    shader.vertexShader = 'uniform float uWindTime;\n' + shader.vertexShader;
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+      if (uWindTime > 0.0 && position.y > 0.01) {
+        float wPh = uWindTime * 2.2 + instanceMatrix[3][0] * 0.42 + instanceMatrix[3][2] * 0.34;
+        float bend = max(0.0, position.y);
+        transformed.x += sin(wPh) * 0.085 * bend;
+        transformed.z += cos(wPh * 0.85) * 0.055 * bend;
+      }
+      #endif`
+    );
+  };
+  return m;
+}
+
 export function getGroundFoliageDefs() {
-  // Crossed 3-blade stylized grass tuft (single shared geometry!)
+  // Base-anchored stylized grass, fern & rice geometries (y=0 at root -> NEVER floats!)
   const grassGeo = getGeo('gf_tuft', () => {
     const g = new THREE.ConeGeometry(0.28, 0.58, 5);
     g.translate(0, 0.29, 0);
     return g;
   });
+  const fernGeo = getGeo('gf_fern_b', () => {
+    const g = new THREE.ConeGeometry(0.52, 0.36, 6);
+    g.translate(0, 0.18, 0);
+    return g;
+  });
+  const riceGeo = getGeo('gf_rice_b', () => {
+    const g = new THREE.ConeGeometry(0.24, 0.72, 5);
+    g.translate(0, 0.36, 0);
+    return g;
+  });
   return {
-    grass_tuft:   { geo: grassGeo, mat: stdMat('#2eb85c', { flat: true, rough: 0.78 }) },
-    fern:         { geo: getGeo('gf_fern', () => new THREE.ConeGeometry(0.52, 0.36, 6)), mat: stdMat('#15803d', { flat: true, rough: 0.76 }), y: 0.18 },
-    rice_stalk:   { geo: getGeo('gf_rice', () => new THREE.ConeGeometry(0.24, 0.72, 5)), mat: stdMat('#a3e635', { flat: true, rough: 0.72 }), y: 0.36 },
+    grass_tuft:   { geo: grassGeo, mat: makeWindFoliageMat('#2eb85c'), y: 0 },
+    fern:         { geo: fernGeo, mat: makeWindFoliageMat('#15803d'), y: 0 },
+    rice_stalk:   { geo: riceGeo, mat: makeWindFoliageMat('#a3e635'), y: 0 },
     petal_pile:   { geo: getGeo('gf_pet', () => new THREE.CircleGeometry(0.36, 6)), mat: basicMat('#fbcfe8', { trans: true, op: 0.82, side: THREE.DoubleSide }), y: 0.05, rx: -Math.PI / 2 },
     pebble:       { geo: getGeo('gf_peb', () => new THREE.DodecahedronGeometry(0.22, 0)), mat: stdMat('#94a3b8', { flat: true, rough: 0.86 }), y: 0.1 },
     shell:        { geo: getGeo('gf_shl', () => new THREE.ConeGeometry(0.18, 0.28, 6)), mat: stdMat('#fef3c7', { rough: 0.45 }), y: 0.12, rx: 1.1 },
-    lily_pad:     { geo: getGeo('gf_lil', () => new THREE.CylinderGeometry(0.55, 0.55, 0.05, 10)), mat: stdMat('#16a34a', { rough: 0.65 }), y: -0.18 },
+    lily_pad:     { geo: getGeo('gf_lil', () => new THREE.CylinderGeometry(0.55, 0.55, 0.05, 10)), mat: stdMat('#16a34a', { rough: 0.65 }), y: 0.02 },
     astral_shroom:{ geo: getGeo('gf_msh', () => new THREE.ConeGeometry(0.32, 0.44, 7)), mat: stdMat('#c084fc', { emissive: '#a855f7', emInt: 0.9, rough: 0.3 }), y: 0.32 },
   };
 }

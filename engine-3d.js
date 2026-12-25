@@ -3,7 +3,7 @@ import * as D from './game-data.js';
 import {
   stdMat, basicMat, getGeo, freezeStatic, getWaterTex, getTerrainTex, getGlowTex, createGlowSprite,
   createHeroModel, disposeHeroModel, createNpcModel, createMountModel, createEnemyModel, createPetModel,
-  createLandmarkModel, getInstancedPropDefs, getGroundFoliageDefs,
+  createLandmarkModel, getInstancedPropDefs, getGroundFoliageDefs, foliageWindUniform,
   createHouseModel, createVillageCenterModel, createVillageSupportProp,
   createArchedBridgeModel, createWaterfallModel,
   createShrineModel, createChestModel, createAltarModel, createCampfireModel,
@@ -520,19 +520,23 @@ export function startVerdantia3D(ui) {
   const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.5, gfx.far);
   let camYaw = 0, camPitch = 0.72, camShake = 0;
 
-  const hemiLight = new THREE.HemisphereLight(0xbde0ff, 0x3b5f32, 0.58);
+  const hemiLight = new THREE.HemisphereLight(0xcbe8ff, 0x4b7444, 0.82);
   scene.add(hemiLight);
-  const sunLight = new THREE.DirectionalLight(0xfff7dc, 1.78);
-  sunLight.position.set(24, 30, 18);
-  sunLight.shadow.camera.near = 4;
-  sunLight.shadow.camera.far = 94;
-  const sCam = 24;
+  const sunLight = new THREE.DirectionalLight(0xfff7dc, 1.42);
+  sunLight.position.set(30, 42, 22);
+  sunLight.shadow.camera.near = 6;
+  sunLight.shadow.camera.far = 140;
+  const sCam = 36;
   sunLight.shadow.camera.left = -sCam; sunLight.shadow.camera.right = sCam;
   sunLight.shadow.camera.top = sCam; sunLight.shadow.camera.bottom = -sCam;
-  sunLight.shadow.bias = -0.0004;
-  sunLight.shadow.normalBias = 0.045;
+  sunLight.shadow.bias = -0.0008;
+  sunLight.shadow.normalBias = 0.11;
   scene.add(sunLight, sunLight.target);
-  let sunDirX = 0.56, sunDirY = 0.72, sunDirZ = 0.40;
+  // Soft opposite-horizon sky bounce light (shadowless = 0 GPU cost!) so shaded backs of hills stay rich & readable!
+  const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.36);
+  fillLight.position.set(-24, 18, -20);
+  scene.add(fillLight);
+  let sunDirX = 0.54, sunDirY = 0.76, sunDirZ = 0.36;
 
   let lastChunkKey = '';
   let dynDprScale = 1.0;
@@ -578,6 +582,7 @@ export function startVerdantia3D(ui) {
       for (const [k, ch] of loadedChunks) {
         chunkGroup.remove(ch.group);
         if (ch.terrainGeo) ch.terrainGeo.dispose();
+        if (ch.riverGeo) ch.riverGeo.dispose();
         if (ch.chunkPropIds) for (const pid of ch.chunkPropIds) propInstanceMap.delete(pid);
         loadedChunks.delete(k);
       }
@@ -1015,6 +1020,7 @@ export function startVerdantia3D(ui) {
       terrainGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
       terrainGeo.setIndex(indices);
       const mesh = new THREE.Mesh(terrainGeo, terrainMat);
+      mesh.castShadow = gfx.shadows; // Hills & mountains cast authentic soft shadows into valleys!
       mesh.receiveShadow = true;
       group.add(mesh);
     }
@@ -1125,7 +1131,7 @@ export function startVerdantia3D(ui) {
         else if (t === T_SAKURA || t === T_PETAL_PATH) pushFol('petal_pile', wx, wz, baseY + 0.02, sc, rot);
         else if (t === T_WHITE_SAND) pushFol(r1 < 0.14 ? 'shell' : 'pebble', wx, wz, baseY - 0.02, sc, rot);
         else if (t === T_SAND || t === T_STONE || t === T_BASALT) pushFol('pebble', wx, wz, baseY - 0.02, sc, rot);
-        else if (t === T_SHALLOW && r1 < 0.16) pushFol('lily_pad', wx, wz, -0.02, sc, rot);
+        else if (t === T_SHALLOW && r1 < 0.16) pushFol('lily_pad', wx, wz, getWaterLevelAt(lwx, lwy), sc, rot);
         else if ((t === T_ASTRAL || t === T_SWAMP) && r1 < 0.18) pushFol('astral_shroom', wx, wz, baseY - 0.02, sc, rot);
       }
     }
@@ -1144,20 +1150,19 @@ export function startVerdantia3D(ui) {
       }
       im.instanceMatrix.needsUpdate = true;
       im.computeBoundingSphere();
-      if (fk === 'grass_tuft' || fk === 'fern' || fk === 'rice_stalk') { im.userData.sway = true; swayMeshes.push(im); }
       group.add(im);
     }
 
     chunkGroup.add(group);
-    // Freeze matrices on static chunk geometry & InstancedMeshes (keep animated landmarks & wind-sway foliage dynamic!)
+    // Freeze matrices on static chunk geometry & InstancedMeshes (grass wind sway runs on GPU via foliageWindUniform!)
     group.updateMatrixWorld(true);
     group.matrixAutoUpdate = false;
     for (let i = 0; i < group.children.length; i++) {
       const ch = group.children[i];
       const ud = ch.userData;
-      if (!ud || (!ud.ring && !ud.float && !ud.wheel && !ud.bannerCloth && !ud.sway)) freezeStatic(ch);
+      if (!ud || (!ud.ring && !ud.float && !ud.wheel && !ud.bannerCloth)) freezeStatic(ch);
     }
-    return { group, animatedProps, swayMeshes, terrainGeo, riverGeo, chunkPropIds };
+    return { group, animatedProps, terrainGeo, riverGeo, chunkPropIds };
   }
 
   function scheduleChunks(immediateCenter = false) {
@@ -4281,13 +4286,19 @@ export function startVerdantia3D(ui) {
     scene.fog.color.lerp(_cFog, f);
     scene.fog.density = lerp(scene.fog.density, env.density * (1 + nightMix * 0.14), f);
     sunLight.color.lerp(_cSun, f);
-    // Crisp high-contrast directional sunlight vs ambient hemisphere so lighting & shadows POP!
-    const sunIntTarget = isFixedDarkRealm ? 1.50 : (1.78 - nightMix * 0.98 + sunsetMix * 0.14);
-    const hemiIntTarget = isFixedDarkRealm ? 0.56 : (0.58 - nightMix * 0.24 - sunsetMix * 0.08);
+    // Balanced 3-Point Stylized Hill Lighting: crisp sunlit ridges + rich readable shaded hill backs (never muddy or blown out!)
+    const sunIntTarget = isFixedDarkRealm ? 1.32 : (1.42 - nightMix * 0.56 + sunsetMix * 0.10);
+    const hemiIntTarget = isFixedDarkRealm ? 0.72 : (0.84 - nightMix * 0.30 - sunsetMix * 0.08);
     sunLight.intensity = lerp(sunLight.intensity, sunIntTarget, f);
     hemiLight.color.lerp(_cHemi, f);
-    hemiLight.groundColor.lerp(_cGnd, f);
+    // Keep ground bounce slightly lifted so steep shaded slopes stay lush & dimensional
+    _cTmp.copy(_cGnd).lerp(_cHemi, 0.22);
+    hemiLight.groundColor.lerp(_cTmp, f);
     hemiLight.intensity = lerp(hemiLight.intensity, hemiIntTarget, f);
+    // Opposite-horizon sky bounce light for sculptural 3D hill silhouettes
+    fillLight.color.lerp(_cTmp.setHex(nightMix > 0.45 ? 0x6366f1 : sunsetMix > 0.35 ? 0xf59e0b : 0x93c5fd), f);
+    fillLight.intensity = lerp(fillLight.intensity, isFixedDarkRealm ? 0.32 : (0.36 - nightMix * 0.14), f);
+    fillLight.position.set(-sunDirX * 32, 18, -sunDirZ * 32);
 
     // Animate rippling water UV scroll!
     waterTex.offset.x = (waterTex.offset.x + dt * 0.085) % 1;
@@ -4317,7 +4328,7 @@ export function startVerdantia3D(ui) {
       // Align directional shadow vector with active Sun (day/sunset) or Moon (night) for dramatic angled shadows!
       const useMoon = sunElev < -0.05;
       const sx = useMoon ? -Math.cos(celAng) : Math.cos(celAng);
-      const sy = Math.max(0.38, Math.abs(Math.sin(celAng)) * 0.88 + 0.18);
+      const sy = Math.max(0.48, Math.abs(Math.sin(celAng)) * 0.84 + 0.22);
       const sz = useMoon ? 0.42 : -0.42;
       const inv = 1 / Math.hypot(sx, sy, sz);
       sunDirX = lerp(sunDirX, sx * inv, f);
@@ -5119,10 +5130,9 @@ export function startVerdantia3D(ui) {
       }
       if (v.capeAnim && v.capeAnim.capeLower) v.capeAnim.capeLower.rotation.x = (nv.moving ? 0.24 : 0.08) + Math.sin(globalTime * (nv.moving ? 7 : 2.8) + nv.homeX) * 0.08;
     }
-    // Flowing downhill river UV animation + Wind Sway + Animated Landmarks (Waterwheels, Summit Banners, Waterfalls!)
+    // Flowing downhill river UV animation + Root-Anchored GPU Wind Sway + Animated Landmarks!
     riverTex.offset.y -= dt * 0.52;
-    const windActive = gfxKey === 'med' || gfxKey === 'high';
-    const windTilt = Math.sin(globalTime * 2.15) * 0.032 + Math.sin(globalTime * 3.7) * 0.012;
+    foliageWindUniform.value = (gfxKey === 'med' || gfxKey === 'high') ? globalTime : 0;
     for (const ch of loadedChunks.values()) {
       for (const mp of ch.animatedProps) {
         if (mp.userData.ring) mp.userData.ring.rotation.y += dt * 0.8;
@@ -5136,11 +5146,6 @@ export function startVerdantia3D(ui) {
         if (mp.userData.bannerCloth) {
           mp.userData.bannerCloth.rotation.y = Math.sin(globalTime * 4.4 + mp.position.x) * 0.34;
           mp.userData.bannerCloth.rotation.z = Math.cos(globalTime * 3.1 + mp.position.z) * 0.09;
-        }
-      }
-      if (windActive && ch.swayMeshes) {
-        for (let si = 0; si < ch.swayMeshes.length; si++) {
-          ch.swayMeshes[si].rotation.z = windTilt;
         }
       }
     }
@@ -5218,7 +5223,7 @@ export function startVerdantia3D(ui) {
       camera.lookAt(px, player._camY + 1.38, pz);
     }
     if (gfx.shadows) {
-      sunLight.position.set(px + sunDirX * 38, heroBaseH + sunDirY * 38, pz + sunDirZ * 38);
+      sunLight.position.set(px + sunDirX * 56, heroBaseH + sunDirY * 56, pz + sunDirZ * 56);
       sunLight.target.position.set(px, heroBaseH, pz);
     }
   }
