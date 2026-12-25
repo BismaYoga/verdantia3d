@@ -1,0 +1,25 @@
+{
+  "name": "Verdantia 3D: Open World RPG",
+  "short_name": "Verdantia 3D",
+  "description": "Versi 3D HTML5 (WebGL/Three.js) dari Verdantia Open-World RPG dengan seluruh bioma, boss hingga Lv.1600, mount terbang, istana 3D, dan multiplayer.",
+  "start_url": "/game3d/",
+  "scope": "/game3d/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#071014",
+  "theme_color": "#0f766e",
+  "icons": [
+    {
+      "src": "/game3d/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/game3d/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

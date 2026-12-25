@@ -1,0 +1,1070 @@
+// Verdantia 3D — Shared Reference Data (extracted faithfully from Verdantia 2D)
+export const MAP_W = 320;
+export const MAP_H = 320;
+export const TILE = 64;        // Logical 2D coord scale (1:1 with Verdantia 2D & server)
+export const WORLD_W = MAP_W * TILE;
+export const WORLD_H = MAP_H * TILE;
+export const UNIT_SCALE = 1 / 24; // 1 logical px = 1/24 3D meter (~2.67m per tile)
+export const TILE_3D = TILE * UNIT_SCALE;
+
+const T_WATER = 0, T_GRASS = 1, T_FOREST = 2, T_SAND = 3, T_STONE = 4,
+        T_BASALT = 5, T_LAVA = 6, T_ROAD = 7, T_BRIDGE = 8, T_PLAZA = 9, T_SHALLOW = 10,
+        T_SNOW = 11, T_SWAMP = 12, T_ASTRAL = 13,
+        T_WHITE_SAND = 14, T_TROPICAL = 15, T_RICE = 16, T_TROPICAL_WATER = 17,
+        T_SAKURA = 18, T_PETAL_PATH = 19, T_CRYSTAL = 20,
+        T_UNDERSEA = 21, T_GALAXY = 22, T_DRAGON_FLOOR = 23;
+
+  const BIOME_NAMES = {
+    village: 'Desa Rimbun', forest: 'Hutan Bisikan', desert: 'Gurun Surya',
+    lake: 'Danau Kristal', volcano: 'Puncak Vulkanik', meadow: 'Padang Hijau',
+    tundra: '❄️ Reruntuhan Beku (Lv.28–42)', swamp: '☠️ Rawa Beracun (Lv.42–58)', astral: '🌌 Lembah Astral (Lv.58–75)',
+    bali: '🏝️ Pulau Bali Tropis (Lv.60–95)', sakura: '🌸 Negeri Sakura (Lv.85–125)', crystal: '💎 Ngarai Kristal (Lv.120–160)',
+    undersea: '🌊 Kerajaan Bawah Laut (Lv.1050–1200)', galaxy: '🌌 Alam Galaksi (Lv.1250–1400)', dragon_palace: '🐉 Istana Naga (Lv.1450–1600)',
+  };
+  const REALM_TRANSITIONS = {
+    undersea:      { icon: '🌊', title: 'KERAJAAN BAWAH LAUT', sub: 'Boss s.d. Lv.1200 · Drop 🐟 Ikan Terbang!' },
+    galaxy:        { icon: '🌌', title: 'ALAM GALAKSI',        sub: 'Boss s.d. Lv.1400 · Drop 🚀 Kapal Galaksi!' },
+    dragon_palace: { icon: '🐉', title: 'ISTANA NAGA',         sub: 'Boss s.d. Lv.1600 · Drop 🐉 Naga Terbang!' },
+  };
+  const MOUNTS = {
+    flying_fish: { id: 'flying_fish', name: 'Ikan Terbang',   icon: '🐟', speedMult: 1.45, flyWater: true, flyLava: false, color: '#22d3ee', req: 'Kalahkan Penguasa Bawah Laut Lv.1200' },
+    galaxy_ship: { id: 'galaxy_ship', name: 'Kapal Galaksi',  icon: '🚀', speedMult: 1.75, flyWater: true, flyLava: true,  color: '#c084fc', req: 'Kalahkan Kaisar Galaksi Lv.1400' },
+    sky_dragon:  { id: 'sky_dragon',  name: 'Naga Terbang',   icon: '🐉', speedMult: 2.05, flyWater: true, flyLava: true,  color: '#f97316', req: 'Kalahkan Maharaja Naga Lv.1600' },
+  };
+  const MOUNT_ORDER = ['flying_fish', 'galaxy_ship', 'sky_dragon'];
+  const CLOAK_COLORS = ['#059669', '#2563eb', '#dc2626', '#7c3aed', '#d97706', '#0891b2'];
+  const TEAMS = {
+    SOLO:  { label: 'Bebas', color: '#fbbf24', tag: '⚔️ BEBAS' },
+    RED:   { label: 'Merah', color: '#f87171', tag: '🔴 MERAH' },
+    BLUE:  { label: 'Biru',  color: '#60a5fa', tag: '🔵 BIRU' },
+    GREEN: { label: 'Hijau', color: '#4ade80', tag: '🟢 HIJAU' },
+  };
+  const SPELLS = {
+    arcane:      { id: 'arcane',      cat: 'proj', name: 'Gelombang Arcane',  icon: '✨', aim: 'cone',   range: 330, coneSpread: 0.46, cd: 3.6, mult: 0.84, color: '#a78bfa', desc: '3 proyektil energi ungu.' },
+    fireball:    { id: 'fireball',    cat: 'proj', name: 'Bola Api',          icon: '🔥', aim: 'line',   range: 380, aoeR: 100,          cd: 4.1, mult: 1.25, color: '#f97316', desc: 'Bola api meledak AoE.' },
+    ice:         { id: 'ice',         cat: 'proj', name: 'Tombak Es',         icon: '❄️', aim: 'cone',   range: 340, coneSpread: 0.84, cd: 3.6, mult: 0.67, color: '#38bdf8', desc: '5 serpihan es & slow 3d.' },
+    beam:        { id: 'beam',        cat: 'proj', name: 'Sinar Surya',       icon: '☀️', aim: 'line',   range: 410, aoeR: 34,           cd: 5.8, mult: 1.42, color: '#fde047', desc: 'Laser tembus semua target.' },
+    chain_bolt:  { id: 'chain_bolt',  cat: 'proj', name: 'Rantai Petir',      icon: '🔗', aim: 'line',   range: 370, aoeR: 170,          cd: 5.6, mult: 1.01, color: '#60a5fa', desc: 'Memantul hingga 4 target.' },
+    wind_wave:   { id: 'wind_wave',   cat: 'area', name: 'Tebasan Angin',     icon: '🌀', aim: 'cone',   range: 240, coneSpread: 1.18, cd: 3.3, mult: 0.96, color: '#5eead4', desc: 'Gelombang dorong mundur.' },
+    meteor:      { id: 'meteor',      cat: 'area', name: 'Hujan Meteor',      icon: '☄️', aim: 'ground', range: 360, aoeR: 112,          cd: 7.4, mult: 1.54, color: '#fb923c', desc: 'Bidik titik jatuh meteor.' },
+    lightning:   { id: 'lightning',   cat: 'area', name: 'Petir Langit',      icon: '⚡', aim: 'ground', range: 330, aoeR: 120,          cd: 5.4, mult: 1.22,  color: '#fef08a', desc: 'Sambar titik yang dibidik.' },
+    vortex:      { id: 'vortex',      cat: 'area', name: 'Pusaran Gravitasi', icon: '🕳️', aim: 'ground', range: 340, aoeR: 132,          cd: 7.9, mult: 0.34, color: '#c084fc', desc: 'Tarik musuh & DoT 2.4d.' },
+    poison_pool: { id: 'poison_pool', cat: 'area', name: 'Rawa Racun',        icon: '☠️', aim: 'ground', range: 340, aoeR: 116,          cd: 7.0, mult: 0.26, color: '#84cc16', desc: 'Racun slow & DoT 3.5d.' },
+    shadow_step: { id: 'shadow_step', cat: 'move', name: 'Langkah Bayangan',  icon: '🗡️', aim: 'dash',   range: 260, aoeR: 88,           cd: 5.1, mult: 1.25, color: '#f43f5e', desc: 'Blink & tebas AoE tujuan.' },
+    nova:        { id: 'nova',        cat: 'area', name: 'Ledakan Nova',      icon: '💥', aim: 'self',   range: 0,   aoeR: 190,          cd: 6.1, mult: 0.84, color: '#fb7185', desc: '12 proyektil melingkar 360°.' },
+    blade_orbit: { id: 'blade_orbit', cat: 'buff', name: 'Pedang Orbit',      icon: '⚔️', aim: 'self',   range: 0,   aoeR: 84,           cd: 10.9, mult: 0.55, color: '#34d399', desc: '3 bilah berputar 6d.' },
+    holy_shield: { id: 'holy_shield', cat: 'buff', name: 'Perisai Cahaya',    icon: '🔰', aim: 'self',   range: 0,   aoeR: 54,           cd: 11.5, mult: 0,    color: '#fbbf24', desc: 'Serap dmg 22% HP (3.5d).' },
+    heal_aura:   { id: 'heal_aura',   cat: 'buff', name: 'Aura Pemulih',      icon: '💚', aim: 'self',   range: 0,   aoeR: 115,          cd: 12.8, mult: 0,   color: '#4ade80', desc: 'Pulih 10% HP, hapus slow & racun.' },
+    // === 19 UNIQUE UNLOCKABLE BOSS SKILLS (only unlocked by defeating each boss!) ===
+    rune_pillar:      { id: 'rune_pillar',      cat: 'boss', bossReq: 'boss',           bossName: 'Penjaga Kuno',       name: 'Pilar Kuno',        icon: '🏛️', aim: 'ground', range: 360, aoeR: 135, cd: 8.3, mult: 1.80, color: '#ef4444', desc: 'Pilar rune merah raksasa.' },
+    slime_tsunami:    { id: 'slime_tsunami',    cat: 'boss', bossReq: 'boss_slime_king',bossName: 'Raja Slime',         name: 'Tsunami Slime',     icon: '🟢', aim: 'self',   range: 0,   aoeR: 175, cd: 7.0, mult: 1.28, color: '#4ade80', desc: 'Ombak lendir 14-arah + slow.' },
+    flame_stampede:   { id: 'flame_stampede',   cat: 'boss', bossReq: 'boss_boar_alpha',bossName: 'Babi Raksasa',       name: 'Serudukan Api',     icon: '🐗', aim: 'dash',   range: 310, aoeR: 105, cd: 7.4, mult: 1.68, color: '#fb923c', desc: 'Terjang api tinggalkan bara.' },
+    crystal_barrage:  { id: 'crystal_barrage',  cat: 'boss', bossReq: 'boss_crab_titan',bossName: 'Kepiting Raksasa',   name: 'Badai Kristal',     icon: '🦀', aim: 'cone',   range: 370, coneSpread: 1.0, cd: 6.7, mult: 1.07, color: '#38bdf8', desc: '7 proyektil kristal tajam.' },
+    crescent_moon:    { id: 'crescent_moon',    cat: 'boss', bossReq: 'boss_wolf_moon', bossName: 'Serigala Bulan',     name: 'Sabit Bulan',       icon: '🌙', aim: 'cone',   range: 380, coneSpread: 0.9, cd: 7.2, mult: 1.48, color: '#bae6fd', desc: '3 tebasan sabit es menembus.' },
+    emerald_roots:    { id: 'emerald_roots',    cat: 'boss', bossReq: 'boss_forest',    bossName: 'Raja Rimba',         name: 'Akar Zamrud',       icon: '🌿', aim: 'ground', range: 350, aoeR: 150, cd: 8.2, mult: 1.39, color: '#34d399', desc: 'Ikat akar + slow & pulih HP.' },
+    bat_eclipse:      { id: 'bat_eclipse',      cat: 'boss', bossReq: 'boss_shadow',    bossName: 'Ratu Bayangan',      name: 'Kawanan Malam',     icon: '🦇', aim: 'self',   range: 0,   aoeR: 195, cd: 7.9, mult: 1.31, color: '#e879f9', desc: '16 kelelawar gelap & lifesteal.' },
+    sand_vortex:      { id: 'sand_vortex',      cat: 'boss', bossReq: 'boss_desert',    bossName: 'Faraon Badai Pasir', name: 'Badai Pasir',       icon: '🏜️', aim: 'ground', range: 380, aoeR: 165, cd: 8.7, mult: 0.49, color: '#facc15', desc: 'Tornado pasir tarik & DoT.' },
+    titan_tempest:    { id: 'titan_tempest',    cat: 'boss', bossReq: 'boss_thunder',   bossName: 'Titan Petir',        name: 'Guntur Titan',      icon: '🌩️', aim: 'ground', range: 380, aoeR: 155, cd: 7.7, mult: 1.86, color: '#60a5fa', desc: '5 sambaran petir beruntun.' },
+    glacier_spike:    { id: 'glacier_spike',    cat: 'boss', bossReq: 'boss_ice',       bossName: 'Leviathan Es',       name: 'Tombak Gletser',    icon: '🧊', aim: 'line',   range: 440, aoeR: 44,  cd: 7.4, mult: 1.94, color: '#7dd3fc', desc: 'Laser es beku + slow panjang.' },
+    hydra_acid:       { id: 'hydra_acid',       cat: 'boss', bossReq: 'boss_venom',     bossName: 'Hydra Rawa',         name: 'Hujan Asam',        icon: '🐍', aim: 'ground', range: 380, aoeR: 155, cd: 7.9, mult: 0.45, color: '#a3e635', desc: '3 rawa racun beruntun.' },
+    obsidian_prison:  { id: 'obsidian_prison',  cat: 'boss', bossReq: 'boss_obsidian',  bossName: 'Golem Obsidian',     name: 'Penjara Obsidian',  icon: '💠', aim: 'self',   range: 0,   aoeR: 210, cd: 9.0, mult: 1.71, color: '#c084fc', desc: '18 pecahan obsidian 360°.' },
+    inferno_crown:    { id: 'inferno_crown',    cat: 'boss', bossReq: 'boss_magma',     bossName: 'Kaisar Magma',       name: 'Mahkota Inferno',   icon: '🌋', aim: 'ground', range: 390, aoeR: 135, cd: 8.3, mult: 1.91, color: '#f97316', desc: '4 hujan meteor gunung api.' },
+    celestial_ray:    { id: 'celestial_ray',    cat: 'boss', bossReq: 'boss_celestial', bossName: 'Naga Langit',        name: 'Sinar Surga',       icon: '🌟', aim: 'line',   range: 490, aoeR: 52,  cd: 8.2, mult: 2.23, color: '#fde047', desc: 'Sinar emas surgawi tembus.' },
+    void_singularity: { id: 'void_singularity', cat: 'boss', bossReq: 'boss_void_god',  bossName: 'Dewa Kegelapan',     name: 'Gerhana Void',      icon: '🌑', aim: 'ground', range: 400, aoeR: 185, cd: 9.5, mult: 0.61, color: '#f43f5e', desc: 'Lubang hitam + nova 24-arah.' },
+    chrono_freeze:    { id: 'chrono_freeze',    cat: 'boss', bossReq: 'boss_chrono',    bossName: 'Penguasa Waktu',     name: 'Henti Waktu',       icon: '⏳', aim: 'self',   range: 0,   aoeR: 240, cd: 10.2, mult: 2.09, color: '#38bdf8', desc: 'Bekukan waktu & ledakan jam.' },
+    abyss_maw:        { id: 'abyss_maw',        cat: 'boss', bossReq: 'boss_abyss',     bossName: 'Leviathan Jurang',   name: 'Rahang Jurang',     icon: '🦑', aim: 'ground', range: 420, aoeR: 195, cd: 9.2, mult: 0.67, color: '#a855f7', desc: 'Pusaran jurang + cambuk void.' },
+    seraph_judgment:  { id: 'seraph_judgment',  cat: 'boss', bossReq: 'boss_seraph',    bossName: 'Seraphim Surya',     name: 'Penghakiman Surya', icon: '🪽', aim: 'self',   range: 0,   aoeR: 260, cd: 10.5, mult: 2.15, color: '#fbbf24', desc: '6 pilar surya + pulih 16% HP.' },
+    eternal_nova:     { id: 'eternal_nova',     cat: 'boss', bossReq: 'boss_eternal',      bossName: 'Raja Keabadian',  name: 'Supernova Abadi',   icon: '🌌', aim: 'self',   range: 0,   aoeR: 280, cd: 11.3, mult: 2.44, color: '#e879f9', desc: 'Ledakan 28 bintang + 4 meteor.' },
+    astral_cataclysm: { id: 'astral_cataclysm', cat: 'boss', bossReq: 'boss_titan_astral', bossName: 'Titan Astral',    name: 'Kataklism Astral',  icon: '🌠', aim: 'ground', range: 430, aoeR: 210, cd: 10.9, mult: 2.61, color: '#38bdf8', desc: '5 meteor bintang + gelombang es.' },
+    omega_finale:     { id: 'omega_finale',     cat: 'boss', bossReq: 'boss_omega',        bossName: 'Kaisar Omega',    name: 'Akhir Omega',       icon: '💥', aim: 'self',   range: 0,   aoeR: 300, cd: 11.8, mult: 2.90, color: '#fde047', desc: '32 sinar galaksi + 6 pilar surya.' },
+    // === 18 NEW APEX & SUPREME BOSS SKILLS (Lv.450–1000!) ===
+    barong_roar:      { id: 'barong_roar',      cat: 'boss', bossReq: 'boss_barong',         bossName: 'Barong Raksasa',        name: 'Auman Barong',      icon: '👹', aim: 'self',   range: 0,   aoeR: 260, cd: 9.5, mult: 2.78, color: '#fbbf24', desc: 'Gelombang emas Bali + pulih 15% HP.' },
+    rangda_curse:     { id: 'rangda_curse',     cat: 'boss', bossReq: 'boss_rangda',         bossName: 'Rangda Kuno',           name: 'Kutukan Rangda',    icon: '🔥', aim: 'ground', range: 430, aoeR: 200, cd: 9.7, mult: 2.84, color: '#f43f5e', desc: 'Pusaran api hitam + DoT & slow.' },
+    sakura_storm:     { id: 'sakura_storm',     cat: 'boss', bossReq: 'boss_shogun_sakura',  bossName: 'Shogun Sakura',         name: 'Badai Sakura',      icon: '🌸', aim: 'self',   range: 0,   aoeR: 270, cd: 9.0, mult: 2.96, color: '#f9a8d4', desc: '28 kelopak pedang merah muda 360°.' },
+    foxfire_mirage:   { id: 'foxfire_mirage',   cat: 'boss', bossReq: 'boss_kitsune',        bossName: 'Kitsune 9 Ekor',        name: 'Api Rubah',         icon: '🦊', aim: 'ground', range: 440, aoeR: 215, cd: 9.6, mult: 3.07, color: '#fb7185', desc: '5 meteor api roh berkumpul.' },
+    prism_fracture:   { id: 'prism_fracture',   cat: 'boss', bossReq: 'boss_crystal_archon', bossName: 'Archon Kristal',        name: 'Pecahan Prisma',    icon: '💎', aim: 'line',   range: 520, aoeR: 56,  cd: 8.7, mult: 3.25, color: '#38bdf8', desc: 'Laser prisma raksasa menembus.' },
+    nusantara_tide:   { id: 'nusantara_tide',   cat: 'boss', bossReq: 'boss_lv700',          bossName: 'Dewa Ombak Nusantara',  name: 'Ombak Nusantara',   icon: '🌊', aim: 'self',   range: 0,   aoeR: 285, cd: 10.0, mult: 3.42, color: '#22d3ee', desc: 'Gelombang samudra tropis 30-arah.' },
+    coral_quake:      { id: 'coral_quake',      cat: 'boss', bossReq: 'boss_lv725',          bossName: 'Titan Karang Emas',     name: 'Gempa Karang',      icon: '🪸', aim: 'ground', range: 450, aoeR: 225, cd: 10.2, mult: 3.54, color: '#f59e0b', desc: '6 pilar karang emas mengguncang.' },
+    pura_judgment:    { id: 'pura_judgment',    cat: 'boss', bossReq: 'boss_lv750',          bossName: 'Penjaga Pura Agung',    name: 'Murka Pura Agung',  icon: '🛕', aim: 'self',   range: 0,   aoeR: 300, cd: 10.5, mult: 3.71, color: '#fde047', desc: '6 pilar suci Bali + ledakan cahaya.' },
+    sakura_thunder:   { id: 'sakura_thunder',   cat: 'boss', bossReq: 'boss_lv775',          bossName: 'Kami Petir Sakura',     name: 'Petir Sakura',      icon: '⚡', aim: 'ground', range: 460, aoeR: 230, cd: 9.7, mult: 3.83, color: '#f472b6', desc: '6 sambaran petir sakura beruntun.' },
+    petal_eternity:   { id: 'petal_eternity',   cat: 'boss', bossReq: 'boss_lv800',          bossName: 'Empress Kelopak Abadi', name: 'Kelopak Abadi',     icon: '🌺', aim: 'self',   range: 0,   aoeR: 310, cd: 10.2, mult: 4.00, color: '#fda4af', desc: '32 kelopak abadi + pulih 20% HP.' },
+    prism_leviathan:  { id: 'prism_leviathan',  cat: 'boss', bossReq: 'boss_lv825',          bossName: 'Leviathan Prisma',      name: 'Napas Prisma',      icon: '🔷', aim: 'line',   range: 540, aoeR: 60,  cd: 9.6, mult: 4.18, color: '#60a5fa', desc: 'Sinar kristal samudra ultra lebar.' },
+    diamond_cataclysm:{ id: 'diamond_cataclysm',cat: 'boss', bossReq: 'boss_lv850',          bossName: 'Colossus Berlian',      name: 'Kiamat Berlian',    icon: '💠', aim: 'ground', range: 470, aoeR: 245, cd: 10.5, mult: 4.20, color: '#bae6fd', desc: '6 meteor berlian kristal tajam.' },
+    star_valkyrie:    { id: 'star_valkyrie',    cat: 'boss', bossReq: 'boss_lv875',          bossName: 'Valkyrie Bintang',      name: 'Tebasan Valkyrie',  icon: '🌟', aim: 'dash',   range: 380, aoeR: 170, cd: 8.7, mult: 4.20, color: '#fde047', desc: 'Blink bintang + pilar surya.' },
+    galaxy_collapse:  { id: 'galaxy_collapse',  cat: 'boss', bossReq: 'boss_lv900',          bossName: 'Penguasa Galaksi',      name: 'Runtuhan Galaksi',  icon: '🌌', aim: 'ground', range: 480, aoeR: 255, cd: 10.9, mult: 4.20, color: '#c084fc', desc: 'Pusaran galaksi raksasa + nova.' },
+    nebula_flare:     { id: 'nebula_flare',     cat: 'boss', bossReq: 'boss_lv925',          bossName: 'Titan Nebula',          name: 'Ledakan Nebula',    icon: '☄️', aim: 'self',   range: 0,   aoeR: 325, cd: 10.8, mult: 4.20, color: '#e879f9', desc: '36 bintang nebula + 5 meteor.' },
+    singularity_lord: { id: 'singularity_lord', cat: 'boss', bossReq: 'boss_lv950',          bossName: 'Raja Singularitas',     name: 'Singularitas',      icon: '🕳️', aim: 'ground', range: 490, aoeR: 265, cd: 11.0, mult: 4.20, color: '#f43f5e', desc: 'Lubang hitam raksasa + 30 void.' },
+    void_deity:       { id: 'void_deity',       cat: 'boss', bossReq: 'boss_lv975',          bossName: 'Maha Dewa Kehampaan',   name: 'Kehampaan Mutlak',  icon: '🌑', aim: 'self',   range: 0,   aoeR: 340, cd: 11.3, mult: 4.20, color: '#fb7185', desc: '36 sinar void + 6 pilar kehampaan.' },
+    multiverse_end:   { id: 'multiverse_end',   cat: 'boss', bossReq: 'boss_lv1000',         bossName: 'Penguasa Multiverse',   name: 'Akhir Multiverse',  icon: '👑', aim: 'self',   range: 0,   aoeR: 380, cd: 12.2, mult: 4.20,color: '#fef08a', desc: '40 sinar multiverse + 8 meteor!' },
+  };
+  const SPELL_ORDER = [
+    'arcane', 'fireball', 'ice', 'beam', 'chain_bolt', 'wind_wave', 'meteor', 'lightning', 'vortex', 'poison_pool', 'shadow_step', 'nova', 'blade_orbit', 'holy_shield', 'heal_aura',
+    'rune_pillar', 'slime_tsunami', 'flame_stampede', 'crystal_barrage', 'crescent_moon', 'emerald_roots', 'bat_eclipse', 'sand_vortex', 'titan_tempest', 'glacier_spike', 'hydra_acid', 'obsidian_prison', 'inferno_crown', 'celestial_ray', 'void_singularity', 'chrono_freeze', 'abyss_maw', 'seraph_judgment', 'eternal_nova', 'astral_cataclysm', 'omega_finale',
+    'barong_roar', 'rangda_curse', 'sakura_storm', 'foxfire_mirage', 'prism_fracture',
+    'nusantara_tide', 'coral_quake', 'pura_judgment', 'sakura_thunder', 'petal_eternity',
+    'prism_leviathan', 'diamond_cataclysm', 'star_valkyrie', 'galaxy_collapse', 'nebula_flare',
+    'singularity_lord', 'void_deity', 'multiverse_end',
+  ];
+  const SPELL_CATS = [
+    { id: 'all', label: 'Semua' }, { id: 'proj', label: 'Bidik' }, { id: 'area', label: 'Area' },
+    { id: 'move', label: 'Gerak' }, { id: 'buff', label: 'Buff' }, { id: 'boss', label: '👑 Boss' },
+  ];
+  const BOSS_SKILL_BY_TYPE = {};
+  Object.values(SPELLS).forEach(sp => { if (sp.bossReq) BOSS_SKILL_BY_TYPE[sp.bossReq] = sp.id; });
+  const RARITY_INFO = {
+    common:    { label: 'Biasa',      color: '#e2e8f0' },
+    rare:      { label: 'Langka',     color: '#38bdf8' },
+    epic:      { label: 'Epik',       color: '#c084fc' },
+    legendary: { label: 'Legendaris', color: '#fbbf24' },
+  };
+
+  // Modular Weapon Crafting Parts
+  const PARTS = {
+    // Blades (7)
+    blade_iron:    { id: 'blade_iron',    kind: 'blade', name: 'Bilah Besi',     icon: '🗡️', shape: 'sword',    atk: 12, range: 2,  atkCd: 0.24, crit: 0.05, color: '#cbd5e1', rarity: 'common' },
+    blade_vine:    { id: 'blade_vine',    kind: 'blade', name: 'Bilah Sulur',    icon: '🌿', shape: 'dagger',   atk: 16, range: -2, atkCd: 0.17, crit: 0.14, color: '#4ade80', rarity: 'common' },
+    blade_axe:     { id: 'blade_axe',     kind: 'blade', name: 'Kepala Kapak',   icon: '🪓', shape: 'axe',      atk: 26, range: 8,  atkCd: 0.29, crit: 0.09, color: '#d97706', rarity: 'rare' },
+    blade_sun:     { id: 'blade_sun',     kind: 'blade', name: 'Bilah Surya',    icon: '☀️', shape: 'scimitar', atk: 32, range: 12, atkCd: 0.22, crit: 0.14, color: '#fde047', rarity: 'rare' },
+    blade_crystal: { id: 'blade_crystal', kind: 'blade', name: 'Ujung Kristal',  icon: '💎', shape: 'spear',    atk: 40, range: 24, atkCd: 0.24, crit: 0.13, color: '#38bdf8', rarity: 'epic' },
+    blade_magma:   { id: 'blade_magma',   kind: 'blade', name: 'Bilah Magma',    icon: '🔥', shape: 'blade',    atk: 52, range: 14, atkCd: 0.23, crit: 0.16, color: '#f97316', rarity: 'epic' },
+    blade_moon:    { id: 'blade_moon',    kind: 'blade', name: 'Bilah Rembulan', icon: '🌙', shape: 'scimitar', atk: 48, range: 16, atkCd: 0.19, crit: 0.22, color: '#c084fc', rarity: 'legendary' },
+    // Hilts (5)
+    hilt_wood:     { id: 'hilt_wood',     kind: 'hilt',  name: 'Gagang Kayu',     icon: '🪵', atk: 2,  range: 0,  cdMult: 1.0,  crit: 0.0,  color: '#92400e', rarity: 'common' },
+    hilt_leather:  { id: 'hilt_leather',  kind: 'hilt',  name: 'Gagang Kulit',    icon: '🧵', atk: 4,  range: 2,  cdMult: 0.92, crit: 0.04, color: '#78716c', rarity: 'common' },
+    hilt_bone:     { id: 'hilt_bone',     kind: 'hilt',  name: 'Gagang Tulang',   icon: '🦴', atk: 9,  range: 4,  cdMult: 0.95, crit: 0.07, color: '#f1f5f9', rarity: 'rare' },
+    hilt_crystal:  { id: 'hilt_crystal',  kind: 'hilt',  name: 'Gagang Kristal',  icon: '💠', atk: 12, range: 8,  cdMult: 0.88, crit: 0.08, color: '#0ea5e9', rarity: 'epic' },
+    hilt_obsidian: { id: 'hilt_obsidian', kind: 'hilt',  name: 'Gagang Obsidian', icon: '⬛', atk: 20, range: 10, cdMult: 0.9,  crit: 0.1,  color: '#581c87', rarity: 'legendary' },
+    // Gems (6)
+    gem_none:      { id: 'gem_none',      kind: 'gem',   name: 'Tanpa Permata',   icon: '⚪', atk: 0,  crit: 0,    lifesteal: 0,    magicBonus: 0,    color: null,      rarity: 'common', free: true },
+    gem_wind:      { id: 'gem_wind',      kind: 'gem',   name: 'Permata Angin',   icon: '🍃', atk: 3,  crit: 0.05, lifesteal: 0,    magicBonus: 0.05, color: '#6ee7b7', rarity: 'common' },
+    gem_fire:      { id: 'gem_fire',      kind: 'gem',   name: 'Permata Api',     icon: '🔴', atk: 12, crit: 0.06, lifesteal: 0,    magicBonus: 0.15, color: '#ef4444', rarity: 'rare' },
+    gem_ice:       { id: 'gem_ice',       kind: 'gem',   name: 'Permata Es',      icon: '🔵', atk: 9,  crit: 0.08, lifesteal: 0,    magicBonus: 0.25, color: '#38bdf8', rarity: 'rare' },
+    gem_life:      { id: 'gem_life',      kind: 'gem',   name: 'Permata Hidup',   icon: '💚', atk: 6,  crit: 0.04, lifesteal: 0.08, magicBonus: 0.1,  color: '#22c55e', rarity: 'epic' },
+    gem_star:      { id: 'gem_star',      kind: 'gem',   name: 'Inti Bintang',    icon: '⭐', atk: 22, crit: 0.14, lifesteal: 0.06, magicBonus: 0.3,  color: '#fbbf24', rarity: 'legendary' },
+  };
+
+  // Base Equipment Catalog
+  const ITEMS = {
+    wood_sword:          { id: 'wood_sword',          name: 'Pedang Kayu',          slot: 'weapon', icon: '🗡️', rarity: 'common',    atk: 6,  range: 0,  atkCd: 0.24, crit: 0.05, color: '#e2e8f0', shape: 'sword',    sell: 10,  desc: 'Pedang latihan.' },
+    forest_dagger:       { id: 'forest_dagger',       name: 'Belati Rimba',         slot: 'weapon', icon: '🔪', rarity: 'common',    atk: 12, range: -4, atkCd: 0.17, crit: 0.15, color: '#86efac', shape: 'dagger',   sell: 24,  desc: 'Cepat & kritikal tinggi.' },
+    timber_axe:          { id: 'timber_axe',          name: 'Kapak Hutan',          slot: 'weapon', icon: '🪓', rarity: 'rare',      atk: 22, range: 6,  atkCd: 0.29, crit: 0.08, color: '#d97706', shape: 'axe',      sell: 42,  desc: 'Tebasan berat bertenaga.' },
+    desert_scimitar:     { id: 'desert_scimitar',     name: 'Scimitar Surya',       slot: 'weapon', icon: '⚔️', rarity: 'rare',      atk: 28, range: 8,  atkCd: 0.23, crit: 0.14, color: '#fde047', shape: 'scimitar', sell: 60,  desc: 'Pedang lengkung gurun.' },
+    crystal_spear:       { id: 'crystal_spear',       name: 'Tombak Kristal',       slot: 'weapon', icon: '🔱', rarity: 'epic',      atk: 38, range: 22, atkCd: 0.25, crit: 0.12, color: '#38bdf8', shape: 'spear',    sell: 95,  desc: 'Jangkauan sangat jauh.' },
+    magma_blade:         { id: 'magma_blade',         name: 'Pedang Magma',         slot: 'weapon', icon: '🔥', rarity: 'epic',      atk: 46, range: 12, atkCd: 0.24, crit: 0.16, color: '#f97316', shape: 'blade',    sell: 125, desc: 'Bilah inti vulkanik.' },
+    moon_blade:          { id: 'moon_blade',          name: 'Pedang Rembulan',      slot: 'weapon', icon: '🌙', rarity: 'epic',      atk: 42, range: 14, atkCd: 0.20, crit: 0.22, color: '#c084fc', shape: 'scimitar', sell: 130, desc: 'Cepat & sihir malam.' },
+    excalibur_verdantia: { id: 'excalibur_verdantia', name: 'Excalibur Verdantia',  slot: 'weapon', icon: '👑', rarity: 'legendary', atk: 68, range: 24, atkCd: 0.21, crit: 0.25, color: '#fbbf24', shape: 'blade',    sell: 280, desc: 'Pedang suci Verdantia.' },
+
+    traveler_tunic:      { id: 'traveler_tunic',      name: 'Tunik Pengelana',      slot: 'armor',  icon: '👕', rarity: 'common',    hp: 0,   def: 0,  spd: 0,  color: '#e2e8f0', sell: 10,  desc: 'Pakaian kain standar.' },
+    wolf_leather:        { id: 'wolf_leather',        name: 'Zirah Kulit Serigala', slot: 'armor',  icon: '🧥', rarity: 'rare',      hp: 45,  def: 3,  spd: 12, color: '#64748b', sell: 45,  desc: 'Ringan & lincah.' },
+    sun_plate:           { id: 'sun_plate',           name: 'Pelat Surya',          slot: 'armor',  icon: '🦺', rarity: 'rare',      hp: 85,  def: 6,  spd: 0,  color: '#f59e0b', sell: 68,  desc: 'Tahan serangan gurun.' },
+    crystal_mail:        { id: 'crystal_mail',        name: 'Zirah Kristal',        slot: 'armor',  icon: '🛡️', rarity: 'epic',      hp: 130, def: 10, spd: 8,  color: '#38bdf8', sell: 120, desc: 'Perisai danau dalam.' },
+    obsidian_aegis:      { id: 'obsidian_aegis',      name: 'Aegis Obsidian',       slot: 'armor',  icon: '💠', rarity: 'legendary', hp: 200, def: 16, spd: 12, color: '#a855f7', sell: 260, desc: 'Zirah anti-magma.' },
+    sylvan_armor:        { id: 'sylvan_armor',        name: 'Zirah Raja Rimba',     slot: 'armor',  icon: '🌿', rarity: 'epic',      hp: 175, def: 14, spd: 10, regen: 3, color: '#15803d', sell: 190, desc: 'Zirah akar hidup.' },
+    pharaoh_robe:        { id: 'pharaoh_robe',        name: 'Jubah Faraon',         slot: 'armor',  icon: '☀️', rarity: 'epic',      hp: 195, def: 15, spd: 12, magicBonus: 0.25, color: '#ca8a04', sell: 220, desc: 'Jubah emas gurun kuno.' },
+    magma_emperor_armor: { id: 'magma_emperor_armor', name: 'Zirah Kaisar Magma',   slot: 'armor',  icon: '🌋', rarity: 'legendary', hp: 280, def: 24, spd: 14, color: '#dc2626', sell: 380, desc: 'Pelindung terkuat Verdantia.' },
+
+    // Boss Signature Weapons
+    sylvan_halberd:      { id: 'sylvan_halberd',      name: 'Tombak Raja Rimba',    slot: 'weapon', icon: '🌿', rarity: 'legendary', atk: 62, range: 26, atkCd: 0.22, crit: 0.20, lifesteal: 0.08, color: '#4ade80', shape: 'spear',    sell: 310, desc: 'Drop Raja Rimba Lv.30.' },
+    pharaoh_khopesh:     { id: 'pharaoh_khopesh',     name: 'Khopesh Faraon',       slot: 'weapon', icon: '🦂', rarity: 'legendary', atk: 70, range: 18, atkCd: 0.20, crit: 0.24, magicBonus: 0.28, color: '#facc15', shape: 'scimitar', sell: 340, desc: 'Drop Faraon Badai Lv.36.' },
+    frost_greatsword:    { id: 'frost_greatsword',    name: 'Pedang Leviathan',     slot: 'weapon', icon: '❄️', rarity: 'legendary', atk: 78, range: 22, atkCd: 0.21, crit: 0.22, magicBonus: 0.35, color: '#38bdf8', shape: 'blade',    sell: 380, desc: 'Drop Leviathan Es Lv.42.' },
+    magma_emperor_blade: { id: 'magma_emperor_blade', name: 'Bilah Kaisar Magma',   slot: 'weapon', icon: '🌋', rarity: 'legendary', atk: 92, range: 26, atkCd: 0.20, crit: 0.28, lifesteal: 0.10, color: '#f97316', shape: 'blade',    sell: 460, desc: 'Drop Kaisar Magma Lv.50.' },
+
+    // Enemy-Matched Signature Weapons (with custom attack animations & effects!)
+    slime_blade:         { id: 'slime_blade',         name: 'Pedang Slime Rimba',   slot: 'weapon', icon: '🟢', rarity: 'common',    atk: 16,  range: 6,  atkCd: 0.23, crit: 0.08, fx: 'slime',    color: '#4ade80', shape: 'sword',    sell: 30,  desc: 'Drop Slime: cipratan lendir + slow!' },
+    boar_tusk_axe:       { id: 'boar_tusk_axe',       name: 'Kapak Taring Babi',    slot: 'weapon', icon: '🐗', rarity: 'rare',      atk: 26,  range: 10, atkCd: 0.26, crit: 0.12, fx: 'boar',     color: '#fb923c', shape: 'axe',      sell: 55,  desc: 'Drop Babi: kejut taring + knockback!' },
+    wolf_fang_claw:      { id: 'wolf_fang_claw',      name: 'Cakar Serigala',       slot: 'weapon', icon: '🐺', rarity: 'rare',      atk: 30,  range: 8,  atkCd: 0.17, crit: 0.20, fx: 'wolf',     color: '#bae6fd', shape: 'dagger',   sell: 65,  desc: 'Drop Serigala: 3 cakaran kilat!' },
+    treant_staff:        { id: 'treant_staff',        name: 'Tombak Dahan Purba',   slot: 'weapon', icon: '🌳', rarity: 'rare',      atk: 36,  range: 20, atkCd: 0.25, crit: 0.12, fx: 'treant',   lifesteal: 0.06, color: '#22c55e', shape: 'spear', sell: 85, desc: 'Drop Pohon: akar hijau + lifesteal 6%!' },
+    crab_pincer:         { id: 'crab_pincer',         name: 'Capit Kepiting',       slot: 'weapon', icon: '🦀', rarity: 'rare',      atk: 34,  range: 12, atkCd: 0.22, crit: 0.14, fx: 'crab',     color: '#38bdf8', shape: 'axe',      sell: 80,  desc: 'Drop Kepiting: jepit ombak & gelembung!' },
+    scorpion_stinger:    { id: 'scorpion_stinger',    name: 'Belati Sengat Gurun',  slot: 'weapon', icon: '🦂', rarity: 'epic',      atk: 42,  range: 12, atkCd: 0.18, crit: 0.22, fx: 'scorpion', color: '#a3e635', shape: 'dagger',   sell: 115, desc: 'Drop Kalajengking: kolam racun DoT!' },
+    mummy_wrap_whip:     { id: 'mummy_wrap_whip',     name: 'Cambuk Perban Kuno',   slot: 'weapon', icon: '🏺', rarity: 'epic',      atk: 44,  range: 24, atkCd: 0.23, crit: 0.16, fx: 'mummy',    color: '#fde047', shape: 'scimitar', sell: 120, desc: 'Drop Mumi: pusaran pasir + slow!' },
+    lava_fist_hammer:    { id: 'lava_fist_hammer',    name: 'Palu Basalt Lava',     slot: 'weapon', icon: '🪨', rarity: 'epic',      atk: 58,  range: 14, atkCd: 0.28, crit: 0.18, fx: 'golem',    color: '#f97316', shape: 'axe',      sell: 165, desc: 'Drop Golem: pilar magma & ledakan!' },
+    drake_flame_blade:   { id: 'drake_flame_blade',   name: 'Bilah Napas Naga',     slot: 'weapon', icon: '🐉', rarity: 'legendary', atk: 64,  range: 18, atkCd: 0.21, crit: 0.22, fx: 'drake',    color: '#ef4444', shape: 'blade',    sell: 240, desc: 'Drop Naga: semburan 3 bola api!' },
+    frost_fang_blade:    { id: 'frost_fang_blade',    name: 'Pedang Taring Salju',  slot: 'weapon', icon: '❄️', rarity: 'legendary', atk: 86,  range: 22, atkCd: 0.20, crit: 0.24, fx: 'frost',    magicBonus: 0.25, color: '#7dd3fc', shape: 'blade', sell: 390, desc: 'Area Beku: badai 5 tombak es!' },
+    venom_hydra_glaive:  { id: 'venom_hydra_glaive',  name: 'Tombak Hydra Rawa',    slot: 'weapon', icon: '🐍', rarity: 'legendary', atk: 112, range: 26, atkCd: 0.21, crit: 0.26, fx: 'swamp',    lifesteal: 0.08, color: '#a3e635', shape: 'spear', sell: 480, desc: 'Area Rawa: 3 ombak asam + rawa racun!' },
+    astral_star_blade:   { id: 'astral_star_blade',   name: 'Pedang Galaksi Astral',slot: 'weapon', icon: '🌌', rarity: 'legendary', atk: 148, range: 28, atkCd: 0.19, crit: 0.30, fx: 'astral',   magicBonus: 0.45, lifesteal: 0.10, color: '#e879f9', shape: 'blade', sell: 650, desc: 'Area Astral Lv.400: laser bintang kosmik!' },
+    bali_keris:          { id: 'bali_keris',          name: 'Keris Naga Bali',      slot: 'weapon', icon: '🗡️', rarity: 'legendary', atk: 176, range: 24, atkCd: 0.18, crit: 0.32, fx: 'bali',     magicBonus: 0.50, lifesteal: 0.11, color: '#fbbf24', shape: 'scimitar', sell: 780, desc: 'Drop Bali: gelombang emas tropis + slow!' },
+    sakura_katana:       { id: 'sakura_katana',       name: 'Katana Sakura Abadi',  slot: 'weapon', icon: '🌸', rarity: 'legendary', atk: 205, range: 30, atkCd: 0.16, crit: 0.36, fx: 'sakura',   magicBonus: 0.58, lifesteal: 0.12, color: '#f9a8d4', shape: 'blade', sell: 920, desc: 'Drop Sakura: 5 kelopak pedang merah muda!' },
+    crystal_halberd:     { id: 'crystal_halberd',     name: 'Tombak Prisma Langit', slot: 'weapon', icon: '💎', rarity: 'legendary', atk: 245, range: 34, atkCd: 0.18, crit: 0.38, fx: 'crystal',  magicBonus: 0.72, lifesteal: 0.14, color: '#38bdf8', shape: 'spear', sell: 1200, desc: 'Drop Kristal: laser prisma multiverse!' },
+
+    // Shields (Perisai)
+    wood_shield:         { id: 'wood_shield',         name: 'Perisai Kayu',         slot: 'shield', icon: '🪵', rarity: 'common',    def: 3,  hp: 20,  block: 0.12, color: '#a16207', sell: 18,  desc: 'Perisai dasar ringan.' },
+    iron_shield:         { id: 'iron_shield',         name: 'Perisai Besi',         slot: 'shield', icon: '🛡️', rarity: 'rare',      def: 7,  hp: 55,  block: 0.18, color: '#cbd5e1', sell: 48,  desc: 'Perisai baja tangguh.' },
+    forest_shield:       { id: 'forest_shield',       name: 'Perisai Rimba',        slot: 'shield', icon: '🍃', rarity: 'rare',      def: 9,  hp: 80,  block: 0.22, regen: 2, color: '#22c55e', sell: 75,  desc: 'Perisai kayu suci rimba.' },
+    sun_shield:          { id: 'sun_shield',          name: 'Aegis Surya',          slot: 'shield', icon: '☀️', rarity: 'epic',      def: 13, hp: 120, block: 0.26, magicBonus: 0.12, color: '#facc15', sell: 140, desc: 'Memantulkan cahaya gurun.' },
+    crystal_shield:      { id: 'crystal_shield',      name: 'Perisai Kristal',      slot: 'shield', icon: '💎', rarity: 'epic',      def: 16, hp: 150, block: 0.30, magicBonus: 0.15, color: '#38bdf8', sell: 185, desc: 'Pelindung danau es.' },
+    dragon_shield:       { id: 'dragon_shield',       name: 'Perisai Kaisar Naga',  slot: 'shield', icon: '🐉', rarity: 'legendary', def: 24, hp: 240, block: 0.36, regen: 3, color: '#ef4444', sell: 320, desc: 'Perisai terkuat Verdantia.' },
+
+    wind_ring:           { id: 'wind_ring',           name: 'Cincin Angin',         slot: 'accessory', icon: '💍', rarity: 'common',    spd: 24, stamina: 20, sell: 28,  desc: 'Langkah ringan & stamina.' },
+    fang_necklace:       { id: 'fang_necklace',       name: 'Kalung Taring',        slot: 'accessory', icon: '📿', rarity: 'rare',      atk: 12, crit: 0.12, sell: 55,  desc: 'ATK & kritikal naik.' },
+    oasis_charm:         { id: 'oasis_charm',         name: 'Jimat Oase',           slot: 'accessory', icon: '🍀', rarity: 'rare',      regen: 4, hp: 35,    sell: 62,  desc: 'Regenerasi HP otomatis.' },
+    mana_stone:          { id: 'mana_stone',          name: 'Batu Mana',            slot: 'accessory', icon: '🔮', rarity: 'epic',      magicBonus: 0.35, magicCdMult: 0.72, sell: 110, desc: 'Sihir kuat & CD cepat.' },
+    guardian_crown:      { id: 'guardian_crown',      name: 'Mahkota Penjaga',      slot: 'accessory', icon: '👑', rarity: 'legendary', atk: 20, hp: 90, def: 7, crit: 0.12, regen: 5, sell: 300, desc: 'Artefak tertinggi.' },
+
+    potion:              { id: 'potion',              name: 'Ramuan Sembuh',        slot: 'consumable', icon: '🧪', rarity: 'common', healPct: 0.12, sell: 12, desc: 'Pulihkan 12% HP (CD 4.5d).' },
+    super_elixir:        { id: 'super_elixir',        name: 'Elixir Ajaib',         slot: 'consumable', icon: '⚗️', rarity: 'epic',   healPct: 0.25, sell: 45, desc: 'Pulihkan 25% HP & 30% ST (CD 6d).' },
+    berry:               { id: 'berry',               name: 'Berry Hutan',          slot: 'consumable', icon: '🍒', rarity: 'common', healPct: 0.06, sell: 3,  desc: 'Pulihkan 6% HP.' },
+  };
+
+  
+
+export function getItem(id, customItems = null) {
+  if (!id) return null;
+  if (ITEMS[id]) return ITEMS[id];
+  if (customItems && customItems[id]) return customItems[id];
+  return null;
+}
+
+const ENEMY_TYPES = {
+    slime:    { label: 'Slime Rimba',    hp: 42,  dmg: 8,  spd: 68,  r: 17, xp: 18, coins: 8,   color: '#22c55e', accent: '#bbf7d0' },
+    boar:     { label: 'Babi Hutan',     hp: 64,  dmg: 12, spd: 105, r: 19, xp: 24, coins: 12,  color: '#78350f', accent: '#fcd34d', charger: true },
+    wolf:     { label: 'Serigala Hutan', hp: 74,  dmg: 14, spd: 114, r: 19, xp: 30, coins: 15,  color: '#64748b', accent: '#cbd5e1' },
+    treant:   { label: 'Penjaga Pohon',  hp: 118, dmg: 18, spd: 58,  r: 23, xp: 44, coins: 22,  color: '#14532d', accent: '#4ade80' },
+    crab:     { label: 'Kepiting Danau', hp: 82,  dmg: 15, spd: 82,  r: 19, xp: 32, coins: 17,  color: '#0284c7', accent: '#7dd3fc' },
+    scorpion: { label: 'Kalajengking',   hp: 92,  dmg: 18, spd: 96,  r: 20, xp: 38, coins: 20,  color: '#d97706', accent: '#fde68a' },
+    mummy:    { label: 'Mumi Gurun',     hp: 110, dmg: 20, spd: 66,  r: 20, xp: 48, coins: 26,  color: '#d6d3d1', accent: '#facc15', ranged: '#fde047' },
+    golem:    { label: 'Golem Lava',     hp: 152, dmg: 24, spd: 64,  r: 24, xp: 62, coins: 35,  color: '#44403c', accent: '#fb923c' },
+    drake:    { label: 'Naga Api',       hp: 175, dmg: 26, spd: 92,  r: 25, xp: 76, coins: 46,  color: '#b91c1c', accent: '#fde047', ranged: '#f97316' },
+    frost_wolf:   { label: 'Serigala Salju', hp: 220, dmg: 30, spd: 126, r: 22, xp: 140, coins: 85,  color: '#38bdf8', accent: '#e0f2fe' },
+    frost_golem:  { label: 'Golem Es',       hp: 340, dmg: 36, spd: 74,  r: 28, xp: 185, coins: 115, color: '#0284c7', accent: '#bae6fd' },
+    frost_drake:  { label: 'Naga Frost',     hp: 420, dmg: 42, spd: 102, r: 30, xp: 240, coins: 155, color: '#0369a1', accent: '#7dd3fc', ranged: '#7dd3fc' },
+    swamp_slime:  { label: 'Slime Asam',     hp: 320, dmg: 38, spd: 78,  r: 24, xp: 220, coins: 135, color: '#65a30d', accent: '#bef264' },
+    swamp_treant: { label: 'Treant Rawa',    hp: 460, dmg: 46, spd: 68,  r: 29, xp: 290, coins: 180, color: '#3f6212', accent: '#a3e635' },
+    swamp_drake:  { label: 'Naga Rawa',      hp: 560, dmg: 52, spd: 104, r: 32, xp: 360, coins: 225, color: '#4d7c0f', accent: '#d9f99d', ranged: '#a3e635' },
+    astral_wolf:  { label: 'Penjaga Bintang',hp: 490, dmg: 50, spd: 132, r: 24, xp: 390, coins: 240, color: '#7c3aed', accent: '#e879f9' },
+    astral_golem: { label: 'Golem Kosmik',   hp: 680, dmg: 60, spd: 82,  r: 31, xp: 490, coins: 310, color: '#4c1d95', accent: '#c084fc' },
+    astral_drake: { label: 'Naga Galaksi',   hp: 820, dmg: 68, spd: 112, r: 34, xp: 620, coins: 400, color: '#312e81', accent: '#fde047', ranged: '#e879f9' },
+    // New Biome Wild Monsters (Bali, Sakura, Crystal)
+    bali_crab:     { label: 'Kepiting Karang', hp: 540,  dmg: 48, spd: 96,  r: 22, xp: 340,  coins: 210, color: '#0891b2', accent: '#fde047' },
+    bali_boar:     { label: 'Celeng Tropis',   hp: 680,  dmg: 58, spd: 122, r: 24, xp: 420,  coins: 260, color: '#92400e', accent: '#fbbf24', charger: true },
+    bali_drake:    { label: 'Naga Karang',     hp: 940,  dmg: 74, spd: 110, r: 32, xp: 680,  coins: 440, color: '#dc2626', accent: '#fde047', ranged: '#fbbf24' },
+    sakura_wolf:   { label: 'Kitsune Sakura',  hp: 880,  dmg: 72, spd: 138, r: 24, xp: 720,  coins: 460, color: '#f472b6', accent: '#fce7f3' },
+    sakura_treant: { label: 'Kodama Kuno',     hp: 1180, dmg: 84, spd: 76,  r: 30, xp: 880,  coins: 560, color: '#be185d', accent: '#f9a8d4' },
+    sakura_drake:  { label: 'Ryuu Sakura',     hp: 1420, dmg: 96, spd: 116, r: 34, xp: 1120, coins: 720, color: '#db2777', accent: '#fbcfe8', ranged: '#f9a8d4' },
+    crystal_wolf:  { label: 'Serigala Prisma', hp: 1380, dmg: 94, spd: 142, r: 25, xp: 1200, coins: 780, color: '#0284c7', accent: '#bae6fd' },
+    crystal_golem: { label: 'Kolosus Kristal', hp: 1850, dmg: 115,spd: 86,  r: 33, xp: 1580, coins: 980, color: '#4f46e5', accent: '#7dd3fc' },
+    crystal_drake: { label: 'Naga Kristal',    hp: 2250, dmg: 130,spd: 120, r: 36, xp: 1950, coins: 1250,color: '#0369a1', accent: '#e0f2fe', ranged: '#38bdf8' },
+    boss:           { label: 'PENJAGA KUNO',       hp: 1400,   dmg: 32,  spd: 88,  r: 42, xp: 400,   coins: 300,   color: '#292524', accent: '#ef4444', isBoss: true, tier: 'easy' },
+    boss_slime_king:{ label: 'RAJA SLIME',         hp: 4500,   dmg: 28,  spd: 82,  r: 40, xp: 520,   coins: 360,   color: '#15803d', accent: '#86efac', isBoss: true, specialBoss: 'slime_king', tier: 'easy' },
+    boss_boar_alpha:{ label: 'BABI RAKSASA',       hp: 9500,   dmg: 46,  spd: 112, r: 42, xp: 860,   coins: 580,   color: '#78350f', accent: '#fcd34d', isBoss: true, specialBoss: 'boar_alpha', tier: 'easy' },
+    boss_crab_titan:{ label: 'KEPITING RAKSASA',   hp: 16000,  dmg: 68,  spd: 92,  r: 44, xp: 1300,  coins: 880,   color: '#0369a1', accent: '#7dd3fc', isBoss: true, specialBoss: 'crab_titan', tier: 'easy' },
+    boss_wolf_moon: { label: 'SERIGALA BULAN',     hp: 26000,  dmg: 98,  spd: 120, r: 45, xp: 1900,  coins: 1250,  color: '#334155', accent: '#e2e8f0', isBoss: true, specialBoss: 'wolf_moon',  tier: 'medium' },
+    boss_forest:    { label: 'RAJA RIMBA',         hp: 42000,  dmg: 135, spd: 108, r: 48, xp: 2400,  coins: 1600,  color: '#14532d', accent: '#4ade80', isBoss: true, specialBoss: 'forest',     tier: 'medium' },
+    boss_shadow:    { label: 'RATU BAYANGAN',      hp: 56000,  dmg: 158, spd: 124, r: 46, xp: 3200,  coins: 2100,  color: '#3b0764', accent: '#c084fc', isBoss: true, specialBoss: 'shadow',     tier: 'medium' },
+    boss_desert:    { label: 'FARAON BADAI PASIR', hp: 68000,  dmg: 176, spd: 114, r: 50, xp: 3900,  coins: 2400,  color: '#92400e', accent: '#facc15', isBoss: true, specialBoss: 'desert',     tier: 'medium' },
+    boss_thunder:   { label: 'TITAN PETIR',        hp: 84000,  dmg: 196, spd: 112, r: 54, xp: 4800,  coins: 2900,  color: '#1e3a8a', accent: '#60a5fa', isBoss: true, specialBoss: 'thunder',    tier: 'hard' },
+    boss_ice:       { label: 'LEVIATHAN ES',       hp: 105000, dmg: 220, spd: 116, r: 52, xp: 5800,  coins: 3500,  color: '#0369a1', accent: '#7dd3fc', isBoss: true, specialBoss: 'ice',        tier: 'hard' },
+    boss_venom:     { label: 'HYDRA RAWA',         hp: 125000, dmg: 242, spd: 106, r: 55, xp: 6900,  coins: 4200,  color: '#365314', accent: '#a3e635', isBoss: true, specialBoss: 'venom',      tier: 'hard' },
+    boss_obsidian:  { label: 'GOLEM OBSIDIAN',     hp: 145000, dmg: 265, spd: 98,  r: 56, xp: 8100,  coins: 4900,  color: '#2e1065', accent: '#e879f9', isBoss: true, specialBoss: 'obsidian',   tier: 'hard' },
+    boss_magma:     { label: 'KAISAR MAGMA',       hp: 165000, dmg: 580, spd: 122, r: 56, xp: 9200,  coins: 5600,  color: '#7f1d1d', accent: '#fb923c', isBoss: true, specialBoss: 'magma',      tier: 'hard' },
+    boss_celestial: { label: 'NAGA LANGIT',        hp: 240000,  dmg: 780,  spd: 128, r: 60, xp: 14500, coins: 9000,  color: '#78350f', accent: '#fde047', isBoss: true, specialBoss: 'celestial',  tier: 'mythic', dropSkill: 'celestial_ray' },
+    boss_void_god:  { label: 'DEWA KEGELAPAN',     hp: 380000,  dmg: 1050, spd: 132, r: 64, xp: 24000, coins: 15000, color: '#09090b', accent: '#f43f5e', isBoss: true, specialBoss: 'void_god',   tier: 'mythic', dropSkill: 'void_singularity' },
+    boss_chrono:    { label: 'PENGUASA WAKTU',     hp: 520000,  dmg: 1400, spd: 136, r: 64, xp: 34000, coins: 21000, color: '#1e3a8a', accent: '#38bdf8', isBoss: true, specialBoss: 'chrono',     tier: 'mythic', dropSkill: 'chrono_freeze' },
+    boss_abyss:     { label: 'LEVIATHAN JURANG',   hp: 720000,  dmg: 1850, spd: 134, r: 66, xp: 46000, coins: 28000, color: '#3b0764', accent: '#c084fc', isBoss: true, specialBoss: 'abyss',      tier: 'mythic', dropSkill: 'abyss_maw' },
+    boss_seraph:    { label: 'SERAPHIM SURYA',     hp: 980000,  dmg: 2400, spd: 140, r: 66, xp: 62000, coins: 38000, color: '#a16207', accent: '#fde047', isBoss: true, specialBoss: 'seraph',     tier: 'mythic', dropSkill: 'seraph_judgment' },
+    boss_eternal:      { label: 'RAJA KEABADIAN',     hp: 1450000, dmg: 3000, spd: 146, r: 70, xp: 95000,  coins: 60000,  color: '#312e81', accent: '#e879f9', isBoss: true, specialBoss: 'eternal',      tier: 'mythic', dropSkill: 'eternal_nova' },
+    boss_titan_astral: { label: 'TITAN ASTRAL',       hp: 1850000, dmg: 3600, spd: 148, r: 72, xp: 125000, coins: 80000,  color: '#1e3a8a', accent: '#38bdf8', isBoss: true, specialBoss: 'titan_astral', tier: 'mythic', dropSkill: 'astral_cataclysm' },
+    boss_omega:        { label: 'KAISAR OMEGA',       hp: 2400000, dmg: 4200, spd: 152, r: 74, xp: 175000, coins: 120000, color: '#0f172a', accent: '#fde047', isBoss: true, specialBoss: 'omega',        tier: 'mythic', dropSkill: 'omega_finale' },
+    // Lv.450–650 Apex Bosses (Bali, Sakura, Crystal — high damage + poison!)
+    boss_barong:         { label: 'BARONG RAKSASA',        hp: 3100000,  dmg: 4800,  spd: 148, r: 74, xp: 220000,  coins: 150000, color: '#991b1b', accent: '#fbbf24', isBoss: true, specialBoss: 'barong',         tier: 'apex',    poisonPct: 0.05, dropSkill: 'barong_roar' },
+    boss_rangda:         { label: 'RANGDA KUNO',           hp: 3900000,  dmg: 5600,  spd: 150, r: 74, xp: 280000,  coins: 190000, color: '#450a0a', accent: '#f43f5e', isBoss: true, specialBoss: 'rangda',         tier: 'apex',    poisonPct: 0.07, dropSkill: 'rangda_curse' },
+    boss_shogun_sakura:  { label: 'SHOGUN SAKURA',         hp: 4900000,  dmg: 6500,  spd: 154, r: 75, xp: 350000,  coins: 240000, color: '#9d174d', accent: '#f9a8d4', isBoss: true, specialBoss: 'shogun_sakura',  tier: 'apex',    poisonPct: 0.06, dropSkill: 'sakura_storm' },
+    boss_kitsune:        { label: 'KITSUNE 9 EKOR',        hp: 6200000,  dmg: 7400,  spd: 158, r: 75, xp: 430000,  coins: 295000, color: '#be123c', accent: '#fb7185', isBoss: true, specialBoss: 'kitsune',        tier: 'apex',    poisonPct: 0.07, dropSkill: 'foxfire_mirage' },
+    boss_crystal_archon: { label: 'ARCHON KRISTAL',        hp: 7800000,  dmg: 8400,  spd: 156, r: 76, xp: 520000,  coins: 360000, color: '#1e40af', accent: '#38bdf8', isBoss: true, specialBoss: 'crystal_archon', tier: 'apex',    poisonPct: 0.07, dropSkill: 'prism_fracture' },
+    // Lv.700–1000 Supreme Bosses (EXACT step 25 — DEADLY damage + venom/poison!)
+    boss_lv700:          { label: 'DEWA OMBAK NUSANTARA',  hp: 9600000,  dmg: 9500,  spd: 158, r: 78, xp: 640000,  coins: 440000, color: '#0e7490', accent: '#22d3ee', isBoss: true, specialBoss: 'supreme', tier: 'supreme', poisonPct: 0.08, dropSkill: 'nusantara_tide' },
+    boss_lv725:          { label: 'TITAN KARANG EMAS',     hp: 11500000, dmg: 10600, spd: 158, r: 78, xp: 740000,  coins: 510000, color: '#92400e', accent: '#f59e0b', isBoss: true, specialBoss: 'supreme', tier: 'supreme', poisonPct: 0.08, dropSkill: 'coral_quake' },
+    boss_lv750:          { label: 'PENJAGA PURA AGUNG',    hp: 13600000, dmg: 11800, spd: 160, r: 80, xp: 860000,  coins: 590000, color: '#78350f', accent: '#fde047', isBoss: true, specialBoss: 'supreme', tier: 'supreme', poisonPct: 0.08, dropSkill: 'pura_judgment' },
+    boss_lv775:          { label: 'KAMI PETIR SAKURA',     hp: 15800000, dmg: 13000, spd: 162, r: 80, xp: 990000,  coins: 680000, color: '#831843', accent: '#f472b6', isBoss: true, specialBoss: 'supreme', tier: 'supreme', poisonPct: 0.09, dropSkill: 'sakura_thunder' },
+    boss_lv800:          { label: 'EMPRESS KELOPAK ABADI', hp: 18200000, dmg: 14400, spd: 164, r: 80, xp: 1150000, coins: 780000, color: '#9f1239', accent: '#fda4af', isBoss: true, specialBoss: 'supreme', tier: 'supreme', poisonPct: 0.09, dropSkill: 'petal_eternity' },
+    boss_lv825:          { label: 'LEVIATHAN PRISMA',      hp: 20800000, dmg: 15800, spd: 164, r: 82, xp: 1320000, coins: 890000, color: '#1d4ed8', accent: '#60a5fa', isBoss: true, specialBoss: 'supreme', tier: 'supreme', poisonPct: 0.09, dropSkill: 'prism_leviathan' },
+    boss_lv850:          { label: 'COLOSSUS BERLIAN',      hp: 23600000, dmg: 17400, spd: 162, r: 82, xp: 1520000, coins: 1020000,color: '#0369a1', accent: '#bae6fd', isBoss: true, specialBoss: 'supreme', tier: 'supreme', poisonPct: 0.10, dropSkill: 'diamond_cataclysm' },
+    boss_lv875:          { label: 'VALKYRIE BINTANG',      hp: 26600000, dmg: 19000, spd: 166, r: 82, xp: 1750000, coins: 1160000,color: '#713f12', accent: '#fde047', isBoss: true, specialBoss: 'supreme', tier: 'supreme', poisonPct: 0.10, dropSkill: 'star_valkyrie' },
+    boss_lv900:          { label: 'PENGUASA GALAKSI',      hp: 29800000, dmg: 20800, spd: 168, r: 84, xp: 2000000, coins: 1320000,color: '#4c1d95', accent: '#c084fc', isBoss: true, specialBoss: 'supreme', tier: 'supreme', poisonPct: 0.10, dropSkill: 'galaxy_collapse' },
+    boss_lv925:          { label: 'TITAN NEBULA',          hp: 33200000, dmg: 22800, spd: 168, r: 84, xp: 2300000, coins: 1500000,color: '#701a75', accent: '#e879f9', isBoss: true, specialBoss: 'supreme', tier: 'supreme', poisonPct: 0.11, dropSkill: 'nebula_flare' },
+    boss_lv950:          { label: 'RAJA SINGULARITAS',     hp: 36800000, dmg: 25000, spd: 170, r: 86, xp: 2650000, coins: 1720000,color: '#09090b', accent: '#f43f5e', isBoss: true, specialBoss: 'supreme', tier: 'supreme', poisonPct: 0.11, dropSkill: 'singularity_lord' },
+    boss_lv975:          { label: 'MAHA DEWA KEHAMPAAN',   hp: 40600000, dmg: 27500, spd: 172, r: 86, xp: 3050000, coins: 1980000,color: '#18181b', accent: '#fb7185', isBoss: true, specialBoss: 'supreme', tier: 'supreme', poisonPct: 0.12, dropSkill: 'void_deity' },
+    boss_lv1000:         { label: 'PENGUASA MULTIVERSE',   hp: 45000000, dmg: 31000, spd: 176, r: 88, xp: 3600000, coins: 2500000,color: '#0f172a', accent: '#fef08a', isBoss: true, specialBoss: 'supreme', tier: 'supreme', poisonPct: 0.13, dropSkill: 'multiverse_end' },
+    // === 12 NEW REALM BOSSES (Lv.1050–1600 — HUGE DAMAGE + MOUNT DROPS!) ===
+    boss_lv1050: { label: 'KRAKEN ABYSSAL',        hp: 56000000,  dmg: 38000,  spd: 172, r: 86, xp: 4500000,  coins: 3200000,  color: '#0e7490', accent: '#22d3ee', isBoss: true, specialBoss: 'supreme', tier: 'ocean',  poisonPct: 0.13, dropSkill: 'nusantara_tide' },
+    boss_lv1100: { label: 'RAJA KARANG PURBA',     hp: 66000000,  dmg: 44000,  spd: 170, r: 88, xp: 5200000,  coins: 3800000,  color: '#0f766e', accent: '#2dd4bf', isBoss: true, specialBoss: 'supreme', tier: 'ocean',  poisonPct: 0.14, dropSkill: 'coral_quake' },
+    boss_lv1150: { label: 'LEVIATHAN PALUNG',      hp: 78000000,  dmg: 51000,  spd: 176, r: 88, xp: 6200000,  coins: 4500000,  color: '#1e3a8a', accent: '#38bdf8', isBoss: true, specialBoss: 'supreme', tier: 'ocean',  poisonPct: 0.14, dropSkill: 'prism_leviathan' },
+    boss_lv1200: { label: 'PENGUASA BAWAH LAUT',   hp: 92000000,  dmg: 60000,  spd: 178, r: 90, xp: 7500000,  coins: 5500000,  color: '#0891b2', accent: '#67e8f9', isBoss: true, specialBoss: 'supreme', tier: 'ocean',  poisonPct: 0.15, dropSkill: 'nusantara_tide', mountDrop: 'flying_fish' },
+    boss_lv1250: { label: 'TITAN BINTANG',         hp: 110000000, dmg: 70000,  spd: 178, r: 90, xp: 9000000,  coins: 6500000,  color: '#4c1d95', accent: '#a78bfa', isBoss: true, specialBoss: 'supreme', tier: 'cosmic', poisonPct: 0.15, dropSkill: 'galaxy_collapse' },
+    boss_lv1300: { label: 'PENJAGA LUBANG HITAM',  hp: 130000000, dmg: 82000,  spd: 180, r: 90, xp: 10800000, coins: 7800000,  color: '#09090b', accent: '#c084fc', isBoss: true, specialBoss: 'supreme', tier: 'cosmic', poisonPct: 0.16, dropSkill: 'singularity_lord' },
+    boss_lv1350: { label: 'RATU SUPERNOVA',        hp: 155000000, dmg: 96000,  spd: 182, r: 92, xp: 13000000, coins: 9500000,  color: '#86198f', accent: '#f0abfc', isBoss: true, specialBoss: 'supreme', tier: 'cosmic', poisonPct: 0.16, dropSkill: 'nebula_flare' },
+    boss_lv1400: { label: 'KAISAR GALAKSI',        hp: 185000000, dmg: 115000, spd: 184, r: 94, xp: 16000000, coins: 12000000, color: '#312e81', accent: '#e879f9', isBoss: true, specialBoss: 'supreme', tier: 'cosmic', poisonPct: 0.17, dropSkill: 'multiverse_end', mountDrop: 'galaxy_ship' },
+    boss_lv1450: { label: 'NAGA EMAS KEKAISARAN',  hp: 220000000, dmg: 135000, spd: 184, r: 94, xp: 19500000, coins: 15000000, color: '#92400e', accent: '#fde047', isBoss: true, specialBoss: 'supreme', tier: 'dragon', poisonPct: 0.17, dropSkill: 'pura_judgment' },
+    boss_lv1500: { label: 'NAGA PETIR LANGIT',     hp: 265000000, dmg: 160000, spd: 186, r: 96, xp: 24000000, coins: 18500000, color: '#1e40af', accent: '#60a5fa', isBoss: true, specialBoss: 'supreme', tier: 'dragon', poisonPct: 0.18, dropSkill: 'sakura_thunder' },
+    boss_lv1550: { label: 'NAGA VOID KUNO',        hp: 320000000, dmg: 190000, spd: 188, r: 96, xp: 30000000, coins: 23000000, color: '#18181b', accent: '#f43f5e', isBoss: true, specialBoss: 'supreme', tier: 'dragon', poisonPct: 0.19, dropSkill: 'void_deity' },
+    boss_lv1600: { label: 'MAHARAJA NAGA',         hp: 400000000, dmg: 230000, spd: 192, r: 100,xp: 40000000, coins: 30000000, color: '#7f1d1d', accent: '#f97316', isBoss: true, specialBoss: 'supreme', tier: 'dragon', poisonPct: 0.20, dropSkill: 'multiverse_end', mountDrop: 'sky_dragon' },
+  };
+  const BOSS_TIERS = {
+    easy:    { label: 'MUDAH',  color: '#4ade80', bg: '#4ade80' },
+    medium:  { label: 'SEDANG', color: '#facc15', bg: '#facc15' },
+    hard:    { label: 'SULIT',  color: '#fb923c', bg: '#fb923c' },
+    mythic:  { label: 'MITOS',  color: '#f43f5e', bg: '#f43f5e' },
+    apex:    { label: 'APEX',   color: '#38bdf8', bg: '#38bdf8' },
+    supreme: { label: 'DEWA',   color: '#fde047', bg: '#fde047' },
+    ocean:   { label: 'ABYSS',  color: '#22d3ee', bg: '#22d3ee' },
+    cosmic:  { label: 'KOSMIK', color: '#c084fc', bg: '#c084fc' },
+    dragon:  { label: 'NAGA',   color: '#f97316', bg: '#f97316' },
+  };
+  const ENEMY_WEAPON_DROP = {
+    slime: 'slime_blade', boar: 'boar_tusk_axe', wolf: 'wolf_fang_claw', treant: 'treant_staff',
+    crab: 'crab_pincer', scorpion: 'scorpion_stinger', mummy: 'mummy_wrap_whip',
+    golem: 'lava_fist_hammer', drake: 'drake_flame_blade',
+    frost_wolf: 'frost_fang_blade', frost_golem: 'frost_fang_blade', frost_drake: 'frost_fang_blade',
+    swamp_slime: 'venom_hydra_glaive', swamp_treant: 'venom_hydra_glaive', swamp_drake: 'venom_hydra_glaive',
+    astral_wolf: 'astral_star_blade', astral_golem: 'astral_star_blade', astral_drake: 'astral_star_blade',
+    bali_crab: 'bali_keris', bali_boar: 'bali_keris', bali_drake: 'bali_keris',
+    sakura_wolf: 'sakura_katana', sakura_treant: 'sakura_katana', sakura_drake: 'sakura_katana',
+    crystal_wolf: 'crystal_halberd', crystal_golem: 'crystal_halberd', crystal_drake: 'crystal_halberd',
+  };
+
+  // Castle / Fortress Building Catalog
+  const STRUCT_TYPES = {
+    floor:   { id: 'floor',   name: 'Lantai Marmer',   icon: '🧱', price: 10,  solid: false, desc: 'Dasar lantai istana.' },
+    wall:    { id: 'wall',    name: 'Dinding Batu',    icon: '🏰', price: 25,  solid: true,  desc: 'Menahan musuh & lawan.' },
+    gate:    { id: 'gate',    name: 'Gerbang Benteng', icon: '🚪', price: 35,  solid: false, blockEnemy: true, desc: 'Tim bisa lewat, musuh terblok.' },
+    tower:   { id: 'tower',   name: 'Menara Panah',    icon: '🗼', price: 95,  solid: true,  turret: true, desc: 'Menembak musuh & lawan otomatis.' },
+    altar:   { id: 'altar',   name: 'Altar Bangkit',   icon: '⛪', price: 120, solid: false, isAltar: true, desc: 'Titik respawn di istana saat mati!' },
+    crystal: { id: 'crystal', name: 'Kristal Pemulih', icon: '💠', price: 85,  solid: true,  healAura: true, desc: 'Pulihkan +10 HP/d di sekitar.' },
+    lamp:    { id: 'lamp',    name: 'Lentera Istana',  icon: '🏮', price: 20,  solid: false, light: true, desc: 'Penerangan hangat saat malam.' },
+    statue:  { id: 'statue',  name: 'Patung Penjaga',  icon: '🗿', price: 60,  solid: true,  desc: 'Hiasan megah benteng istana.' },
+  };
+  const STRUCT_ORDER = ['floor', 'wall', 'gate', 'tower', 'altar', 'crystal', 'lamp', 'statue'];
+
+  // Temporary Monster Summoning Catalog
+  const SUMMON_TYPES = {
+    wolf_spirit:   { id: 'wolf_spirit',   name: 'Serigala Roh',     icon: '🐺', price: 35,  dur: 28, dmg: 20, spd: 195, ranged: false, color: '#38bdf8', desc: 'Cepat menyerang musuh (28d).' },
+    stone_golem:   { id: 'stone_golem',   name: 'Golem Batu',       icon: '🪨', price: 65,  dur: 35, dmg: 28, spd: 135, ranged: false, color: '#94a3b8', desc: 'Tank kuat & tebasan berat (35d).' },
+    mini_drake:    { id: 'mini_drake',    name: 'Naga Mini',        icon: '🐉', price: 95,  dur: 30, dmg: 34, spd: 165, ranged: true,  color: '#f97316', desc: 'Sembur api jarak jauh (30d).' },
+    shadow_knight: { id: 'shadow_knight', name: 'Ksatria Bayangan', icon: '⚔️', price: 110, dur: 32, dmg: 48, spd: 185, ranged: false, color: '#c084fc', desc: 'DPS sangat tinggi (32d).' },
+    healer_wisp:   { id: 'healer_wisp',   name: 'Roh Penyembuh',    icon: '🧚', price: 75,  dur: 32, dmg: 0,  spd: 175, healer: true,  color: '#4ade80', desc: 'Pulihkan +14 HP tiap 2.5d (32d).' },
+  };
+  const SUMMON_ORDER = ['wolf_spirit', 'stone_golem', 'mini_drake', 'shadow_knight', 'healer_wisp'];
+
+  // Boss Summoning Altars in outer world
+  const BOSS_ALTAR_SPECS = [
+    { id: 'altar_slime_king', bossType: 'boss_slime_king', level: 12,  tier: 'easy',   name: 'Altar Raja Slime',       tx: 64,  ty: 66,  color: '#4ade80' },
+    { id: 'altar_boar_alpha', bossType: 'boss_boar_alpha', level: 22,  tier: 'easy',   name: 'Altar Babi Raksasa',     tx: 52,  ty: 48,  color: '#4ade80' },
+    { id: 'altar_crab_titan', bossType: 'boss_crab_titan', level: 34,  tier: 'easy',   name: 'Altar Kepiting Raksasa', tx: 56,  ty: 104, color: '#4ade80' },
+    { id: 'altar_wolf_moon',  bossType: 'boss_wolf_moon',  level: 48,  tier: 'medium', name: 'Altar Serigala Bulan',   tx: 36,  ty: 20,  color: '#facc15' },
+    { id: 'altar_forest',     bossType: 'boss_forest',     level: 60,  tier: 'medium', name: 'Altar Raja Rimba',       tx: 22,  ty: 46,  color: '#facc15' },
+    { id: 'altar_shadow',     bossType: 'boss_shadow',     level: 70,  tier: 'medium', name: 'Altar Ratu Bayangan',    tx: 14,  ty: 82,  color: '#facc15' },
+    { id: 'altar_desert',     bossType: 'boss_desert',     level: 75,  tier: 'medium', name: 'Altar Faraon Badai',     tx: 136, ty: 108, color: '#facc15' },
+    { id: 'altar_thunder',    bossType: 'boss_thunder',    level: 85,  tier: 'hard',   name: 'Altar Titan Petir',      tx: 78,  ty: 16,  color: '#fb923c' },
+    { id: 'altar_ice',        bossType: 'boss_ice',        level: 90,  tier: 'hard',   name: 'Altar Leviathan Es',     tx: 22,  ty: 132, color: '#fb923c' },
+    { id: 'altar_venom',      bossType: 'boss_venom',      level: 95,  tier: 'hard',   name: 'Altar Hydra Rawa',       tx: 80,  ty: 144, color: '#fb923c' },
+    { id: 'altar_obsidian',   bossType: 'boss_obsidian',   level: 108, tier: 'hard',   name: 'Altar Golem Obsidian',   tx: 108, ty: 54,  color: '#fb923c' },
+    { id: 'altar_magma',      bossType: 'boss_magma',      level: 120, tier: 'hard',   name: 'Altar Kaisar Magma',     tx: 142, ty: 36,  color: '#fb923c' },
+    { id: 'altar_celestial',  bossType: 'boss_celestial',  level: 150, tier: 'mythic', name: 'Altar Naga Langit',      tx: 144, ty: 142, color: '#f43f5e' },
+    { id: 'altar_void_god',   bossType: 'boss_void_god',   level: 200, tier: 'mythic', name: 'Altar Dewa Kegelapan',   tx: 12,  ty: 12,  color: '#f43f5e' },
+    { id: 'altar_chrono',     bossType: 'boss_chrono',     level: 225, tier: 'mythic', name: 'Altar Penguasa Waktu',   tx: 112, ty: 18,  color: '#38bdf8' },
+    { id: 'altar_abyss',      bossType: 'boss_abyss',      level: 250, tier: 'mythic', name: 'Altar Leviathan Jurang', tx: 16,  ty: 118, color: '#a855f7' },
+    { id: 'altar_seraph',     bossType: 'boss_seraph',     level: 275, tier: 'mythic', name: 'Altar Seraphim Surya',   tx: 148, ty: 78,  color: '#fde047' },
+    { id: 'altar_eternal',      bossType: 'boss_eternal',      level: 300, tier: 'mythic', name: 'Altar Raja Keabadian',   tx: 80,  ty: 8,   color: '#e879f9' },
+    { id: 'altar_titan_astral', bossType: 'boss_titan_astral', level: 350, tier: 'mythic', name: 'Altar Titan Astral',     tx: 132, ty: 132, color: '#38bdf8' },
+    { id: 'altar_omega',        bossType: 'boss_omega',        level: 400, tier: 'mythic', name: 'Altar Kaisar Omega',     tx: 18,  ty: 44,  color: '#fde047' },
+    // Lv.450–650 Apex Bosses (Pulau Bali, Negeri Sakura, Ngarai Kristal)
+    { id: 'altar_barong',         bossType: 'boss_barong',         level: 450, tier: 'apex', name: 'Altar Barong Raksasa',        tx: 184, ty: 56,  color: '#fbbf24' },
+    { id: 'altar_rangda',         bossType: 'boss_rangda',         level: 500, tier: 'apex', name: 'Altar Rangda Kuno',           tx: 214, ty: 44,  color: '#f43f5e' },
+    { id: 'altar_shogun_sakura',  bossType: 'boss_shogun_sakura',  level: 550, tier: 'apex', name: 'Altar Shogun Sakura',         tx: 52,  ty: 186, color: '#f9a8d4' },
+    { id: 'altar_kitsune',        bossType: 'boss_kitsune',        level: 600, tier: 'apex', name: 'Altar Kitsune 9 Ekor',        tx: 108, ty: 204, color: '#fb7185' },
+    { id: 'altar_crystal_archon', bossType: 'boss_crystal_archon', level: 650, tier: 'apex', name: 'Altar Archon Kristal',        tx: 176, ty: 178, color: '#38bdf8' },
+    // Lv.700–1000 Supreme Bosses (EXACT step 25!)
+    { id: 'altar_lv700',  bossType: 'boss_lv700',  level: 700,  tier: 'supreme', name: 'Altar Dewa Ombak',         tx: 220, ty: 106, color: '#22d3ee' },
+    { id: 'altar_lv725',  bossType: 'boss_lv725',  level: 725,  tier: 'supreme', name: 'Altar Titan Karang',       tx: 210, ty: 128, color: '#f59e0b' },
+    { id: 'altar_lv750',  bossType: 'boss_lv750',  level: 750,  tier: 'supreme', name: 'Altar Pura Agung',         tx: 196, ty: 84,  color: '#fde047' },
+    { id: 'altar_lv775',  bossType: 'boss_lv775',  level: 775,  tier: 'supreme', name: 'Altar Petir Sakura',       tx: 34,  ty: 214, color: '#f472b6' },
+    { id: 'altar_lv800',  bossType: 'boss_lv800',  level: 800,  tier: 'supreme', name: 'Altar Empress Kelopak',    tx: 82,  ty: 220, color: '#fda4af' },
+    { id: 'altar_lv825',  bossType: 'boss_lv825',  level: 825,  tier: 'supreme', name: 'Altar Leviathan Prisma',   tx: 198, ty: 162, color: '#60a5fa' },
+    { id: 'altar_lv850',  bossType: 'boss_lv850',  level: 850,  tier: 'supreme', name: 'Altar Colossus Berlian',   tx: 222, ty: 170, color: '#bae6fd' },
+    { id: 'altar_lv875',  bossType: 'boss_lv875',  level: 875,  tier: 'supreme', name: 'Altar Valkyrie Bintang',   tx: 158, ty: 212, color: '#fde047' },
+    { id: 'altar_lv900',  bossType: 'boss_lv900',  level: 900,  tier: 'supreme', name: 'Altar Penguasa Galaksi',   tx: 186, ty: 204, color: '#c084fc' },
+    { id: 'altar_lv925',  bossType: 'boss_lv925',  level: 925,  tier: 'supreme', name: 'Altar Titan Nebula',       tx: 216, ty: 196, color: '#e879f9' },
+    { id: 'altar_lv950',  bossType: 'boss_lv950',  level: 950,  tier: 'supreme', name: 'Altar Raja Singularitas',  tx: 190, ty: 224, color: '#f43f5e' },
+    { id: 'altar_lv975',  bossType: 'boss_lv975',  level: 975,  tier: 'supreme', name: 'Altar Dewa Kehampaan',     tx: 212, ty: 220, color: '#fb7185' },
+    { id: 'altar_lv1000', bossType: 'boss_lv1000', level: 1000, tier: 'supreme', name: 'Altar Penguasa Multiverse',tx: 226, ty: 222, color: '#fef08a' },
+    // 12 New Realm Boss Altars (Bawah Laut, Galaksi, Istana Naga!)
+    { id: 'altar_lv1050', bossType: 'boss_lv1050', level: 1050, tier: 'ocean',  name: 'Altar Kraken Abyssal',       tx: 262, ty: 56,  color: '#22d3ee' },
+    { id: 'altar_lv1100', bossType: 'boss_lv1100', level: 1100, tier: 'ocean',  name: 'Altar Raja Karang',          tx: 292, ty: 78,  color: '#2dd4bf' },
+    { id: 'altar_lv1150', bossType: 'boss_lv1150', level: 1150, tier: 'ocean',  name: 'Altar Leviathan Palung',     tx: 268, ty: 128, color: '#38bdf8' },
+    { id: 'altar_lv1200', bossType: 'boss_lv1200', level: 1200, tier: 'ocean',  name: 'Altar Penguasa Laut',        tx: 296, ty: 158, color: '#67e8f9' },
+    { id: 'altar_lv1250', bossType: 'boss_lv1250', level: 1250, tier: 'cosmic', name: 'Altar Titan Bintang',        tx: 58,  ty: 268, color: '#a78bfa' },
+    { id: 'altar_lv1300', bossType: 'boss_lv1300', level: 1300, tier: 'cosmic', name: 'Altar Lubang Hitam',         tx: 118, ty: 274, color: '#c084fc' },
+    { id: 'altar_lv1350', bossType: 'boss_lv1350', level: 1350, tier: 'cosmic', name: 'Altar Ratu Supernova',       tx: 86,  ty: 300, color: '#f0abfc' },
+    { id: 'altar_lv1400', bossType: 'boss_lv1400', level: 1400, tier: 'cosmic', name: 'Altar Kaisar Galaksi',       tx: 156, ty: 296, color: '#e879f9' },
+    { id: 'altar_lv1450', bossType: 'boss_lv1450', level: 1450, tier: 'dragon', name: 'Altar Naga Emas',            tx: 256, ty: 256, color: '#fde047' },
+    { id: 'altar_lv1500', bossType: 'boss_lv1500', level: 1500, tier: 'dragon', name: 'Altar Naga Petir',           tx: 292, ty: 258, color: '#60a5fa' },
+    { id: 'altar_lv1550', bossType: 'boss_lv1550', level: 1550, tier: 'dragon', name: 'Altar Naga Void',            tx: 258, ty: 294, color: '#f43f5e' },
+    { id: 'altar_lv1600', bossType: 'boss_lv1600', level: 1600, tier: 'dragon', name: 'Altar Maharaja Naga',        tx: 296, ty: 296, color: '#f97316' },
+  ];
+
+  // Shop Catalog
+  const SHOP_STOCK = {
+    weapon: [
+      { kind: 'item', id: 'forest_dagger',   price: 45 },
+      { kind: 'item', id: 'timber_axe',      price: 85 },
+      { kind: 'item', id: 'desert_scimitar', price: 130 },
+      { kind: 'item', id: 'crystal_spear',   price: 220 },
+      { kind: 'item', id: 'magma_blade',     price: 310 },
+      { kind: 'item', id: 'wood_shield',     price: 40 },
+      { kind: 'item', id: 'iron_shield',     price: 105 },
+      { kind: 'item', id: 'forest_shield',   price: 170 },
+      { kind: 'item', id: 'sun_shield',      price: 290 },
+    ],
+    armor: [
+      { kind: 'item', id: 'wolf_leather',    price: 95 },
+      { kind: 'item', id: 'sun_plate',       price: 155 },
+      { kind: 'item', id: 'crystal_mail',    price: 270 },
+      { kind: 'item', id: 'wind_ring',       price: 55 },
+      { kind: 'item', id: 'fang_necklace',   price: 120 },
+      { kind: 'item', id: 'oasis_charm',     price: 140 },
+      { kind: 'item', id: 'mana_stone',      price: 250 },
+    ],
+    castle: STRUCT_ORDER.map(id => ({ kind: 'struct', id, price: STRUCT_TYPES[id].price })),
+    summon: [
+      ...SUMMON_ORDER.map(id => ({ kind: 'scroll', id, price: SUMMON_TYPES[id].price })),
+      { kind: 'item', id: 'potion',       price: 20 },
+      { kind: 'item', id: 'super_elixir', price: 75 },
+    ],
+  };
+
+  
+
+const LOOT_TABLES = {
+    slime:       { gear: 0.34, part: 0.42, gPool: [['forest_dagger',3],['wind_ring',2.5],['wood_shield',1.8],['potion',2]], pPool: [['blade_vine',2],['hilt_wood',3],['gem_wind',2]] },
+    boar:        { gear: 0.38, part: 0.44, gPool: [['timber_axe',2.5],['wolf_leather',2],['wood_shield',2],['wind_ring',2]], pPool: [['blade_iron',2.5],['hilt_leather',3],['blade_axe',1.5]] },
+    wolf:        { gear: 0.42, part: 0.45, gPool: [['timber_axe',2],['wolf_leather',2.5],['iron_shield',1.6],['fang_necklace',2]], pPool: [['hilt_bone',2.5],['hilt_leather',2],['gem_wind',2]] },
+    treant:      { gear: 0.46, part: 0.50, gPool: [['timber_axe',2],['forest_shield',2],['oasis_charm',2],['sun_plate',1.5]], pPool: [['blade_vine',2.5],['hilt_wood',2],['gem_life',1.2]] },
+    crab:        { gear: 0.44, part: 0.46, gPool: [['crystal_spear',1.4],['crystal_shield',1.2],['wolf_leather',2],['oasis_charm',2]], pPool: [['blade_crystal',1.4],['hilt_crystal',1.5],['gem_ice',2]] },
+    scorpion:    { gear: 0.46, part: 0.48, gPool: [['desert_scimitar',2.5],['sun_plate',2.5],['sun_shield',1.2],['oasis_charm',2]], pPool: [['blade_sun',2.2],['hilt_bone',2],['gem_fire',1.8]] },
+    mummy:       { gear: 0.50, part: 0.52, gPool: [['moon_blade',1.4],['sun_plate',2],['sun_shield',1.5],['mana_stone',1.8]], pPool: [['blade_sun',2],['blade_moon',1],['gem_life',1.5],['gem_fire',1.8]] },
+    golem:       { gear: 0.54, part: 0.56, gPool: [['magma_blade',2],['crystal_mail',2],['iron_shield',1.4],['mana_stone',1.8],['super_elixir',1.5]], pPool: [['blade_magma',2],['hilt_obsidian',1.4],['gem_fire',2.2]] },
+    drake:       { gear: 0.58, part: 0.62, gPool: [['magma_blade',2],['moon_blade',1.5],['obsidian_aegis',0.8],['dragon_shield',0.6],['super_elixir',1.6]], pPool: [['blade_magma',2],['blade_moon',1.5],['hilt_obsidian',1.8],['gem_star',0.9]] },
+    boss:        { gear: 1.0,  part: 1.0,  gPool: [['excalibur_verdantia',2],['obsidian_aegis',2],['dragon_shield',1.5],['guardian_crown',2]], pPool: [['blade_moon',2],['hilt_obsidian',2],['gem_star',2]] },
+    boss_slime_king: { gear: 1.0, part: 1.0, gPool: [['forest_dagger',2],['wood_shield',2],['iron_shield',1.5],['wind_ring',2]], pPool: [['blade_vine',2],['hilt_leather',2],['gem_wind',2]] },
+    boss_boar_alpha: { gear: 1.0, part: 1.0, gPool: [['timber_axe',2.5],['wolf_leather',2],['iron_shield',2],['fang_necklace',2]], pPool: [['blade_axe',2.5],['hilt_bone',2]] },
+    boss_crab_titan: { gear: 1.0, part: 1.0, gPool: [['crystal_spear',2],['crystal_shield',1.8],['oasis_charm',2]], pPool: [['blade_crystal',2],['gem_ice',2.2]] },
+    boss_wolf_moon:  { gear: 1.0, part: 1.0, gPool: [['moon_blade',2.2],['wolf_leather',2],['forest_shield',2],['fang_necklace',2]], pPool: [['blade_moon',1.8],['hilt_bone',2.5]] },
+    boss_obsidian:   { gear: 1.0, part: 1.0, gPool: [['magma_blade',2.5],['obsidian_aegis',2.5],['dragon_shield',2],['mana_stone',2]], pPool: [['blade_magma',2],['hilt_obsidian',2.5],['gem_fire',2.5]] },
+    boss_void_god:   { gear: 1.0, part: 1.0, gPool: [['excalibur_verdantia',3],['magma_emperor_blade',3],['dragon_shield',3],['magma_emperor_armor',3],['guardian_crown',3]], pPool: [['blade_moon',3],['hilt_obsidian',3],['gem_star',4]] },
+    boss_forest:    { gear: 1.0,  part: 1.0,  gPool: [['sylvan_halberd',3],['forest_shield',2.2],['sylvan_armor',2.2]], pPool: [['blade_vine',2],['gem_life',2.5]] },
+    boss_shadow:    { gear: 1.0,  part: 1.0,  gPool: [['moon_blade',3],['obsidian_aegis',2.4],['mana_stone',2.2]], pPool: [['blade_moon',2.5],['hilt_obsidian',2]] },
+    boss_desert:    { gear: 1.0,  part: 1.0,  gPool: [['pharaoh_khopesh',3],['sun_shield',2.2],['pharaoh_robe',2.2]], pPool: [['blade_sun',2],['hilt_bone',2],['gem_fire',2]] },
+    boss_thunder:   { gear: 1.0,  part: 1.0,  gPool: [['crystal_spear',2.5],['crystal_shield',2.5],['mana_stone',2.2]], pPool: [['blade_crystal',2.5],['hilt_crystal',2.2],['gem_ice',2]] },
+    boss_ice:       { gear: 1.0,  part: 1.0,  gPool: [['frost_greatsword',3],['crystal_shield',2.2],['crystal_mail',2.2]], pPool: [['blade_crystal',2],['hilt_crystal',2],['gem_ice',2.5]] },
+    boss_venom:     { gear: 1.0,  part: 1.0,  gPool: [['sylvan_halberd',2.5],['forest_shield',2.5],['sylvan_armor',2.5]], pPool: [['blade_vine',2.5],['gem_life',2.5]] },
+    boss_magma:     { gear: 1.0,  part: 1.0,  gPool: [['magma_emperor_blade',3],['dragon_shield',2.5],['magma_emperor_armor',2.5]], pPool: [['blade_magma',2],['hilt_obsidian',2],['gem_star',2.5]] },
+    boss_celestial: { gear: 1.0,  part: 1.0,  gPool: [['magma_emperor_blade',3],['dragon_shield',3],['magma_emperor_armor',3],['guardian_crown',3],['excalibur_verdantia',3]], pPool: [['blade_moon',2.5],['hilt_obsidian',2.5],['gem_star',3.5]] },
+    chest:       { gear: 1.0,  part: 0.85, gPool: [['timber_axe',2],['desert_scimitar',2],['crystal_spear',1.5],['moon_blade',1.2],['iron_shield',1.8],['forest_shield',1.2],['sun_shield',0.9],['sun_plate',2],['crystal_mail',1.4],['fang_necklace',1.8],['oasis_charm',1.8],['mana_stone',1.2],['super_elixir',1.6]], pPool: [['blade_sun',2],['blade_crystal',1.8],['blade_magma',1.2],['hilt_crystal',1.8],['hilt_obsidian',1],['gem_fire',2],['gem_ice',2],['gem_life',1.5],['gem_star',0.5]] },
+  };
+
+  function pickWeighted(pool) {
+    const tot = pool.reduce((s, x) => s + x[1], 0);
+    let r = Math.random() * tot;
+    for (const [id, w] of pool) { r -= w; if (r <= 0) return id; }
+    return pool[0][0];
+  }
+  function rollGearLoot(key, luckBonus = 0) {
+    let t = LOOT_TABLES[key];
+    if (!t && key && key.startsWith('boss_')) t = LOOT_TABLES.boss_celestial;
+    else if (!t && key && (key.startsWith('bali_') || key.startsWith('sakura_') || key.startsWith('crystal_'))) t = LOOT_TABLES.drake;
+    if (!t || Math.random() > Math.min(1, t.gear + luckBonus)) return null;
+    return pickWeighted(t.gPool);
+  }
+  function rollPartLoot(key, luckBonus = 0) {
+    let t = LOOT_TABLES[key];
+    if (!t && key && key.startsWith('boss_')) t = LOOT_TABLES.boss_celestial;
+    else if (!t && key && (key.startsWith('bali_') || key.startsWith('sakura_') || key.startsWith('crystal_'))) t = LOOT_TABLES.drake;
+    if (!t || Math.random() > Math.min(1, t.part + luckBonus)) return null;
+    return pickWeighted(t.pPool);
+  }
+
+  function itemStatText(item) {
+    const p = [];
+    if (item.atk) p.push(`+${item.atk} ATK`);
+    if (item.hp) p.push(`+${item.hp} HP`);
+    if (item.def) p.push(`+${item.def} DEF`);
+    if (item.spd) p.push(`+${item.spd} SPD`);
+    if (item.stamina) p.push(`+${item.stamina} ST`);
+    if (item.crit) p.push(`+${Math.round(item.crit * 100)}% CRIT`);
+    if (item.lifesteal) p.push(`+${Math.round(item.lifesteal * 100)}% Lifesteal`);
+    if (item.regen) p.push(`+${item.regen} HP/d`);
+    if (item.range > 0) p.push(`+${item.range} Jarak`);
+    if (item.magicBonus) p.push(`+${Math.round(item.magicBonus * 100)}% Sihir`);
+    if (item.block) p.push(`+${Math.round(item.block * 100)}% Blok`);
+    if (item.healPct) p.push(`Pulih ${Math.round(item.healPct * 100)}% HP`);
+    return p.join(' · ') || item.desc || '';
+  }
+
+  
+
+const NOTE = {
+    '': 0, C2: 65.41, D2: 73.42, E2: 82.41, F2: 87.31, Fs2: 92.50, G2: 98.00, Gs2: 103.83, A2: 110.00, As2: 116.54, B2: 123.47,
+    C3: 130.81, Cs3: 138.59, D3: 146.83, D3s: 155.56, E3: 164.81, F3: 174.61, Fs3: 185.00, G3: 196.00, Gs3: 207.65, A3: 220.00, As3: 233.08, B3: 246.94,
+    C4: 261.63, Cs4: 277.18, D4: 293.66, D4s: 311.13, E4: 329.63, F4: 349.23, Fs4: 369.99, G4: 392.00, Gs4: 415.30, A4: 440.00, As4: 466.16, B4: 493.88,
+    C5: 523.25, Cs5: 554.37, D5: 587.33, D5s: 622.25, E5: 659.25, F5: 698.46, Fs5: 739.99, G5: 783.99, Gs5: 830.61, A5: 880.00, As5: 932.33, B5: 987.77, C6: 1046.50,
+  };
+
+  const BGM_TRACKS = {
+    adventure: {
+      bpm: 124, melType: 'triangle', melVol: 0.18, arpType: 'sine', arpVol: 0.085, bassVol: 0.21, kickEvery: 4, hatOdd: true,
+      mel: ['B4','','D5','','G5','Fs5','E5','','D5','','B4','C5','D5','','','','A4','','C5','','Fs5','E5','D5','','C5','','A4','','B4','','','','G4','','B4','','E5','D5','C5','','B4','','G4','A4','B4','','D5','','C5','','E5','','G5','','Fs5','E5','D5','','A4','','G4','','',''],
+      arp: ['G3','B3','D4','G4','D4','B3','G3','B3','D3','Fs3','A3','D4','A3','Fs3','D3','Fs3','E3','G3','B3','E4','B3','G3','E3','G3','C3','E3','G3','C4','D3','Fs3','A3','D4'],
+      bass:['G2','','','','D3','','','','D3','','','','A2','','','','E3','','','','B2','','','','C3','','','','D3','','',''],
+    },
+    battle: {
+      bpm: 142, melType: 'square', melVol: 0.08, arpType: 'triangle', arpVol: 0.07, bassVol: 0.22, kickEvery: 2, hatOdd: false,
+      mel: ['A4','C5','E5','','D5','C5','B4','','A4','B4','C5','D5','E5','','','','F5','E5','D5','C5','G5','','F5','E5','D5','','C5','B4','A4','','',''],
+      arp: ['A3','E4','A3','E4','G3','D4','G3','D4','F3','C4','F3','C4','E3','B3','E3','B3','A3','E4','C4','E4','G3','D4','B3','D4','F3','C4','A3','C4','E3','B3','Gs3','B3'],
+      bass:['A2','A2','A2','','G2','G2','G2','','F2','F2','F2','','E2','E2','E2','','A2','A2','A2','','G2','G2','G2','','F2','F2','F2','','E2','E2','E2',''],
+    },
+    night: {
+      bpm: 86, melType: 'sine', melVol: 0.16, arpType: 'sine', arpVol: 0.075, bassVol: 0.15, kickEvery: 8, hatOdd: false,
+      mel: ['E5','','','','B4','','G4','','A4','','','','E4','','','','C5','','B4','','A4','','G4','','Fs4','','','','E4','','',''],
+      arp: ['E3','G3','B3','E4','B3','G3','E3','B3','A3','C4','E4','A4','E4','C4','A3','E3','C3','E3','G3','C4','G3','E3','C3','E3','D3','Fs3','A3','D4','B2','E3','G3','B3'],
+      bass:['E2','','','','','','','','A2','','','','','','','','C2','','','','','','','','D2','','','','B2','','',''],
+    },
+    desert: {
+      bpm: 112, melType: 'sawtooth', melVol: 0.07, arpType: 'triangle', arpVol: 0.08, bassVol: 0.2, kickEvery: 4, hatOdd: true,
+      mel: ['A4','','As4','','Cs5','','D5','','E5','','D5','Cs5','As4','','A4','','F5','','E5','D5','Cs5','','As4','','A4','','G4','As4','A4','','',''],
+      arp: ['A3','D4','F4','A4','D4','A3','As3','D4','G3','As3','D4','G4','As3','G3','A3','Cs4','A3','D4','F4','A4','G3','As3','D4','G4','F3','A3','D4','F4','E3','A3','Cs4','E4'],
+      bass:['D2','','','D2','A2','','','A2','G2','','','G2','A2','','','A2','D2','','','D2','G2','','','G2','F2','','','F2','E2','','A2',''],
+    },
+    boss: {
+      bpm: 152, melType: 'sawtooth', melVol: 0.1, arpType: 'square', arpVol: 0.06, bassVol: 0.22, kickEvery: 2, hatOdd: false,
+      mel: ['E5','','E5','G5','Fs5','','E5','','D5','','D5','E5','C5','','B4','','E5','','G5','A5','B5','','A5','G5','Fs5','','E5','D5s','E5','','','','G5','','E5','B4','C5','','A4','','B4','','D4s','Fs4','B4','','','','E5','G5','B5','A5','G5','Fs5','E5','D5','C5','','B4','','E5','','',''],
+      arp: ['E3','E2','E3','E2','E3','E2','E3','E2','D3','D2','D3','D2','C3','C2','B2','B2','E3','E2','E3','E2','A2','A2','C3','C3','B2','B2','D3','D3','E3','E2','E3','E2'],
+      bass:['E2','','E2','','E2','','E2','','D2','','D2','','C2','','B2','','E2','','E2','','A2','','C2','','B2','','D2','','E2','','E2',''],
+    },
+    boss_mystic: {
+      bpm: 138, melType: 'triangle', melVol: 0.18, arpType: 'sine', arpVol: 0.09, bassVol: 0.19, kickEvery: 4, hatOdd: true,
+      mel: ['A4','','C5','E5','G5','','F5','E5','D5','','B4','D5','E5','','','','A5','','G5','E5','F5','','D5','B4','C5','','B4','G4','A4','','',''],
+      arp: ['A3','C4','E4','A4','F3','A3','C4','F4','G3','B3','D4','G4','E3','Gs3','B3','E4','A3','C4','E4','A4','D3','F3','A3','D4','E3','G3','B3','E4','A3','E4','C4','A3'],
+      bass:['A2','','A2','','F2','','F2','','G2','','G2','','E2','','E2','','A2','','A2','','D2','','D2','','E2','','E2','','A2','','',''],
+    },
+    boss_storm: {
+      bpm: 162, melType: 'square', melVol: 0.085, arpType: 'sawtooth', arpVol: 0.05, bassVol: 0.23, kickEvery: 2, hatOdd: false,
+      mel: ['D5','F5','A5','','G5','F5','E5','','D5','E5','F5','G5','A5','','C5','','As4','D5','F5','','E5','D5','Cs5','','D5','','A4','F5','E5','','D5',''],
+      arp: ['D3','A3','D4','F4','C3','G3','C4','E4','As2','F3','As3','D4','A2','E3','A3','Cs4','D3','A3','F4','A4','C3','G3','E4','G4','As2','F3','D4','F4','A2','Cs4','E4','A4'],
+      bass:['D2','D2','','D2','C2','C2','','C2','As2','As2','','As2','A2','A2','','A2','D2','D2','','D2','C2','C2','','C2','As2','','A2','','D2','','',''],
+    },
+    boss_magma: {
+      bpm: 166, melType: 'sawtooth', melVol: 0.11, arpType: 'square', arpVol: 0.055, bassVol: 0.25, kickEvery: 2, hatOdd: false,
+      mel: ['G4','','As4','G4','Fs4','','G4','','D5','','Cs5','C5','As4','','A4','','G4','','As4','D5','F5','','D5','Cs5','C5','','As4','A4','G4','','',''],
+      arp: ['G2','G2','As2','G2','G2','D3','As2','G2','F2','F2','As2','F2','E2','E2','A2','E2','G2','G2','D3','G2','Fs2','Fs2','C3','Fs2','F2','F2','C3','F2','D2','D2','A2','D2'],
+      bass:['G2','G2','G2','','G2','G2','G2','','F2','F2','F2','','E2','E2','','','G2','G2','G2','','Fs2','Fs2','','','F2','F2','','','D2','D2','D2',''],
+    },
+    boss_divine: {
+      bpm: 148, melType: 'triangle', melVol: 0.2, arpType: 'sine', arpVol: 0.1, bassVol: 0.21, kickEvery: 4, hatOdd: false,
+      mel: ['C5','','E5','G5','B5','','A5','G5','F5','','A5','C5','G5','','','','E5','','G5','B5','C5','','B5','A5','G5','','F5','E5','D5','','C5',''],
+      arp: ['C4','E4','G4','B4','A3','C4','E4','A4','F3','A3','C4','F4','G3','B3','D4','G4','C4','E4','G4','C5','A3','C4','E4','A4','F3','A3','D4','F4','G3','B3','D4','G4'],
+      bass:['C3','','','C3','A2','','','A2','F2','','','F2','G2','','','G2','C3','','','C3','A2','','','A2','D2','','','D2','G2','','G2',''],
+    },
+    boss_cosmic: {
+      bpm: 174, melType: 'sawtooth', melVol: 0.105, arpType: 'triangle', arpVol: 0.085, bassVol: 0.24, kickEvery: 1, hatOdd: false,
+      mel: ['E5','G5','B5','','As5','A5','G5','E5','Fs5','A5','C5','','B4','A4','G4','Fs4','E5','G5','B5','D5','C5','B4','A4','G4','Fs5','','D5s','','E5','','B4',''],
+      arp: ['E3','B3','E4','G4','D3','A3','D4','Fs4','C3','G3','C4','E4','B2','Fs3','B3','D4s','E3','B3','G4','B4','D3','A3','Fs4','A4','C3','G3','E4','G4','B2','D4s','Fs4','B4'],
+      bass:['E2','','E2','E2','D2','','D2','D2','C2','','C2','C2','B2','','B2','B2','E2','','E2','E2','D2','','D2','D2','C2','','C2','C2','B2','B2','E2',''],
+    },
+  };
+  const BOSS_BGM_MAP = {
+    boss: 'boss',
+    boss_slime_king: 'adventure', boss_boar_alpha: 'battle', boss_crab_titan: 'boss_storm',
+    boss_wolf_moon: 'boss_mystic', boss_forest: 'boss_mystic', boss_shadow: 'boss',
+    boss_desert: 'desert', boss_thunder: 'boss_storm', boss_ice: 'boss_storm',
+    boss_venom: 'boss_magma', boss_obsidian: 'boss', boss_magma: 'boss_magma',
+    boss_celestial: 'boss_divine', boss_void_god: 'boss_cosmic',
+    boss_chrono: 'boss_cosmic', boss_abyss: 'boss_cosmic', boss_seraph: 'boss_divine', boss_eternal: 'boss_cosmic',
+    boss_titan_astral: 'boss_cosmic', boss_omega: 'boss_cosmic',
+    boss_barong: 'boss_mystic', boss_rangda: 'boss_magma',
+    boss_shogun_sakura: 'boss_mystic', boss_kitsune: 'boss_storm', boss_crystal_archon: 'boss_cosmic',
+    boss_lv700: 'boss_storm', boss_lv725: 'boss_mystic', boss_lv750: 'boss_divine',
+    boss_lv775: 'boss_storm', boss_lv800: 'boss_divine', boss_lv825: 'boss_cosmic',
+    boss_lv850: 'boss_cosmic', boss_lv875: 'boss_divine', boss_lv900: 'boss_cosmic',
+    boss_lv925: 'boss_cosmic', boss_lv950: 'boss_cosmic', boss_lv975: 'boss_cosmic',
+    boss_lv1000: 'boss_cosmic',
+    boss_lv1050: 'boss_storm', boss_lv1100: 'boss_storm', boss_lv1150: 'boss_cosmic', boss_lv1200: 'boss_divine',
+    boss_lv1250: 'boss_cosmic', boss_lv1300: 'boss_cosmic', boss_lv1350: 'boss_cosmic', boss_lv1400: 'boss_cosmic',
+    boss_lv1450: 'boss_divine', boss_lv1500: 'boss_storm', boss_lv1550: 'boss_magma', boss_lv1600: 'boss_cosmic',
+  };
+  // Add Cs4/Cs5 quickly
+  NOTE.Cs4 = 277.18; NOTE.Cs5 = 554.37;
+
+  
+
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const dist = (ax, ay, bx, by) => Math.hypot(bx - ax, by - ay);
+  const randRange = (a, b) => a + Math.random() * (b - a);
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
+  function hash2D(x, y, seed = 1337) {
+    let n = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(seed, 1442695041);
+    n = (n ^ (n >>> 13)) | 0; n = Math.imul(n, 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+  }
+  function smoothNoise(x, y, scale, seed) {
+    const sx = x / scale, sy = y / scale, x0 = Math.floor(sx), y0 = Math.floor(sy);
+    const fx = sx - x0, fy = sy - y0, ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+    return lerp(lerp(hash2D(x0, y0, seed), hash2D(x0 + 1, y0, seed), ux), lerp(hash2D(x0, y0 + 1, seed), hash2D(x0 + 1, y0 + 1, seed), ux), uy);
+  }
+  
+
+export const TILE_PALETTE = {
+  [T_WATER]:          [18, 96, 152],
+  [T_SHALLOW]:        [38, 170, 212],
+  [T_GRASS]:          [82, 168, 76],
+  [T_FOREST]:         [44, 122, 60],
+  [T_SAND]:           [226, 194, 114],
+  [T_STONE]:          [122, 124, 134],
+  [T_BASALT]:         [72, 62, 74],
+  [T_LAVA]:           [245, 96, 18],
+  [T_ROAD]:           [182, 146, 94],
+  [T_BRIDGE]:         [138, 86, 46],
+  [T_PLAZA]:          [190, 188, 180],
+  [T_SNOW]:           [222, 240, 254],
+  [T_SWAMP]:          [72, 112, 58],
+  [T_ASTRAL]:         [90, 56, 152],
+  [T_WHITE_SAND]:     [248, 240, 216],
+  [T_TROPICAL]:       [58, 192, 102],
+  [T_RICE]:           [130, 210, 82],
+  [T_TROPICAL_WATER]: [18, 188, 224],
+  [T_SAKURA]:         [240, 178, 206],
+  [T_PETAL_PATH]:     [250, 224, 236],
+  [T_CRYSTAL]:        [70, 124, 222],
+  [T_UNDERSEA]:       [16, 116, 156],
+  [T_GALAXY]:         [34, 22, 82],
+  [T_DRAGON_FLOOR]:   [134, 34, 26],
+};
+
+export function generateWorldData() {
+  const tiles = new Uint8Array(MAP_W * MAP_H);
+  const tileVar = new Uint8Array(MAP_W * MAP_H);
+  let props = [], houses = [], npcs = [], shrines = [], chests = [], campfires = [];
+  let enemies = [], projectiles = [], drops = [], particles = [], floats = [], slashArcs = [], afterimages = [], spellEffects = [], activeZones = [];
+  let allies = [], bossAltars = [];
+
+  const VILLAGE_CX = 80, VILLAGE_CY = 80;
+  const BOSS_ARENA = { cx: 130 * TILE, cy: 28 * TILE, r: 9 * TILE };
+  const setTile = (tx, ty, t) => { if (tx >= 0 && ty >= 0 && tx < MAP_W && ty < MAP_H) tiles[ty * MAP_W + tx] = t; };
+  const getTile = (tx, ty) => (tx < 0 || ty < 0 || tx >= MAP_W || ty >= MAP_H) ? T_WATER : tiles[ty * MAP_W + tx];
+  const isWaterTile = (t) => t === T_WATER || t === T_TROPICAL_WATER;
+  const isSolidTile = (t) => t === T_WATER || t === T_TROPICAL_WATER || t === T_LAVA;
+
+  function getBiomeAtTile(tx, ty) {
+    if (dist(tx, ty, VILLAGE_CX, VILLAGE_CY) <= 17) return 'village';
+    const n1 = smoothNoise(tx, ty, 18, 42), n2 = smoothNoise(tx, ty, 11, 99);
+    const wx = tx + (n1 - 0.5) * 26 + (n2 - 0.5) * 14;
+    const wy = ty + (n2 - 0.5) * 26 + (n1 - 0.5) * 14;
+    if (wx >= 238 && wy < 206) return 'undersea';
+    if (wx < 206 && wy >= 238) return 'galaxy';
+    if (wx >= 206 && wy >= 206 && (wx >= 238 || wy >= 238)) return 'dragon_palace';
+    if (wx >= 162 && wy < 146) return 'bali';
+    if (wx < 146 && wy >= 162) return 'sakura';
+    if (wx >= 146 && wy >= 146 && (wx >= 162 || wy >= 162)) return 'crystal';
+    if (wx < 38 && wy >= 12 && wy <= 68) return 'tundra';
+    if (wx >= 54 && wx <= 108 && wy >= 120) return 'swamp';
+    if (wx >= 116 && wy >= 116) return 'astral';
+    if (wx < 77 && wy < 77) return 'forest';
+    if (wx >= 83 && wy < 77) return 'volcano';
+    if (wx < 77 && wy >= 83) return 'lake';
+    if (wx >= 83 && wy >= 83) return 'desert';
+    return 'meadow';
+  }
+  function rebuildPropGrid() {
+    propGrid = new Array(GRID_COLS * GRID_ROWS);
+    for (let i = 0; i < propGrid.length; i++) propGrid[i] = [];
+    for (let i = 0; i < props.length; i++) {
+      const p = props[i];
+      propGrid[clamp(Math.floor(p.y / GRID_CELL), 0, GRID_ROWS - 1) * GRID_COLS + clamp(Math.floor(p.x / GRID_CELL), 0, GRID_COLS - 1)].push(p);
+    }
+  }
+  function forNearbyProps(x, y, radius, cb) {
+    const gx0 = clamp(Math.floor((x - radius) / GRID_CELL), 0, GRID_COLS - 1), gx1 = clamp(Math.floor((x + radius) / GRID_CELL), 0, GRID_COLS - 1);
+    const gy0 = clamp(Math.floor((y - radius) / GRID_CELL), 0, GRID_ROWS - 1), gy1 = clamp(Math.floor((y + radius) / GRID_CELL), 0, GRID_ROWS - 1);
+    for (let gy = gy0; gy <= gy1; gy++) {
+      const row = gy * GRID_COLS;
+      for (let gx = gx0; gx <= gx1; gx++) {
+        const cell = propGrid[row + gx]; if (!cell) continue;
+        for (let i = 0; i < cell.length; i++) if (cb(cell[i]) === false) return;
+      }
+    }
+  }
+  function carveRoad(x0, y0, x1, y1, width = 1) {
+    const steps = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 2.5);
+    for (let i = 0; i <= steps; i++) {
+      const f = i / steps;
+      const cx = Math.round(lerp(x0, x1, f) + Math.sin(f * Math.PI * 2) * 1.8);
+      const cy = Math.round(lerp(y0, y1, f) + Math.cos(f * Math.PI * 2) * 1.5);
+      for (let dy = -width; dy <= width; dy++) for (let dx = -width; dx <= width; dx++) {
+        const tx = cx + dx, ty = cy + dy; if (tx <= 3 || ty <= 3 || tx >= MAP_W - 4 || ty >= MAP_H - 4) continue;
+        const cur = getTile(tx, ty);
+        if (cur === T_WATER || cur === T_SHALLOW || cur === T_TROPICAL_WATER || cur === T_LAVA) setTile(tx, ty, T_BRIDGE);
+        else if (cur !== T_PLAZA && cur !== T_BRIDGE) setTile(tx, ty, T_ROAD);
+      }
+    }
+  }
+  function carveBridgeLine(x0, y0, x1, y1) {
+    const steps = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 2);
+    for (let i = 0; i <= steps; i++) {
+      const tx = Math.round(lerp(x0, x1, i / steps)), ty = Math.round(lerp(y0, y1, i / steps));
+      for (let d = -1; d <= 1; d++) {
+        const bx = tx + (Math.abs(x1 - x0) < Math.abs(y1 - y0) ? d : 0), by = ty + (Math.abs(x1 - x0) >= Math.abs(y1 - y0) ? d : 0);
+        const cur = getTile(bx, by); if (cur === T_WATER || cur === T_SHALLOW || cur === T_LAVA) setTile(bx, by, T_BRIDGE);
+      }
+    }
+  }
+
+  function generateWorld() {
+    const rng = mulberry32(20261224);
+    props = []; houses = []; npcs = []; shrines = []; chests = []; campfires = [];
+    enemies = []; projectiles = []; drops = []; particles = []; floats = []; slashArcs = []; afterimages = []; spellEffects = []; activeZones = [];
+    allies = []; bossAltars = [];
+            
+    for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) {
+      const idx = y * MAP_W + x; tileVar[idx] = Math.floor(hash2D(x, y, 77) * 4);
+      const n1 = smoothNoise(x, y, 13, 42), n2 = smoothNoise(x, y, 6, 99), n3 = smoothNoise(x, y, 22, 137);
+      const wx = x + (n3 - 0.5) * 28 + (n1 - 0.5) * 18 + (n2 - 0.5) * 9;
+      const wy = y + (n1 - 0.5) * 28 + (n3 - 0.5) * 18 + (n2 - 0.5) * 9;
+      const edgeD = Math.min(x, y, MAP_W - 1 - x, MAP_H - 1 - y);
+      // Natural curved outer ocean border of the full 320x320 world
+      if (edgeD + smoothNoise(x, y, 14, 11) * 9.5 + (n2 - 0.5) * 4 < 8.5) {
+        tiles[idx] = (wx >= 160 && wy < 146) ? T_TROPICAL_WATER : T_WATER;
+        continue;
+      }
+
+      // Central Village & saved player castle zone ALWAYS stay lush & untouched!
+      if (dist(x, y, VILLAGE_CX, VILLAGE_CY) < 16.5) { tiles[idx] = T_GRASS; continue; }
+
+      // Organic Realms (NO straight ruler cuts / NO rectangular patchwork!)
+      if (wx >= 238 && wy < 206) {
+        if (dist(x, y, 296, 158) < 9.5) tiles[idx] = T_PLAZA;
+        else if (dist(wx, wy, 268, 102) < 10 + n2 * 4) tiles[idx] = T_TROPICAL_WATER;
+        else tiles[idx] = T_UNDERSEA;
+        continue;
+      }
+      if (wx < 206 && wy >= 238) {
+        if (dist(x, y, 156, 296) < 9.5) tiles[idx] = T_PLAZA;
+        else tiles[idx] = T_GALAXY;
+        continue;
+      }
+      if (wx >= 206 && wy >= 206 && (wx >= 238 || wy >= 238)) {
+        if (dist(x, y, 296, 296) < 12) tiles[idx] = T_PLAZA;
+        else if (Math.abs((wx - wy)) < 4.5 && x > 246 && x < 288 && y > 246 && y < 288) tiles[idx] = T_LAVA;
+        else tiles[idx] = T_DRAGON_FLOOR;
+        continue;
+      }
+      if (wx >= 162 && wy < 146) {
+        const coastLine = 224 + Math.sin(y * 0.07) * 7 + (n3 - 0.5) * 10;
+        const westChannel = 165 + Math.sin(y * 0.09) * 5 + (n2 - 0.5) * 5;
+        if (x > coastLine) tiles[idx] = T_TROPICAL_WATER;
+        else if (x > coastLine - 9) tiles[idx] = T_WHITE_SAND;
+        else if (x < westChannel && y > 18 && y < 126 && Math.abs(y - 78) > 5 && Math.abs(y - 114) > 5) tiles[idx] = T_TROPICAL_WATER;
+        else if (x < westChannel + 5) tiles[idx] = T_WHITE_SAND;
+        else if (y < 18) tiles[idx] = (y < 12 ? T_TROPICAL_WATER : T_WHITE_SAND);
+        else {
+          const dPura = dist(x, y, 196, 84);
+          const dBeach = dist(wx, wy, 214, 114);
+          if (dBeach < 14) tiles[idx] = dBeach < 6.5 ? T_TROPICAL_WATER : T_WHITE_SAND;
+          else if (dPura < 13) tiles[idx] = dPura < 9 ? T_PLAZA : T_TROPICAL;
+          else if (wx >= 173 && wx <= 195 && wy >= 24 && wy <= 62 && (Math.floor((wy + n2 * 4) / 4) % 2 === 0)) tiles[idx] = T_RICE;
+          else tiles[idx] = T_TROPICAL;
+        }
+        continue;
+      }
+      if (wx < 146 && wy >= 162) {
+        const dPond = dist(wx, wy, 78, 198);
+        if (dPond < 10 + n2 * 3) tiles[idx] = dPond < 7.5 ? T_SHALLOW : T_PETAL_PATH;
+        else if (dist(x, y, 52, 186) < 6.5 || dist(x, y, 108, 204) < 6.5) tiles[idx] = T_PETAL_PATH;
+        else tiles[idx] = (n1 > 0.62) ? T_PETAL_PATH : T_SAKURA;
+        continue;
+      }
+      if (wx >= 146 && wy >= 146) {
+        const dPool = dist(wx, wy, 202, 184);
+        if (dPool < 5.5 + n2 * 3) tiles[idx] = T_SHALLOW;
+        else if (dist(x, y, 224, 222) < 9.5) tiles[idx] = T_PLAZA;
+        else tiles[idx] = (n1 > 0.72) ? T_ASTRAL : T_CRYSTAL;
+        continue;
+      }
+
+      // Inner Verdantia Continent (curved classic biomes + organic tundra/swamp/astral fringes!)
+      const bx = x + (n1 - 0.5) * 18, by = y + (n2 - 0.5) * 18;
+      if (bx < 78 && by < 78) {
+        tiles[idx] = n1 > 0.34 ? T_FOREST : T_GRASS;
+        if (dist(x, y, 48, 22) < 5.5 + n2 * 2) tiles[idx] = T_WATER;
+      } else if (bx >= 82 && by < 78) {
+        tiles[idx] = n2 > 0.25 ? T_BASALT : T_STONE;
+        const dA = dist(x, y, 130, 28);
+        if (dA > 10.5 && dA < 36 && n1 > 0.72) tiles[idx] = T_LAVA;
+        if (dist(x, y, 108, 20) < 4.6) tiles[idx] = T_LAVA;
+      } else if (bx < 78 && by >= 82) {
+        const dL = dist(x, y, 36, 122);
+        if (dL < 27 + (n1 - 0.5) * 8) {
+          tiles[idx] = T_WATER;
+          if (dist(x, y, 34, 122) < 6.5) tiles[idx] = T_SAND;
+          if (dist(x, y, 34, 122) < 4.5) tiles[idx] = T_GRASS;
+          if (dist(x, y, 52, 136) < 5.0) tiles[idx] = T_SAND;
+          if (dist(x, y, 22, 106) < 4.5) tiles[idx] = T_SAND;
+          if (dist(x, y, 44, 104) < 4.0) tiles[idx] = T_SAND;
+        } else if (dL < 30 + (n1 - 0.5) * 8) tiles[idx] = T_SAND;
+        else tiles[idx] = T_GRASS;
+      } else if (bx >= 82 && by >= 82) {
+        tiles[idx] = T_SAND;
+        if (dist(x, y, 114, 122) < 5.5) tiles[idx] = T_WATER;
+        else if (dist(x, y, 114, 122) < 7.8) tiles[idx] = T_GRASS;
+        if (dist(x, y, 138, 102) < 3.6) tiles[idx] = T_WATER;
+      } else tiles[idx] = T_GRASS;
+      if (tiles[idx] !== T_WATER && tiles[idx] !== T_LAVA) {
+        if (wx < 38 && wy >= 12 && wy <= 68) tiles[idx] = T_SNOW;
+        else if (wx >= 54 && wx <= 108 && wy >= 120) tiles[idx] = T_SWAMP;
+        else if (wx >= 116 && wy >= 116) tiles[idx] = T_ASTRAL;
+      }
+    }
+
+    for (let y = 74; y <= 86; y++) for (let x = 74; x <= 86; x++) if (dist(x, y, VILLAGE_CX, VILLAGE_CY) <= 6.2) setTile(x, y, T_PLAZA);
+    for (let y = 18; y <= 38; y++) for (let x = 120; x <= 140; x++) { const d = dist(x, y, 130, 28); if (d <= 9.2) setTile(x, y, d < 7.2 ? T_STONE : T_BASALT); }
+    for (let y = 116; y <= 128; y++) for (let x = 28; x <= 40; x++) { const d = dist(x, y, 34, 122); if (d <= 5.8) setTile(x, y, d <= 4.0 ? T_PLAZA : T_SAND); }
+
+    carveRoad(80, 80, 30, 30, 1); carveRoad(80, 80, 130, 28, 1);
+    carveRoad(80, 80, 130, 130, 1); carveRoad(80, 80, 34, 122, 1);
+    carveRoad(30, 30, 80, 28, 0); carveRoad(130, 130, 130, 52, 0);
+    carveBridgeLine(34, 122, 52, 136); carveBridgeLine(34, 122, 22, 106); carveBridgeLine(34, 122, 44, 104);
+    // Connecting bridges/roads to the 3 NEW expanded biomes!
+    carveRoad(154, 78, 196, 84, 1);  // East -> Pulau Bali (Pura Agung)
+    carveRoad(154, 114, 210, 118, 1);// Southeast -> Pantai Bali
+    carveRoad(196, 84, 196, 44, 0);  // Inside Bali -> Sawah & Altar utara
+    carveRoad(80, 154, 80, 186, 1);  // South -> Negeri Sakura
+    carveRoad(52, 186, 108, 204, 0); // Inside Sakura -> Altar Sakura
+    carveRoad(150, 156, 176, 178, 1);// Astral -> Ngarai Kristal
+    carveRoad(196, 126, 196, 176, 1);// Bali -> Ngarai Kristal
+    carveRoad(132, 192, 176, 192, 1);// Sakura -> Ngarai Kristal
+    carveRoad(176, 178, 224, 222, 1);// Crystal -> Arena Multiverse Lv.1000
+    // Connecting bridges/roads to the 3 NEW REALMS (Bawah Laut, Galaksi, Istana Naga)!
+    carveRoad(226, 84, 262, 56, 1);  // Bali -> Bawah Laut
+    carveRoad(262, 56, 292, 78, 1);
+    carveRoad(262, 56, 268, 128, 1);
+    carveRoad(268, 128, 296, 158, 1);// Bawah Laut -> Penguasa Bawah Laut Lv.1200
+    carveRoad(80, 226, 58, 268, 1);  // Sakura -> Galaksi
+    carveRoad(58, 268, 118, 274, 1);
+    carveRoad(118, 274, 156, 296, 1);// Galaksi -> Kaisar Galaksi Lv.1400
+    carveRoad(226, 222, 256, 256, 1);// Crystal -> Istana Naga
+    carveRoad(256, 256, 292, 258, 1);
+    carveRoad(256, 256, 258, 294, 1);
+    carveRoad(292, 258, 296, 296, 1);// Istana Naga -> Maharaja Naga Lv.1600
+    carveRoad(258, 294, 296, 296, 1);
+
+    houses = [
+      { x: 72.2 * TILE, y: 74.2 * TILE, w: 3.1 * TILE, h: 2.3 * TILE, roof: '#b45309', wall: '#d6c19e' },
+      { x: 84.5 * TILE, y: 74.4 * TILE, w: 3.2 * TILE, h: 2.3 * TILE, roof: '#7c2d12', wall: '#c7b8a1' },
+      { x: 72.4 * TILE, y: 83.2 * TILE, w: 3.0 * TILE, h: 2.2 * TILE, roof: '#166534', wall: '#d6c19e' },
+      { x: 84.6 * TILE, y: 83.0 * TILE, w: 3.0 * TILE, h: 2.2 * TILE, roof: '#1d4ed8', wall: '#d6c19e' },
+    ];
+    campfires = [
+      { x: 80.5 * TILE, y: 77.6 * TILE }, { x: 36.5 * TILE, y: 36.5 * TILE },
+      { x: 112.5 * TILE, y: 119.5 * TILE }, { x: 110.5 * TILE, y: 42.5 * TILE },
+      { x: 52.5 * TILE, y: 98.5 * TILE }, { x: 122.5 * TILE, y: 92.5 * TILE },
+      { x: 196.5 * TILE, y: 92.5 * TILE }, { x: 214.5 * TILE, y: 98.5 * TILE },
+      { x: 78.5 * TILE, y: 184.5 * TILE }, { x: 188.5 * TILE, y: 186.5 * TILE },
+    ];
+    npcs = [
+      {
+        id: 'elder', name: 'Tetua Raka', x: 78.0 * TILE, y: 79.4 * TILE, cloak: '#1e3a8a', hat: '#e2e8f0',
+        dialogue: () => {
+          const cnt = 0;
+          if (false) return 'Hebat! Penjaga Kuno Lv.25 kalah! Jelajahi peta 240×240 termasuk Pulau Bali, Sakura & Ngarai Kristal!';
+          if (cnt === 4) return 'Semua 4 Kuil aktif! Penjaga Kuno Lv.25 bangkit di Puncak Vulkanik (timur laut jauh).';
+          return `Dunia Verdantia kini makin luas (240×240)! Jelajahi Pulau Bali Tropis di Timur, Negeri Sakura di Selatan, & Boss hingga Lv.1000! Kuil (${cnt}/4).`;
+        }
+      },
+      {
+        id: 'smith', name: 'Pandai Besi Bima', x: 83.6 * TILE, y: 79.6 * TILE, cloak: '#7c2d12', hat: '#44403c',
+        actionLabel: 'Buka Tempa & Rakit', actionType: 'forge',
+        dialogue: () => 'Kumpulkan Bilah, Gagang & Permata dari monster lalu buka tab "Rakit Senjata" untuk menciptakan senjatamu sendiri!'
+      },
+      {
+        id: 'scout', name: 'Pengelana Sari', x: 80.8 * TILE, y: 83.0 * TILE, cloak: '#065f46', hat: '#f59e0b',
+        actionLabel: 'Buka Tas', actionType: 'bag',
+        dialogue: () => 'Ada 4 Altar Boss Terkuat (Lv.30–50) di ujung 4 bioma! Kalahkan mereka untuk senjata legendaris, perisai, dan zirah terbaik!'
+      },
+      {
+        id: 'merchant', name: 'Pedagang Arya', x: 78.2 * TILE, y: 82.8 * TILE, cloak: '#7e22ce', hat: '#fde047',
+        actionLabel: 'Buka Toko', actionType: 'shop',
+        dialogue: () => 'Selamat datang di Toko Verdantia! Aku jual senjata, perisai, zirah, bahan bangunan istana (tembok/gerbang/menara/altar), dan gulungan summon!'
+      }
+    ];
+    bossAltars = BOSS_ALTAR_SPECS.map(a => {
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+        if (Math.hypot(dx, dy) <= 2.3) setTile(a.tx + dx, a.ty + dy, T_PLAZA);
+      }
+      return Object.assign({}, a, { x: (a.tx + 0.5) * TILE, y: (a.ty + 0.5) * TILE, cd: 0 });
+    });
+    shrines = [
+      { id: 0, name: 'Kuil Hutan', x: 30.5 * TILE, y: 30.5 * TILE, color: '#22c55e', active: false },
+      { id: 1, name: 'Kuil Surya', x: 130.5 * TILE, y: 130.5 * TILE, color: '#facc15', active: false },
+      { id: 2, name: 'Kuil Air', x: 34.5 * TILE, y: 122.5 * TILE, color: '#38bdf8', active: false },
+      { id: 3, name: 'Kuil Api', x: 120.5 * TILE, y: 40.5 * TILE, color: '#f97316', active: false },
+    ];
+    shrines.forEach(s => { const sx = Math.floor(s.x / TILE), sy = Math.floor(s.y / TILE); for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (Math.hypot(dx, dy) <= 2.3) setTile(sx + dx, sy + dy, T_PLAZA); });
+
+    // 24 Treasure Chests across the expanded 160x160 world
+    const chestSpecs = [
+      [58,56,40,2,1],[38,44,50,3,1],[20,38,65,3,1],[48,14,75,4,1],[18,18,90,4,2],[64,22,55,2,1],
+      [98,98,45,2,1],[118,108,60,3,1],[142,96,80,4,1],[126,144,95,5,2],[102,140,70,3,1],[144,122,85,4,2],
+      [52,136,75,4,1],[22,106,75,4,1],[44,104,65,3,1],[62,118,50,2,1],[16,138,100,5,2],[56,148,70,3,1],
+      [96,52,60,4,1],[106,28,90,5,2],[146,44,105,6,2],[112,12,115,6,2],[148,18,130,7,2],[80,58,40,2,1],
+      // 12 New Treasure Chests in Bali, Sakura & Crystal!
+      [182,74,180,8,2],[204,76,220,9,2],[216,96,260,10,3],[192,38,240,9,2],
+      [62,174,300,11,3],[92,208,340,12,3],[42,202,320,11,3],[116,184,360,12,3],
+      [172,196,450,15,4],[206,178,520,16,4],[198,214,600,18,4],[224,208,750,22,5],
+    ];
+    chestSpecs.forEach(([tx, ty, coins, ore, potions], idx) => {
+      if (isSolidTile(getTile(tx, ty))) setTile(tx, ty, T_SAND);
+      chests.push({ id: idx, x: (tx + 0.5) * TILE, y: (ty + 0.5) * TILE, coins, ore, potions, opened: false });
+    });
+
+    const reserved = (wx, wy, pad) => {
+      if (dist(wx, wy, 80.5 * TILE, 80.5 * TILE) < 5.0 * TILE) return true;
+      for (const h of houses) if (wx > h.x - pad && wx < h.x + h.w + pad && wy > h.y - pad && wy < h.y + h.h + pad) return true;
+      for (const s of shrines) if (dist(wx, wy, s.x, s.y) < 3.4 * TILE) return true;
+      for (const c of campfires) if (dist(wx, wy, c.x, c.y) < 2.2 * TILE) return true;
+      for (const c of chests) if (dist(wx, wy, c.x, c.y) < 1.5 * TILE) return true;
+      for (const n of npcs) if (dist(wx, wy, n.x, n.y) < 1.8 * TILE) return true;
+      for (const ba of bossAltars) if (dist(wx, wy, ba.x, ba.y) < 3.4 * TILE) return true;
+      if (dist(wx, wy, BOSS_ARENA.cx, BOSS_ARENA.cy) < BOSS_ARENA.r - 0.5 * TILE) return true;
+      return false;
+    };
+
+    for (let ty = 4; ty < MAP_H - 4; ty++) for (let tx = 4; tx < MAP_W - 4; tx++) {
+      const t = getTile(tx, ty);
+      if (t === T_WATER || t === T_LAVA || t === T_ROAD || t === T_BRIDGE || t === T_PLAZA) continue;
+      const wx = (tx + 0.25 + rng() * 0.5) * TILE, wy = (ty + 0.25 + rng() * 0.5) * TILE;
+      if (reserved(wx, wy, 48)) continue;
+      const r = rng();
+      if (t === T_FOREST) {
+        if (r < 0.24) props.push({ type: rng() < 0.5 ? 'pine' : 'oak', x: wx, y: wy, r: 19, hp: 3, maxHp: 3, shake: 0, respawn: 0 });
+        else if (r < 0.31) props.push({ type: 'berry', x: wx, y: wy, r: 15, hp: 2, maxHp: 2, shake: 0, respawn: 0 });
+        else if (r < 0.335) props.push({ type: 'rock', x: wx, y: wy, r: 16, hp: 3, maxHp: 3, shake: 0, respawn: 0 });
+      } else if (t === T_GRASS) {
+        const inV = dist(tx, ty, VILLAGE_CX, VILLAGE_CY) < 17;
+        if (!inV && r < 0.09) props.push({ type: 'oak', x: wx, y: wy, r: 18, hp: 3, maxHp: 3, shake: 0, respawn: 0 });
+        else if (r < (inV ? 0.03 : 0.14)) props.push({ type: 'berry', x: wx, y: wy, r: 14, hp: 2, maxHp: 2, shake: 0, respawn: 0 });
+        else if (r < (inV ? 0.08 : 0.20)) props.push({ type: 'flower', x: wx, y: wy, r: 0, hp: 99, maxHp: 99, col: rng() < 0.5 ? '#fde047' : '#f472b6', respawn: 0 });
+      } else if (t === T_SAND) {
+        if (r < 0.055) props.push({ type: 'cactus', x: wx, y: wy, r: 14, hp: 2, maxHp: 2, shake: 0, respawn: 0 });
+        else if (r < 0.075) props.push({ type: 'ruin', x: wx, y: wy, r: 22, hp: 999, maxHp: 999, shake: 0, respawn: 0 });
+        else if (r < 0.10) props.push({ type: 'ore', x: wx, y: wy, r: 17, hp: 4, maxHp: 4, shake: 0, respawn: 0 });
+      } else if (t === T_BASALT || t === T_STONE) {
+        if (r < 0.085) props.push({ type: 'ore', x: wx, y: wy, r: 18, hp: 4, maxHp: 4, shake: 0, respawn: 0 });
+        else if (r < 0.125) props.push({ type: 'lavaRock', x: wx, y: wy, r: 20, hp: 5, maxHp: 5, shake: 0, respawn: 0 });
+      } else if (t === T_SNOW) {
+        if (r < 0.12) props.push({ type: 'pine', x: wx, y: wy, r: 19, hp: 3, maxHp: 3, shake: 0, respawn: 0 });
+        else if (r < 0.18) props.push({ type: 'ore', x: wx, y: wy, r: 17, hp: 4, maxHp: 4, shake: 0, respawn: 0 });
+      } else if (t === T_SWAMP) {
+        if (r < 0.10) props.push({ type: 'oak', x: wx, y: wy, r: 19, hp: 3, maxHp: 3, shake: 0, respawn: 0 });
+        else if (r < 0.17) props.push({ type: 'berry', x: wx, y: wy, r: 14, hp: 2, maxHp: 2, shake: 0, respawn: 0 });
+      } else if (t === T_ASTRAL) {
+        if (r < 0.09) props.push({ type: 'ore', x: wx, y: wy, r: 18, hp: 4, maxHp: 4, shake: 0, respawn: 0 });
+        else if (r < 0.13) props.push({ type: 'ruin', x: wx, y: wy, r: 22, hp: 999, maxHp: 999, shake: 0, respawn: 0 });
+      } else if (t === T_WHITE_SAND) {
+        if (r < 0.09) props.push({ type: 'palm', x: wx, y: wy, r: 18, hp: 4, maxHp: 4, shake: 0, respawn: 0 });
+        else if (r < 0.115) props.push({ type: 'bali_umbrella', x: wx, y: wy, r: 14, hp: 999, maxHp: 999, col: rng() < 0.5 ? '#ef4444' : '#facc15', respawn: 0 });
+      } else if (t === T_TROPICAL) {
+        if (r < 0.09) props.push({ type: 'palm', x: wx, y: wy, r: 18, hp: 4, maxHp: 4, shake: 0, respawn: 0 });
+        else if (r < 0.135) props.push({ type: 'frangipani', x: wx, y: wy, r: 16, hp: 3, maxHp: 3, shake: 0, respawn: 0 });
+        else if (r < 0.15) props.push({ type: 'bali_lamp', x: wx, y: wy, r: 10, hp: 999, maxHp: 999, shake: 0, respawn: 0 });
+        else if (r < 0.175) props.push({ type: 'flower', x: wx, y: wy, r: 0, hp: 99, maxHp: 99, col: rng() < 0.5 ? '#fef08a' : '#fb7185', respawn: 0 });
+      } else if (t === T_RICE) {
+        if (r < 0.04) props.push({ type: 'bali_umbrella', x: wx, y: wy, r: 14, hp: 999, maxHp: 999, col: '#facc15', respawn: 0 });
+      } else if (t === T_SAKURA) {
+        if (r < 0.12) props.push({ type: 'sakura_tree', x: wx, y: wy, r: 20, hp: 4, maxHp: 4, shake: 0, respawn: 0 });
+        else if (r < 0.145) props.push({ type: 'toro_lamp', x: wx, y: wy, r: 12, hp: 999, maxHp: 999, shake: 0, respawn: 0 });
+        else if (r < 0.18) props.push({ type: 'flower', x: wx, y: wy, r: 0, hp: 99, maxHp: 99, col: '#f9a8d4', respawn: 0 });
+      } else if (t === T_CRYSTAL) {
+        if (r < 0.085) props.push({ type: 'crystal_spire', x: wx, y: wy, r: 20, hp: 5, maxHp: 5, shake: 0, respawn: 0 });
+        else if (r < 0.115) props.push({ type: 'rune_stone', x: wx, y: wy, r: 18, hp: 999, maxHp: 999, shake: 0, respawn: 0 });
+      } else if (t === T_UNDERSEA) {
+        if (r < 0.075) props.push({ type: 'coral_tree', x: wx, y: wy, r: 16, hp: 999, maxHp: 999, col: rng() < 0.5 ? '#fb7185' : '#2dd4bf', respawn: 0 });
+        else if (r < 0.105) props.push({ type: 'sea_pillar', x: wx, y: wy, r: 18, hp: 999, maxHp: 999, respawn: 0 });
+      } else if (t === T_GALAXY) {
+        if (r < 0.06) props.push({ type: 'mini_planet', x: wx, y: wy, r: 16, hp: 999, maxHp: 999, col: ['#38bdf8','#c084fc','#fde047'][Math.floor(rng()*3)], respawn: 0 });
+        else if (r < 0.09) props.push({ type: 'rune_stone', x: wx, y: wy, r: 18, hp: 999, maxHp: 999, respawn: 0 });
+      } else if (t === T_DRAGON_FLOOR) {
+        if (r < 0.065) props.push({ type: 'dragon_brazier', x: wx, y: wy, r: 14, hp: 999, maxHp: 999, respawn: 0 });
+        else if (r < 0.095) props.push({ type: 'dragon_pillar', x: wx, y: wy, r: 20, hp: 999, maxHp: 999, respawn: 0 });
+      }
+    }
+
+    // Handcrafted Iconic Landmarks for PULAU BALI TROPIS!
+    const addLandmark = (type, tx, ty, r = 28, extra = {}) => {
+      props.push(Object.assign({ type, x: (tx + 0.5) * TILE, y: (ty + 0.5) * TILE, r, hp: 999, maxHp: 999, shake: 0, respawn: 0 }, extra));
+    };
+    // Candi Bentar split gates at Bali entrances & Pura Agung avenue
+    addLandmark('candi_bentar', 171, 78, 22);
+    addLandmark('candi_bentar', 186, 84, 22);
+    addLandmark('candi_bentar', 174, 114, 22);
+    // Grand Pura Meru multi-tiered temples
+    addLandmark('pura_meru', 196, 75, 40, { tiers: 7 });
+    addLandmark('pura_meru', 189, 77, 34, { tiers: 5 });
+    addLandmark('pura_meru', 203, 77, 34, { tiers: 5 });
+    addLandmark('pura_meru', 196, 36, 36, { tiers: 5 });
+    // Bale Bengong gazebos (tropical rest spots)
+    addLandmark('bale_bengong', 190, 90, 28);
+    addLandmark('bale_bengong', 202, 90, 28);
+    addLandmark('bale_bengong', 216, 102, 28);
+    // Barong guardian statues & Tedung ceremonial umbrellas
+    addLandmark('barong_statue', 187, 81, 18);
+    addLandmark('barong_statue', 205, 81, 18);
+    addLandmark('barong_statue', 191, 95, 18);
+    addLandmark('barong_statue', 201, 95, 18);
+    addLandmark('bali_umbrella', 192, 82, 12, { col: '#facc15' });
+    addLandmark('bali_umbrella', 200, 82, 12, { col: '#facc15' });
+    addLandmark('bali_umbrella', 218, 96, 12, { col: '#ef4444' });
+    addLandmark('bali_umbrella', 220, 108, 12, { col: '#ffffff' });
+    // Sakura Torii Gates
+    addLandmark('torii_gate', 80, 168, 22);
+    addLandmark('torii_gate', 80, 178, 22);
+    addLandmark('torii_gate', 64, 186, 22);
+    addLandmark('torii_gate', 96, 198, 22);
+    // Crystal Apex Pillars around Lv.1000 Multiverse Plaza
+    addLandmark('crystal_spire', 216, 214, 22);
+    addLandmark('crystal_spire', 232, 214, 22);
+    addLandmark('crystal_spire', 216, 230, 22);
+    addLandmark('crystal_spire', 232, 230, 22);
+    // Grand Iconic Landmarks for Dragon Palace, Undersea & Galaxy!
+    addLandmark('dragon_gate', 246, 246, 26);
+    addLandmark('dragon_gate', 284, 284, 26);
+    addLandmark('dragon_pillar', 286, 286, 22);
+    addLandmark('dragon_pillar', 306, 286, 22);
+    addLandmark('dragon_pillar', 286, 306, 22);
+    addLandmark('dragon_pillar', 306, 306, 22);
+    addLandmark('sea_pillar', 286, 148, 20);
+    addLandmark('sea_pillar', 306, 148, 20);
+    addLandmark('mini_planet', 146, 286, 18, { col: '#e879f9' });
+    addLandmark('mini_planet', 166, 286, 18, { col: '#38bdf8' });
+  }
+
+  generateWorld();
+
+  return {
+    tiles, tileVar, props, houses, npcs, shrines, chests, campfires, bossAltars,
+    VILLAGE_CX, VILLAGE_CY, BOSS_ARENA, TILE_PALETTE,
+    getTile, getBiomeAtTile, isWaterTile, isSolidTile,
+  };
+}
+
+export {
+  T_WATER, T_GRASS, T_FOREST, T_SAND, T_STONE, T_BASALT, T_LAVA, T_ROAD, T_BRIDGE, T_PLAZA, T_SHALLOW,
+  T_SNOW, T_SWAMP, T_ASTRAL, T_WHITE_SAND, T_TROPICAL, T_RICE, T_TROPICAL_WATER,
+  T_SAKURA, T_PETAL_PATH, T_CRYSTAL, T_UNDERSEA, T_GALAXY, T_DRAGON_FLOOR,
+  BIOME_NAMES, REALM_TRANSITIONS, MOUNTS, MOUNT_ORDER, CLOAK_COLORS, TEAMS,
+  SPELLS, SPELL_ORDER, SPELL_CATS, BOSS_SKILL_BY_TYPE, RARITY_INFO,
+  PARTS, ITEMS, ENEMY_TYPES, BOSS_TIERS, ENEMY_WEAPON_DROP,
+  STRUCT_TYPES, STRUCT_ORDER, SUMMON_TYPES, SUMMON_ORDER, BOSS_ALTAR_SPECS, SHOP_STOCK, LOOT_TABLES,
+  pickWeighted, rollGearLoot, rollPartLoot, itemStatText,
+  NOTE, BGM_TRACKS, BOSS_BGM_MAP,
+  clamp, lerp, dist, randRange, mulberry32, hash2D, smoothNoise,
+};

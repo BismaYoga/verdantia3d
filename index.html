@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+<meta name="theme-color" content="#0f766e" />
+<title>Verdantia 3D — Open World RPG</title>
+<script>if (location.pathname === '/game3d') location.replace('/game3d/' + location.search + location.hash);</script>
+<link rel="manifest" href="./manifest.json" />
+<link rel="icon" href="./icon-192.png" />
+<style>
+  :root {
+    --bg: rgba(9, 17, 26, 0.86);
+    --bg-solid: #0b1622;
+    --line: rgba(148, 163, 184, 0.24);
+    --accent: #14b8a6;
+    --gold: #fbbf24;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --sal: env(safe-area-inset-left, 0px);
+    --sar: env(safe-area-inset-right, 0px);
+    --sat: env(safe-area-inset-top, 0px);
+    --sab: env(safe-area-inset-bottom, 0px);
+    --ctrl-scale: 1;
+    --ctrl-alpha: 0.92;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #071014; color: var(--text); font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; touch-action: none; }
+  #game-canvas, #fx-overlay { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #fx-overlay { pointer-events: none; z-index: 12; }
+
+  /* Lobby */
+  #lobby { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 14px; background: radial-gradient(circle at center, rgba(6,24,34,0.22), rgba(4,10,16,0.72)); z-index: 40; }
+  .lobby-card { width: min(440px, 100%); max-height: 92vh; overflow-y: auto; background: rgba(9,17,26,0.9); backdrop-filter: blur(14px); border: 1px solid var(--line); border-radius: 20px; padding: 18px; box-shadow: 0 24px 70px rgba(0,0,0,0.55); touch-action: pan-y; }
+  .brand { text-align: center; margin-bottom: 12px; }
+  .brand h1 { margin: 0; font-size: 27px; background: linear-gradient(135deg, #5eead4, #fbbf24); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .brand p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+  .badge3d { display: inline-block; background: linear-gradient(135deg, #0ea5e9, #14b8a6); color: #fff; font-weight: 800; font-size: 11px; padding: 2px 8px; border-radius: 999px; margin-left: 4px; vertical-align: middle; -webkit-text-fill-color: #fff; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  label.fld { display: block; font-size: 12px; color: var(--muted); margin: 9px 0 4px; }
+  input[type=text], input[type=password], input[type=number], select { width: 100%; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--line); background: rgba(15,23,42,0.86); color: var(--text); font-size: 14px; user-select: text; }
+  .swatches { display: flex; gap: 8px; margin-top: 6px; }
+  .swatch { width: 32px; height: 32px; border-radius: 999px; border: 2px solid transparent; cursor: pointer; }
+  .swatch.active { border-color: #fff; transform: scale(1.1); }
+  .btn { border: 0; border-radius: 12px; padding: 10px 13px; font-weight: 700; font-size: 13px; cursor: pointer; color: #fff; background: linear-gradient(135deg, #0d9488, #0284c7); transition: transform .08s; }
+  .btn:active { transform: scale(0.96); }
+  .btn-gold { background: linear-gradient(135deg, #d97706, #eab308); color: #0f172a; }
+  .btn-dark { background: rgba(30,41,59,0.92); border: 1px solid var(--line); color: var(--text); }
+  .btn-red { background: linear-gradient(135deg, #dc2626, #b91c1c); }
+  .btn-sm { padding: 7px 10px; font-size: 12px; border-radius: 9px; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 10px; overflow-x: auto; touch-action: pan-x; }
+  .tab { padding: 6px 11px; border-radius: 999px; background: rgba(30,41,59,0.78); border: 1px solid var(--line); color: var(--muted); font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+  .tab.active { background: var(--accent); color: #042f2e; border-color: transparent; }
+
+  /* HUD */
+  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 20; display: none; }
+  #hud .hud-box { pointer-events: auto; background: var(--bg); backdrop-filter: blur(8px); border: 1px solid var(--line); border-radius: 14px; }
+  #hud-tl { position: absolute; top: calc(10px + var(--sat)); left: calc(10px + var(--sal)); padding: 8px 11px; width: min(232px, 52vw); }
+  .hud-name { display: flex; justify-content: space-between; align-items: center; font-weight: 800; font-size: 13px; margin-bottom: 4px; }
+  .bar { height: 7px; background: rgba(15,23,42,0.92); border-radius: 999px; overflow: hidden; margin: 3px 0; }
+  .bar > i { display: block; height: 100%; border-radius: 999px; transition: width .12s; }
+  .bar-hp > i { background: linear-gradient(90deg, #ef4444, #f87171); }
+  .bar-st > i { background: linear-gradient(90deg, #0ea5e9, #38bdf8); }
+  .bar-xp > i { background: linear-gradient(90deg, #eab308, #fde047); }
+  .hud-meta { display: flex; flex-wrap: wrap; gap: 6px; font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+  #biome-pill { position: absolute; top: calc(10px + var(--sat)); left: 50%; transform: translateX(-50%); padding: 5px 12px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap; max-width: 44vw; overflow: hidden; text-overflow: ellipsis; }
+  #boss-bar { position: absolute; top: calc(44px + var(--sat)); left: 50%; transform: translateX(-50%); width: min(370px, 82vw); padding: 6px 12px; display: none; }
+  #boss-bar .bt { display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 800; color: #fde047; margin-bottom: 3px; }
+  #boss-bar .bar { height: 10px; }
+
+  #hud-tr { position: absolute; top: calc(10px + var(--sat)); right: calc(10px + var(--sar)); display: flex; gap: 5px; }
+  .hbtn { pointer-events: auto; background: var(--bg); backdrop-filter: blur(8px); border: 1px solid var(--line); color: var(--text); border-radius: 12px; padding: 7px 9px; font-size: 13px; font-weight: 700; cursor: pointer; }
+  #drawer { position: absolute; top: calc(50px + var(--sat)); right: calc(10px + var(--sar)); display: none; flex-wrap: wrap; gap: 6px; padding: 8px; width: 224px; z-index: 30; }
+
+  /* Live Minimap (tap to open full map!) */
+  #minimap-box { position: absolute; top: calc(52px + var(--sat)); right: calc(10px + var(--sar)); width: 108px; height: 108px; border-radius: 14px; overflow: hidden; border: 2px solid rgba(94,234,212,0.5); box-shadow: 0 6px 20px rgba(0,0,0,0.45); pointer-events: auto; cursor: pointer; background: #071014; }
+  #minimap-canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+  #minimap-tag { position: absolute; bottom: 2px; right: 4px; font-size: 9px; font-weight: 800; color: #fde047; text-shadow: 0 1px 2px #000; pointer-events: none; }
+
+  /* ========== 2D-MATCHED SPACIOUS & CUSTOMIZABLE MOBILE CONTROLS ========== */
+  #touch-controls { position: fixed; inset: 0; pointer-events: none; z-index: 25; }
+  #joy-zone { position: absolute; left: 0; bottom: 0; width: 34vw; max-width: 250px; height: 54vh; pointer-events: auto; touch-action: none; }
+  #joy-base {
+    position: fixed; left: calc(28px + var(--sal)); bottom: calc(24px + var(--sab));
+    width: 118px; height: 118px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(16,185,129,0.22) 0%, rgba(10,24,28,0.52) 72%);
+    border: 2px solid rgba(110,231,183,0.48);
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.38); opacity: var(--ctrl-alpha);
+    transform: scale(var(--ctrl-scale)); transform-origin: center; pointer-events: none;
+  }
+  #joy-base.active { border-color: rgba(52,211,153,0.95); }
+  #joy-knob {
+    width: 50px; height: 50px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #6ee7b7, #059669);
+    border: 2px solid rgba(255,255,255,0.82); box-shadow: 0 4px 12px rgba(0,0,0,0.5); pointer-events: none;
+  }
+
+  .act-btn {
+    position: fixed; border-radius: 50%; border: 2px solid rgba(255,255,255,0.44);
+    background: rgba(8,20,26,0.84); color: #f8fafc;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+    pointer-events: auto; touch-action: none; box-shadow: 0 6px 18px rgba(0,0,0,0.5);
+    padding: 0; overflow: hidden; opacity: var(--ctrl-alpha);
+    transform: scale(var(--ctrl-scale)); transform-origin: center; cursor: pointer;
+  }
+  .act-btn .ic { font-size: 20px; line-height: 1; pointer-events: none; }
+  .act-btn .lb { font-size: 8px; font-weight: 800; letter-spacing: 0.3px; opacity: 0.95; pointer-events: none; }
+  .act-btn:active { filter: brightness(1.22); }
+  .cd-sweep { position: absolute; inset: 0; border-radius: 50%; pointer-events: none; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 900; color: #fde047; text-shadow: 0 1px 3px #000; }
+
+  #btn-attack   { width: 82px; height: 82px; right: calc(20px + var(--sar));  bottom: calc(22px + var(--sab));  background: radial-gradient(circle at 35% 30%, #f59e0b, #b45309); border-color: #fef08a; }
+  #btn-attack .ic { font-size: 28px; } #btn-attack .lb { font-size: 9px; }
+  #btn-dash     { width: 58px; height: 58px; right: calc(120px + var(--sar)); bottom: calc(18px + var(--sab));  background: radial-gradient(circle at 35% 30%, #0ea5e9, #0369a1); border-color: #bae6fd; }
+  #btn-magic    { width: 58px; height: 58px; right: calc(112px + var(--sar)); bottom: calc(96px + var(--sab));  background: radial-gradient(circle at 35% 30%, #8b5cf6, #5b21b6); border-color: #ddd6fe; }
+  #btn-magic-2  { width: 52px; height: 52px; right: calc(186px + var(--sar)); bottom: calc(72px + var(--sab));  background: radial-gradient(circle at 35% 30%, #0284c7, #1e3a8a); border-color: #7dd3fc; }
+  #btn-magic-3  { width: 52px; height: 52px; right: calc(178px + var(--sar)); bottom: calc(140px + var(--sab)); background: radial-gradient(circle at 35% 30%, #e11d48, #881337); border-color: #fda4af; }
+  #btn-heal     { width: 54px; height: 54px; right: calc(28px + var(--sar));  bottom: calc(128px + var(--sab)); background: radial-gradient(circle at 35% 30%, #22c55e, #15803d); border-color: #bbf7d0; }
+  #btn-interact { width: 60px; height: 60px; right: calc(24px + var(--sar));  bottom: calc(198px + var(--sab)); background: radial-gradient(circle at 35% 30%, #34d399, #059669); border-color: #d1fae5; box-shadow: 0 0 22px rgba(52,211,153,0.78); display: none; }
+  #heal-count   { position: absolute; top: 3px; right: 5px; background: #0f172a; color: #86efac; font-size: 9px; font-weight: 900; border-radius: 999px; min-width: 16px; height: 16px; display: flex; align-items: center; justify-content: center; padding: 0 3px; border: 1px solid rgba(134,239,172,0.6); pointer-events: none; }
+
+  /* Layout editor */
+  body.editing-layout #touch-controls { z-index: 70; }
+  body.editing-layout #joy-zone { pointer-events: none; }
+  body.editing-layout #joy-base, body.editing-layout .act-btn { pointer-events: auto !important; cursor: grab; outline: 2px dashed #fde047; outline-offset: 3px; }
+  body.editing-layout #btn-interact { display: flex !important; opacity: 0.85; }
+  #layout-bar { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); background: rgba(9,17,26,0.95); border: 1px solid var(--gold); border-radius: 14px; padding: 10px 14px; display: none; gap: 10px; align-items: center; flex-wrap: wrap; z-index: 75; font-size: 12px; }
+
+  #build-bar { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); display: none; gap: 6px; padding: 8px; max-width: 82vw; overflow-x: auto; touch-action: pan-x; z-index: 28; }
+  .bchip { padding: 7px 10px; border-radius: 10px; background: rgba(30,41,59,0.92); border: 1px solid var(--line); color: #fff; font-size: 11px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+  .bchip.active { background: #14b8a6; color: #042f2e; }
+
+  #toast { position: fixed; top: 116px; left: 50%; transform: translateX(-50%); background: rgba(9,17,26,0.92); border: 1px solid var(--accent); padding: 7px 15px; border-radius: 999px; font-size: 12.5px; font-weight: 700; z-index: 60; display: none; white-space: nowrap; box-shadow: 0 8px 28px rgba(0,0,0,0.45); }
+  #realm-banner { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; z-index: 55; pointer-events: none; background: radial-gradient(circle, rgba(255,255,255,0.18), rgba(7,16,20,0.75)); }
+  #realm-banner h2 { margin: 8px 0 4px; font-size: 30px; letter-spacing: 2px; text-shadow: 0 4px 18px #000; }
+  #realm-banner p { margin: 0; color: #fde047; font-weight: 700; font-size: 14px; }
+
+  /* Modals */
+  #modal-wrap { position: fixed; inset: 0; background: rgba(4,10,16,0.68); backdrop-filter: blur(5px); display: none; align-items: center; justify-content: center; padding: 12px; z-index: 50; }
+  .modal-card { width: min(580px, 100%); max-height: 88vh; display: flex; flex-direction: column; background: var(--bg-solid); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; box-shadow: 0 24px 70px rgba(0,0,0,0.6); }
+  .modal-head { display: flex; justify-content: space-between; align-items: center; padding: 11px 15px; border-bottom: 1px solid var(--line); font-weight: 800; font-size: 15px; }
+  .modal-body { padding: 13px; overflow-y: auto; flex: 1; touch-action: pan-y; }
+  .grid-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .item-card { background: rgba(15,23,42,0.86); border: 1px solid var(--line); border-radius: 12px; padding: 9px; display: flex; flex-direction: column; gap: 5px; font-size: 12px; }
+  .item-card .name { font-weight: 800; font-size: 12.5px; }
+  .item-card .sub { color: var(--muted); font-size: 11px; flex: 1; }
+  .map-wrap { display: flex; flex-direction: column; gap: 10px; align-items: center; }
+  #full-map { width: min(384px, 100%); aspect-ratio: 1; border-radius: 12px; border: 1px solid var(--line); image-rendering: pixelated; }
+</style>
+</head>
+<body>
+<canvas id="game-canvas"></canvas>
+<canvas id="fx-overlay"></canvas>
+
+<!-- LOBBY -->
+<div id="lobby">
+  <div class="lobby-card">
+    <div class="brand">
+      <h1>VERDANTIA <span class="badge3d">3D</span></h1>
+      <p>Model 3D Sculpted · Smooth 60 FPS · Hemat RAM · 15 Bioma · 50+ Boss</p>
+    </div>
+    <div class="tabs" id="auth-tabs">
+      <button class="tab active" data-t="play">Main Cepat</button>
+      <button class="tab" data-t="login">Login Cloud</button>
+      <button class="tab" data-t="register">Daftar Akun</button>
+    </div>
+    <div id="auth-guest">
+      <label class="fld">Nama Karakter</label>
+      <input type="text" id="inp-name" value="Pengelana" maxlength="14" />
+      <label class="fld">Warna Jubah</label>
+      <div class="swatches" id="swatches"></div>
+      <div class="row" style="margin-top:8px;">
+        <div style="flex:1"><label class="fld" style="margin-top:0">Room</label><input type="text" id="inp-room" value="PUBLIK" maxlength="10" /></div>
+        <div style="flex:1"><label class="fld" style="margin-top:0">Grafis</label>
+          <select id="inp-gfx"><option value="low">Hemat (HP)</option><option value="med" selected>Seimbang</option><option value="high">Tinggi</option></select>
+        </div>
+      </div>
+    </div>
+    <div id="auth-form" style="display:none">
+      <label class="fld">Username (3–16, huruf kecil/angka/_)</label>
+      <input type="text" id="inp-user" maxlength="16" placeholder="mis. bisma" />
+      <label class="fld">Password</label>
+      <input type="password" id="inp-pass" placeholder="minimal 4 karakter" />
+      <div id="auth-err" style="color:#f87171;font-size:12px;margin-top:6px;"></div>
+    </div>
+    <div style="margin-top:13px;display:flex;flex-direction:column;gap:7px;">
+      <button class="btn btn-gold" id="btn-play">▶ MULAI PETUALANGAN 3D</button>
+      <div class="row">
+        <a class="btn btn-dark" style="flex:1;text-align:center;text-decoration:none;font-size:12px;" href="/game3d/refs/" target="_blank">🖼️ Referensi 3D</a>
+        <a class="btn btn-dark" style="flex:1;text-align:center;text-decoration:none;font-size:12px;" href="/game/">↩ Versi 2D</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- HUD -->
+<div id="hud">
+  <div id="hud-tl" class="hud-box">
+    <div class="hud-name"><span id="h-name">Pengelana</span><span style="color:#fde047" id="h-lvl">Lv.1</span></div>
+    <div class="bar bar-hp"><i id="b-hp" style="width:100%"></i></div>
+    <div class="bar bar-st"><i id="b-st" style="width:100%"></i></div>
+    <div class="bar bar-xp"><i id="b-xp" style="width:0%"></i></div>
+    <div class="hud-meta">
+      <span id="h-coins">🪙 120</span>
+      <span id="h-ore">⛏️ 8</span>
+      <span id="h-online">👥 1</span>
+      <span id="h-fps" style="color:#5eead4">60 FPS</span>
+    </div>
+  </div>
+
+  <div id="biome-pill" class="hud-box">Desa Rimbun</div>
+
+  <div id="boss-bar" class="hud-box">
+    <div class="bt"><span id="bb-name">BOSS</span><span id="bb-hp">0 / 0</span></div>
+    <div class="bar bar-hp"><i id="bb-fill" style="width:100%"></i></div>
+  </div>
+
+  <div id="hud-tr">
+    <button class="hbtn" id="btn-bag">🎒</button>
+    <button class="hbtn" id="btn-spells">✨</button>
+    <button class="hbtn" id="btn-drawer">🧰</button>
+    <button class="hbtn" id="btn-pause">⏸️</button>
+  </div>
+
+  <div id="minimap-box" title="Buka Peta Dunia (M)">
+    <canvas id="minimap-canvas" width="128" height="128"></canvas>
+    <div id="minimap-tag">🗺️ M</div>
+  </div>
+
+  <div id="drawer" class="hud-box">
+    <button class="btn btn-dark btn-sm" id="d-shop">🏪 Toko</button>
+    <button class="btn btn-dark btn-sm" id="d-forge">🔨 Tempa</button>
+    <button class="btn btn-dark btn-sm" id="d-mount">🐉 Mount</button>
+    <button class="btn btn-dark btn-sm" id="d-summon">🧚 Summon</button>
+    <button class="btn btn-dark btn-sm" id="d-build">🏰 Istana</button>
+    <button class="btn btn-dark btn-sm" id="d-map">🗺️ Peta</button>
+    <button class="btn btn-dark btn-sm" id="d-guide">📖 Panduan</button>
+    <button class="btn btn-dark btn-sm" id="d-layout">🎛️ Tombol</button>
+    <button class="btn btn-gold btn-sm" id="d-dev" style="display:none">🛠️ Dev</button>
+  </div>
+
+  <!-- 2D-MATCHED FLOATING ANALOG & ACTION BUTTONS -->
+  <div id="touch-controls">
+    <div id="joy-zone"></div>
+    <div id="joy-base" data-drag="joy"><div id="joy-knob"></div></div>
+
+    <button class="act-btn" id="btn-attack" data-drag="btn-attack"><span class="ic">⚔️</span><span class="lb">SERANG</span></button>
+    <button class="act-btn" id="btn-dash" data-drag="btn-dash"><span class="ic">💨</span><span class="lb">DASH</span></button>
+    <button class="act-btn" id="btn-magic" data-drag="btn-magic"><span class="ic" id="ic-s0">✨</span><span class="lb">SIHIR 1</span><span class="cd-sweep" id="cd-0"></span></button>
+    <button class="act-btn" id="btn-magic-2" data-drag="btn-magic-2"><span class="ic" id="ic-s1">🔥</span><span class="lb">SIHIR 2</span><span class="cd-sweep" id="cd-1"></span></button>
+    <button class="act-btn" id="btn-magic-3" data-drag="btn-magic-3"><span class="ic" id="ic-s2">💚</span><span class="lb">SIHIR 3</span><span class="cd-sweep" id="cd-2"></span></button>
+    <button class="act-btn" id="btn-heal" data-drag="btn-heal"><span class="ic">🧪</span><span class="lb">RAMUAN</span><span id="heal-count">5</span><span class="cd-sweep" id="cd-pot"></span></button>
+    <button class="act-btn" id="btn-interact" data-drag="btn-interact"><span class="ic">🖐️</span><span class="lb">AKSI</span></button>
+  </div>
+
+  <div id="build-bar" class="hud-box"></div>
+</div>
+
+<!-- LAYOUT EDITOR BAR -->
+<div id="layout-bar">
+  <strong>🎛️ Geser Tombol</strong>
+  <span>Ukuran <input type="range" id="ly-scale" min="0.75" max="1.3" step="0.05" value="1" style="width:76px"></span>
+  <span>Opasitas <input type="range" id="ly-alpha" min="0.4" max="1" step="0.05" value="0.92" style="width:76px"></span>
+  <button class="btn btn-dark btn-sm" id="ly-reset">Reset</button>
+  <button class="btn btn-gold btn-sm" id="ly-done">✓ Selesai</button>
+</div>
+
+<div id="toast"></div>
+<div id="realm-banner"><div id="rb-icon" style="font-size:60px"></div><h2 id="rb-title"></h2><p id="rb-sub"></p></div>
+
+<!-- MODAL -->
+<div id="modal-wrap">
+  <div class="modal-card">
+    <div class="modal-head"><span id="m-title">Modal</span><button class="btn btn-dark btn-sm" id="m-close">✕</button></div>
+    <div class="modal-body" id="m-body"></div>
+  </div>
+</div>
+
+<script type="module">
+import { startVerdantia3D } from './engine-3d.js';
+
+const $ = (id) => document.getElementById(id);
+const LAYOUT_KEY = 'verdantia3d_layout_v1';
+let toastTimer = null;
+function toast(msg) {
+  const el = $('toast'); el.textContent = msg; el.style.display = 'block';
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.style.display = 'none'; }, 2400);
+}
+function showRealmBanner(icon, title, sub) {
+  $('rb-icon').textContent = icon; $('rb-title').textContent = title; $('rb-sub').textContent = sub;
+  $('realm-banner').style.display = 'flex';
+  setTimeout(() => { $('realm-banner').style.display = 'none'; }, 2700);
+}
+
+let selectedSpellSlot = 0, selectedSpellCat = 'all', selectedShopTab = 'weapon', selectedMapTab = 'bosses';
+let game = null;
+
+function setSweep(el, cd, maxCd) {
+  if (cd > 0.05) {
+    const pct = Math.min(100, (cd / Math.max(0.1, maxCd)) * 100);
+    el.style.background = `conic-gradient(rgba(0,0,0,0.72) ${pct * 3.6}deg, transparent 0deg)`;
+    el.textContent = cd.toFixed(1);
+  } else { el.style.background = 'transparent'; el.textContent = ''; }
+}
+
+const ui = {
+  toast, showRealmBanner, openModal, closeAllModals,
+  onBuildToggle(on) { $('build-bar').style.display = on ? 'flex' : 'none'; if (on) renderBuildBar(); },
+  updateHud(s) {
+    $('h-name').textContent = s.name;
+    $('h-lvl').textContent = `Lv.${s.level}`;
+    $('b-hp').style.width = `${Math.max(0, Math.min(100, (s.hp / Math.max(1, s.maxHp)) * 100))}%`;
+    $('b-st').style.width = `${Math.max(0, Math.min(100, (s.stamina / Math.max(1, s.maxStamina)) * 100))}%`;
+    $('b-xp').style.width = `${Math.max(0, Math.min(100, (s.xp / Math.max(1, s.xpNeed)) * 100))}%`;
+    $('h-coins').textContent = `🪙 ${s.coins.toLocaleString()}`;
+    $('h-ore').textContent = `⛏️ ${s.ore}`;
+    $('h-online').textContent = `👥 ${s.online}`;
+    $('h-fps').textContent = `${s.fps} FPS`;
+    $('heal-count').textContent = s.potions;
+    $('biome-pill').textContent = s.mount ? `${s.biome} · ${s.mount.icon}` : s.biome;
+    $('d-dev').style.display = s.isDev ? 'inline-block' : 'none';
+    if (!document.body.classList.contains('editing-layout')) $('btn-interact').style.display = s.canInteract ? 'flex' : 'none';
+
+    for (let i = 0; i < 3; i++) {
+      const sp = game.D.SPELLS[s.spellSlots[i]];
+      if (sp) $(`ic-s${i}`).textContent = sp.icon;
+      setSweep($(`cd-${i}`), s.skillCds[i], sp ? sp.cd : 4);
+    }
+    setSweep($('cd-pot'), s.healCd, 4.5);
+
+    if (s.nearBoss) {
+      $('boss-bar').style.display = 'block';
+      $('bb-name').textContent = `👑 ${s.nearBoss.label} (Lv.${s.nearBoss.level})`;
+      $('bb-hp').textContent = `${s.nearBoss.hp.toLocaleString()} / ${s.nearBoss.maxHp.toLocaleString()}`;
+      $('bb-fill').style.width = `${(s.nearBoss.hp / Math.max(1, s.nearBoss.maxHp)) * 100}%`;
+    } else $('boss-bar').style.display = 'none';
+  },
+};
+
+game = startVerdantia3D(ui);
+const D = game.D;
+
+/* =========================================================
+   LOBBY SETUP
+   ========================================================= */
+let pickedCloak = D.CLOAK_COLORS[0], authTab = 'play';
+$('inp-gfx').value = localStorage.getItem('verdantia3d_gfx_v1') || 'med';
+$('inp-gfx').onchange = (e) => game.setGfxPreset(e.target.value);
+
+D.CLOAK_COLORS.forEach((c, i) => {
+  const sw = document.createElement('div');
+  sw.className = 'swatch' + (i === 0 ? ' active' : '');
+  sw.style.background = c;
+  sw.onclick = () => { pickedCloak = c; document.querySelectorAll('.swatch').forEach(x => x.classList.remove('active')); sw.classList.add('active'); };
+  $('swatches').appendChild(sw);
+});
+$('auth-tabs').querySelectorAll('.tab').forEach(btn => {
+  btn.onclick = () => {
+    authTab = btn.dataset.t;
+    $('auth-tabs').querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b === btn));
+    $('auth-guest').style.display = authTab === 'play' ? 'block' : 'none';
+    $('auth-form').style.display = authTab === 'play' ? 'none' : 'block';
+    $('auth-err').textContent = '';
+  };
+});
+
+game.tryRestoreAuth().then(u => {
+  if (u) { $('inp-name').value = u.displayName || u.username; applySavedLayout(); toast(`Selamat datang kembali, ${u.displayName}!`); }
+});
+
+$('btn-play').onclick = async () => {
+  $('auth-err').textContent = '';
+  if (authTab !== 'play') {
+    try {
+      const u = await game.loginOrRegister(authTab, $('inp-user').value.trim(), $('inp-pass').value, $('inp-user').value.trim(), pickedCloak);
+      toast(`✅ Masuk sebagai ${u.displayName}`);
+    } catch (e) { $('auth-err').textContent = e.message; return; }
+  }
+  $('lobby').style.display = 'none';
+  $('hud').style.display = 'block';
+  applySavedLayout();
+  game.startGame($('inp-name').value.trim() || 'Pengelana', pickedCloak, $('inp-room').value.trim() || 'PUBLIK');
+};
+
+/* =========================================================
+   2D-MATCHED FLOATING ANALOG JOYSTICK
+   ========================================================= */
+const jz = $('joy-zone'), jb = $('joy-base'), jk = $('joy-knob');
+let jPid = null, jOriginX = 0, jOriginY = 0;
+function resetJoyPos() {
+  jb.classList.remove('active');
+  jk.style.transform = '';
+  applySavedLayout();
+}
+jz.addEventListener('pointerdown', (e) => {
+  if (document.body.classList.contains('editing-layout')) return;
+  e.stopPropagation();
+  jPid = e.pointerId; jz.setPointerCapture(jPid);
+  jOriginX = e.clientX; jOriginY = e.clientY;
+  jb.style.left = `${jOriginX - 59}px`;
+  jb.style.top = `${jOriginY - 59}px`;
+  jb.style.bottom = 'auto';
+  jb.classList.add('active');
+  game.setJoy(true, 0, 0);
+});
+jz.addEventListener('pointermove', (e) => {
+  if (e.pointerId !== jPid) return;
+  const dx = e.clientX - jOriginX, dy = e.clientY - jOriginY;
+  const max = 44, d = Math.hypot(dx, dy), cl = Math.min(d, max), ang = Math.atan2(dy, dx);
+  jk.style.transform = `translate(${Math.cos(ang) * cl}px, ${Math.sin(ang) * cl}px)`;
+  game.setJoy(true, (Math.cos(ang) * cl) / max, (Math.sin(ang) * cl) / max);
+});
+const endJoy = (e) => { if (e.pointerId === jPid) { jPid = null; game.setJoy(false, 0, 0); resetJoyPos(); } };
+jz.addEventListener('pointerup', endJoy); jz.addEventListener('pointercancel', endJoy);
+
+/* =========================================================
+   2D-MATCHED LAYOUT EDITOR (🎛️ Atur Tombol)
+   ========================================================= */
+let savedLayout = {};
+try { savedLayout = JSON.parse(localStorage.getItem(LAYOUT_KEY) || '{}') || {}; } catch (_) {}
+
+function applySavedLayout() {
+  const sc = savedLayout.scale || 1, al = savedLayout.alpha || 0.92;
+  document.documentElement.style.setProperty('--ctrl-scale', String(sc));
+  document.documentElement.style.setProperty('--ctrl-alpha', String(al));
+  $('ly-scale').value = sc; $('ly-alpha').value = al;
+  document.querySelectorAll('[data-drag]').forEach(el => {
+    const k = el.dataset.drag, p = savedLayout[k];
+    if (p && Number.isFinite(p.left) && Number.isFinite(p.top)) {
+      el.style.left = `${p.left}px`; el.style.top = `${p.top}px`; el.style.right = 'auto'; el.style.bottom = 'auto';
+    } else {
+      el.style.left = ''; el.style.top = ''; el.style.right = ''; el.style.bottom = '';
+    }
+  });
+}
+
+let draggingEl = null, dOffX = 0, dOffY = 0;
+document.querySelectorAll('[data-drag]').forEach(el => {
+  el.addEventListener('pointerdown', (e) => {
+    if (!document.body.classList.contains('editing-layout')) return;
+    e.stopPropagation(); e.preventDefault();
+    draggingEl = el; const r = el.getBoundingClientRect();
+    dOffX = e.clientX - r.left; dOffY = e.clientY - r.top;
+  });
+});
+window.addEventListener('pointermove', (e) => {
+  if (!draggingEl) return;
+  const lx = Math.max(4, Math.min(window.innerWidth - 60, e.clientX - dOffX));
+  const ty = Math.max(4, Math.min(window.innerHeight - 60, e.clientY - dOffY));
+  draggingEl.style.left = `${lx}px`; draggingEl.style.top = `${ty}px`;
+  draggingEl.style.right = 'auto'; draggingEl.style.bottom = 'auto';
+  savedLayout[draggingEl.dataset.drag] = { left: Math.round(lx), top: Math.round(ty) };
+});
+window.addEventListener('pointerup', () => { draggingEl = null; });
+
+function toggleLayoutEditor(on) {
+  document.body.classList.toggle('editing-layout', on);
+  $('layout-bar').style.display = on ? 'flex' : 'none';
+  if (!on) { localStorage.setItem(LAYOUT_KEY, JSON.stringify(savedLayout)); game.saveProgress(true); toast('🎛️ Tata letak tombol disimpan!'); }
+}
+$('ly-scale').oninput = (e) => { savedLayout.scale = parseFloat(e.target.value); applySavedLayout(); };
+$('ly-alpha').oninput = (e) => { savedLayout.alpha = parseFloat(e.target.value); applySavedLayout(); };
+$('ly-reset').onclick = () => { savedLayout = { scale: 1, alpha: 0.92 }; localStorage.removeItem(LAYOUT_KEY); applySavedLayout(); toast('Reset posisi tombol'); };
+$('ly-done').onclick = () => toggleLayoutEditor(false);
+
+/* =========================================================
+   HUD & ACTION BUTTONS
+   ========================================================= */
+const fireIfNotEdit = (fn) => (e) => { if (document.body.classList.contains('editing-layout')) return; e.stopPropagation(); fn(); };
+$('btn-attack').onpointerdown = fireIfNotEdit(() => game.doAttack());
+$('btn-dash').onpointerdown = fireIfNotEdit(() => game.doDash());
+$('btn-heal').onpointerdown = fireIfNotEdit(() => game.doPotion());
+$('btn-interact').onpointerdown = fireIfNotEdit(() => game.doInteract());
+$('btn-magic').onpointerdown = fireIfNotEdit(() => game.castSkillSlot(0));
+$('btn-magic-2').onpointerdown = fireIfNotEdit(() => game.castSkillSlot(1));
+$('btn-magic-3').onpointerdown = fireIfNotEdit(() => game.castSkillSlot(2));
+
+$('minimap-box').onclick = () => openModal('map');
+$('btn-drawer').onclick = () => { const d = $('drawer'); d.style.display = d.style.display === 'flex' ? 'none' : 'flex'; };
+$('btn-bag').onclick = () => openModal('bag');
+$('btn-spells').onclick = () => openModal('spells');
+$('btn-pause').onclick = () => openModal('pause');
+$('d-shop').onclick = () => { $('drawer').style.display = 'none'; openModal('shop'); };
+$('d-forge').onclick = () => { $('drawer').style.display = 'none'; openModal('forge'); };
+$('d-mount').onclick = () => { $('drawer').style.display = 'none'; openModal('mount'); };
+$('d-summon').onclick = () => { $('drawer').style.display = 'none'; openModal('summon'); };
+$('d-build').onclick = () => { $('drawer').style.display = 'none'; game.toggleBuildMode(); };
+$('d-map').onclick = () => { $('drawer').style.display = 'none'; openModal('map'); };
+$('d-guide').onclick = () => { $('drawer').style.display = 'none'; openModal('guide'); };
+$('d-layout').onclick = () => { $('drawer').style.display = 'none'; toggleLayoutEditor(true); };
+$('d-dev').onclick = () => { $('drawer').style.display = 'none'; openModal('dev'); };
+$('m-close').onclick = closeAllModals;
+$('modal-wrap').onclick = (e) => { if (e.target === $('modal-wrap')) closeAllModals(); };
+
+function renderBuildBar() {
+  const bb = $('build-bar'); bb.innerHTML = '';
+  D.STRUCT_ORDER.forEach(id => {
+    const s = D.STRUCT_TYPES[id];
+    const c = document.createElement('button'); c.className = 'bchip';
+    c.textContent = `${s.icon} ${s.name} (${s.price})`;
+    c.onclick = () => { game.setBuildType(id); bb.querySelectorAll('.bchip').forEach(x => x.classList.remove('active')); c.classList.add('active'); };
+    bb.appendChild(c);
+  });
+  const x = document.createElement('button'); x.className = 'bchip'; x.textContent = '✕ Tutup'; x.onclick = () => game.toggleBuildMode(false);
+  bb.appendChild(x);
+}
+
+function closeAllModals() { $('modal-wrap').style.display = 'none'; game.setPaused(false); }
+
+function openModal(name) {
+  $('modal-wrap').style.display = 'flex';
+  game.setPaused(name === 'pause');
+  const gs = game.getState(), body = $('m-body');
+  body.innerHTML = '';
+
+  if (name === 'bag') {
+    $('m-title').textContent = '🎒 Tas & Perlengkapan';
+    const eq = document.createElement('div'); eq.className = 'grid-list'; eq.style.marginBottom = '12px';
+    [['Senjata', gs.weaponId], ['Zirah', gs.armorId], ['Perisai', gs.shieldId], ['Aksesori', gs.accessoryId]].forEach(([lbl, id]) => {
+      const it = D.getItem(id, gs.customItems);
+      eq.innerHTML += `<div class="item-card"><div class="name">${it ? it.icon + ' ' + it.name : '— Kosong'}</div><div class="sub">${lbl}${it ? ' · ' + D.itemStatText(it) : ''}</div></div>`;
+    });
+    body.appendChild(eq);
+    const list = document.createElement('div'); list.className = 'grid-list';
+    Object.entries(gs.bag || {}).forEach(([id, qty]) => {
+      const it = D.getItem(id, gs.customItems); if (!it || qty <= 0) return;
+      const card = document.createElement('div'); card.className = 'item-card';
+      card.innerHTML = `<div class="name">${it.icon} ${it.name} ×${qty}</div><div class="sub">${D.itemStatText(it)}</div>`;
+      const b = document.createElement('button'); b.className = 'btn btn-sm'; b.textContent = 'Pakai';
+      b.onclick = () => { game.equipItem(id); openModal('bag'); };
+      card.appendChild(b); list.appendChild(card);
+    });
+    body.appendChild(list);
+  }
+  else if (name === 'spells') {
+    $('m-title').textContent = '✨ Pilih Jurus (54 Skill)';
+    const slotRow = document.createElement('div'); slotRow.className = 'tabs';
+    [0, 1, 2].forEach(i => {
+      const b = document.createElement('button'); b.className = 'tab' + (selectedSpellSlot === i ? ' active' : '');
+      b.textContent = `Slot ${i + 1}: ${D.SPELLS[gs.spellSlots[i]]?.icon || ''}`;
+      b.onclick = () => { selectedSpellSlot = i; openModal('spells'); }; slotRow.appendChild(b);
+    });
+    body.appendChild(slotRow);
+    const catRow = document.createElement('div'); catRow.className = 'tabs';
+    D.SPELL_CATS.forEach(cat => {
+      const b = document.createElement('button'); b.className = 'tab' + (selectedSpellCat === cat.id ? ' active' : '');
+      b.textContent = cat.label; b.onclick = () => { selectedSpellCat = cat.id; openModal('spells'); }; catRow.appendChild(b);
+    });
+    body.appendChild(catRow);
+    const list = document.createElement('div'); list.className = 'grid-list';
+    D.SPELL_ORDER.map(id => D.SPELLS[id]).filter(sp => selectedSpellCat === 'all' || sp.cat === selectedSpellCat).forEach(sp => {
+      const locked = sp.bossReq && !game.isDevAccount() && !(gs.unlockedSpells || []).includes(sp.id);
+      const card = document.createElement('div'); card.className = 'item-card'; card.style.opacity = locked ? '0.5' : '1';
+      card.innerHTML = `<div class="name">${sp.icon} ${sp.name}</div><div class="sub">${sp.desc}<br>CD ${sp.cd}d${locked ? ' · 🔒 ' + sp.bossName : ''}</div>`;
+      const b = document.createElement('button'); b.className = 'btn btn-sm'; b.textContent = locked ? 'Terkunci' : `Pasang Slot ${selectedSpellSlot + 1}`;
+      b.disabled = locked; b.onclick = () => { game.setSpellSlot(selectedSpellSlot, sp.id); toast(`Pasang ${sp.name}`); openModal('spells'); };
+      card.appendChild(b); list.appendChild(card);
+    });
+    body.appendChild(list);
+  }
+  else if (name === 'shop') {
+    $('m-title').textContent = `🏪 Toko Verdantia (🪙 ${gs.coins.toLocaleString()})`;
+    const tabs = document.createElement('div'); tabs.className = 'tabs';
+    [['weapon','Senjata & Perisai'],['armor','Zirah & Aksesori'],['castle','Istana'],['summon','Summon & Ramuan']].forEach(([k, lbl]) => {
+      const b = document.createElement('button'); b.className = 'tab' + (selectedShopTab === k ? ' active' : '');
+      b.textContent = lbl; b.onclick = () => { selectedShopTab = k; openModal('shop'); }; tabs.appendChild(b);
+    });
+    body.appendChild(tabs);
+    const list = document.createElement('div'); list.className = 'grid-list';
+    (D.SHOP_STOCK[selectedShopTab] || []).forEach(entry => {
+      const info = entry.kind === 'struct' ? D.STRUCT_TYPES[entry.id] : entry.kind === 'scroll' ? D.SUMMON_TYPES[entry.id] : D.ITEMS[entry.id];
+      if (!info) return;
+      const card = document.createElement('div'); card.className = 'item-card';
+      card.innerHTML = `<div class="name">${info.icon} ${info.name}</div><div class="sub">${info.desc || D.itemStatText(info)}</div>`;
+      const b = document.createElement('button'); b.className = 'btn btn-gold btn-sm'; b.textContent = `Beli 🪙${entry.price}`;
+      b.onclick = () => { if (game.buyShopItem(entry.kind, entry.id, entry.price)) { if (entry.kind === 'struct') closeAllModals(); else openModal('shop'); } };
+      card.appendChild(b); list.appendChild(card);
+    });
+    body.appendChild(list);
+  }
+  else if (name === 'forge') {
+    $('m-title').textContent = '🔨 Tempa & Rakit Senjata';
+    const upg = document.createElement('div'); upg.className = 'grid-list'; upg.style.marginBottom = '12px';
+    [['sword','⚔️ Pedang'],['armor','🛡️ Zirah'],['boots','👢 Sepatu'],['magic','✨ Sihir'],['crit','⚡ CRIT'],['luck','🍀 Luck']].forEach(([k, lbl]) => {
+      const lv = gs.upgrades[k] || 1, cost = 45 * lv;
+      const card = document.createElement('div'); card.className = 'item-card';
+      card.innerHTML = `<div class="name">${lbl} Lv.${lv}/10</div><div class="sub">${lv >= 10 ? 'MAX' : '🪙 ' + cost}</div>`;
+      const b = document.createElement('button'); b.className = 'btn btn-sm'; b.textContent = lv >= 10 ? 'MAX' : 'Upgrade'; b.disabled = lv >= 10;
+      b.onclick = () => { game.upgradeStat(k); openModal('forge'); }; card.appendChild(b); upg.appendChild(card);
+    });
+    body.appendChild(upg);
+    const fbox = document.createElement('div'); fbox.className = 'item-card';
+    const blades = Object.values(D.PARTS).filter(p => p.kind === 'blade'), hilts = Object.values(D.PARTS).filter(p => p.kind === 'hilt'), gems = Object.values(D.PARTS).filter(p => p.kind === 'gem');
+    fbox.innerHTML = `<div class="name">⚒️ Rakit Senjata Modular</div>
+      <label class="fld">Bilah</label><select id="f-b">${blades.map(p => `<option value="${p.id}">${p.icon} ${p.name} (x${gs.parts[p.id]||0})</option>`).join('')}</select>
+      <label class="fld">Gagang</label><select id="f-h">${hilts.map(p => `<option value="${p.id}">${p.icon} ${p.name} (x${gs.parts[p.id]||0})</option>`).join('')}</select>
+      <label class="fld">Permata</label><select id="f-g">${gems.map(p => `<option value="${p.id}">${p.icon} ${p.name} (${p.free?'Gratis':'x'+(gs.parts[p.id]||0)})</option>`).join('')}</select>
+      <label class="fld">Nama Kustom</label><input type="text" id="f-n" placeholder="Pedang Legenda" maxlength="22" />`;
+    const fb = document.createElement('button'); fb.className = 'btn btn-gold'; fb.style.marginTop = '8px'; fb.textContent = '🔨 Rakit & Pakai';
+    fb.onclick = () => { if (game.forgeWeapon($('f-b').value, $('f-h').value, $('f-g').value, $('f-n').value)) openModal('forge'); };
+    fbox.appendChild(fb); body.appendChild(fbox);
+  }
+  else if (name === 'mount') {
+    $('m-title').textContent = '🐉 Kendaraan Terbang';
+    const list = document.createElement('div'); list.className = 'grid-list';
+    D.MOUNT_ORDER.forEach(id => {
+      const mt = D.MOUNTS[id], unlocked = game.isDevAccount() || (gs.unlockedMounts || []).includes(id), active = gs.activeMount === id;
+      const card = document.createElement('div'); card.className = 'item-card';
+      card.innerHTML = `<div class="name">${mt.icon} ${mt.name}</div><div class="sub">${mt.speedMult}× · ${mt.flyLava ? 'Air & Lava' : 'Air'}<br>${unlocked ? '✅ Terbuka' : '🔒 ' + mt.req}</div>`;
+      const b = document.createElement('button'); b.className = active ? 'btn btn-red btn-sm' : 'btn btn-sm';
+      b.textContent = active ? 'Turun' : unlocked ? 'Naiki' : 'Terkunci'; b.disabled = !unlocked;
+      b.onclick = () => { game.setMount(active ? null : id); openModal('mount'); }; card.appendChild(b); list.appendChild(card);
+    });
+    body.appendChild(list);
+  }
+  else if (name === 'summon') {
+    $('m-title').textContent = '🧚 Summon Sekutu';
+    const list = document.createElement('div'); list.className = 'grid-list';
+    D.SUMMON_ORDER.forEach(id => {
+      const s = D.SUMMON_TYPES[id];
+      const card = document.createElement('div'); card.className = 'item-card';
+      card.innerHTML = `<div class="name">${s.icon} ${s.name} (×${gs.scrolls?.[id]||0})</div><div class="sub">${s.desc}</div>`;
+      const b = document.createElement('button'); b.className = 'btn btn-sm'; b.textContent = 'Panggil';
+      b.onclick = () => { if (game.summonAlly(id)) openModal('summon'); }; card.appendChild(b); list.appendChild(card);
+    });
+    body.appendChild(list);
+  }
+  else if (name === 'map') {
+    $('m-title').textContent = '🗺️ Peta Dunia Verdantia (320×320)';
+    const wrap = document.createElement('div'); wrap.className = 'map-wrap';
+    const cv = document.createElement('canvas'); cv.id = 'full-map'; cv.width = 384; cv.height = 384;
+    game.renderFullMap(cv);
+    wrap.appendChild(cv);
+
+    // Quick region compass chips
+    const regRow = document.createElement('div'); regRow.className = 'tabs'; regRow.style.width = '100%';
+    [['🏘️ Desa',80.5,80.5,'#fef08a'],['🏝️ Bali',196,84,'#5eead4'],['🌸 Sakura',80,186,'#fbcfe8'],['💎 Kristal',196,196,'#7dd3fc'],['🌊 Laut',274,108,'#22d3ee'],['🌌 Galaksi',110,276,'#c084fc'],['🐉 Naga',284,284,'#fb923c']].forEach(([lbl, tx, ty, col]) => {
+      const b = document.createElement('button'); b.className = 'tab'; b.textContent = `🎯 ${lbl}`;
+      b.onclick = () => { game.setCompass({ x: tx * D.TILE, y: ty * D.TILE, label: lbl, color: col }); toast(`🎯 Kompas diarahkan ke ${lbl}`); closeAllModals(); };
+      regRow.appendChild(b);
+    });
+    wrap.appendChild(regRow);
+
+    const mtabs = document.createElement('div'); mtabs.className = 'tabs'; mtabs.style.width = '100%';
+    [['bosses', `💀 Altar Boss (${D.BOSS_ALTAR_SPECS.length})`], ['peers', `👥 Pemain Online (${game.getMapPeers().length + 1})`], ['structs', `🏰 Bangunan (${game.getStructures().length})`]].forEach(([k, lbl]) => {
+      const b = document.createElement('button'); b.className = 'tab' + (selectedMapTab === k ? ' active' : '');
+      b.textContent = lbl; b.onclick = () => { selectedMapTab = k; openModal('map'); }; mtabs.appendChild(b);
+    });
+    wrap.appendChild(mtabs);
+
+    const list = document.createElement('div'); list.className = 'grid-list'; list.style.width = '100%';
+    if (selectedMapTab === 'bosses') {
+      D.BOSS_ALTAR_SPECS.forEach(a => {
+        const card = document.createElement('div'); card.className = 'item-card';
+        card.innerHTML = `<div class="name" style="color:${a.color}">💀 ${a.name}</div><div class="sub">Lv.${a.level} · (${a.tx}, ${a.ty})</div>`;
+        const row = document.createElement('div'); row.className = 'row';
+        const pin = document.createElement('button'); pin.className = 'btn btn-dark btn-sm'; pin.textContent = '🎯 Kompas';
+        pin.onclick = () => { game.setCompass({ x: (a.tx + 0.5) * D.TILE, y: (a.ty + 0.5) * D.TILE, label: a.name, color: a.color }); closeAllModals(); };
+        row.appendChild(pin);
+        if (game.isDevAccount()) {
+          const tp = document.createElement('button'); tp.className = 'btn btn-sm'; tp.textContent = 'TP';
+          tp.onclick = () => { game.teleport((a.tx + 0.5) * D.TILE, (a.ty + 0.5) * D.TILE); closeAllModals(); };
+          row.appendChild(tp);
+        }
+        card.appendChild(row); list.appendChild(card);
+      });
+    } else if (selectedMapTab === 'peers') {
+      const peers = game.getMapPeers();
+      if (!peers.length) list.innerHTML = '<div class="item-card"><div class="sub">Belum ada pemain lain di room ini.</div></div>';
+      peers.forEach(p => {
+        const card = document.createElement('div'); card.className = 'item-card';
+        card.innerHTML = `<div class="name">👤 ${p.name || 'Pemain'} (Lv.${p.lvl || 1})</div><div class="sub">(${Math.round((p.x||0)/D.TILE)}, ${Math.round((p.y||0)/D.TILE)})</div>`;
+        const pin = document.createElement('button'); pin.className = 'btn btn-dark btn-sm'; pin.textContent = '🎯 Kompas';
+        pin.onclick = () => { game.setCompass({ x: p.x, y: p.y, label: p.name || 'Pemain', color: '#38bdf8' }); closeAllModals(); };
+        card.appendChild(pin); list.appendChild(card);
+      });
+    } else {
+      const sts = game.getStructures();
+      if (!sts.length) list.innerHTML = '<div class="item-card"><div class="sub">Belum ada bangunan istana.</div></div>';
+      sts.slice(0, 40).forEach(s => {
+        const sp = D.STRUCT_TYPES[s.type] || { icon: '🏰', name: s.type };
+        const card = document.createElement('div'); card.className = 'item-card';
+        card.innerHTML = `<div class="name">${sp.icon} ${sp.name}</div><div class="sub">(${Math.round(s.x/D.TILE)}, ${Math.round(s.y/D.TILE)})</div>`;
+        const pin = document.createElement('button'); pin.className = 'btn btn-dark btn-sm'; pin.textContent = '🎯 Kompas';
+        pin.onclick = () => { game.setCompass({ x: s.x, y: s.y, label: sp.name, color: '#5eead4' }); closeAllModals(); };
+        card.appendChild(pin); list.appendChild(card);
+      });
+    }
+    wrap.appendChild(list);
+    body.appendChild(wrap);
+  }
+  else if (name === 'guide') {
+    $('m-title').textContent = '📖 Buku Panduan Item';
+    const list = document.createElement('div'); list.className = 'grid-list';
+    Object.values(D.ITEMS).forEach(it => { list.innerHTML += `<div class="item-card"><div class="name">${it.icon} ${it.name}</div><div class="sub">${D.itemStatText(it)}</div></div>`; });
+    body.appendChild(list);
+  }
+  else if (name === 'pause') {
+    $('m-title').textContent = '⏸️ Pengaturan & Grafis';
+    body.innerHTML = `
+      <label class="fld">Kualitas Grafis (Smooth & Hemat RAM)</label>
+      <select id="p-gfx"><option value="low">Hemat (HP Kentang · Tanpa Bayangan)</option><option value="med">Seimbang (Direkomendasikan · 60 FPS)</option><option value="high">Tinggi (Detail & Bayangan Tajam)</option></select>
+      <label class="fld">Zoom Kamera 3D</label>
+      <input type="range" id="p-zoom" min="0.65" max="1.55" step="0.05" value="${localStorage.getItem('verdantia3d_zoom_v1') || 1}" />
+      <label class="fld">Musik Latar (BGM)</label>
+      <select id="p-bgm"><option value="auto">Otomatis per Bioma & Boss</option><option value="adventure">Adventure</option><option value="battle">Battle</option><option value="night">Night</option><option value="desert">Desert</option><option value="boss">Boss</option></select>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
+        <button class="btn" id="p-save">💾 Simpan</button>
+        <button class="btn btn-dark" id="p-layout">🎛️ Atur Tombol</button>
+        <button class="btn btn-dark" id="p-mute">🔊 Mute / Unmute</button>
+        <a class="btn btn-dark" style="text-decoration:none" href="/game3d/refs/" target="_blank">🖼️ Referensi 3D</a>
+        <a class="btn btn-gold" style="text-decoration:none" href="/game/">↩ Versi 2D</a>
+      </div>`;
+    $('p-gfx').value = localStorage.getItem('verdantia3d_gfx_v1') || 'med';
+    $('p-bgm').value = localStorage.getItem('verdantia3d_bgm_v1') || 'auto';
+    $('p-gfx').onchange = (e) => { game.setGfxPreset(e.target.value); toast('Grafis diperbarui!'); };
+    $('p-zoom').oninput = (e) => game.setZoom(parseFloat(e.target.value));
+    $('p-bgm').onchange = (e) => game.setBgmMode(e.target.value);
+    $('p-save').onclick = () => { game.saveProgress(true); toast('💾 Disimpan!'); };
+    $('p-layout').onclick = () => { closeAllModals(); toggleLayoutEditor(true); };
+    let muted = false;
+    $('p-mute').onclick = () => { muted = !muted; game.setMuted(muted); toast(muted ? '🔇 Mute' : '🔊 Suara Aktif'); };
+  }
+  else if (name === 'dev' && game.isDevAccount()) {
+    $('m-title').textContent = '🛠️ Developer Panel (@bisma)';
+    const dv = game.getDev();
+    body.innerHTML = `
+      <div class="row" style="flex-wrap:wrap;margin-bottom:10px;">
+        <button class="btn btn-gold btn-sm" id="dv-mounts">🐴 Buka 3 Mount</button>
+        <button class="btn btn-sm" id="dv-spells">👑 Buka Semua Jurus</button>
+        <button class="btn btn-sm" id="dv-coins">+50K Koin</button>
+        <button class="btn btn-sm" id="dv-god">${dv.god ? '✅' : '☐'} God Mode</button>
+        <button class="btn btn-sm" id="dv-nocd">${dv.noCd ? '✅' : '☐'} No CD</button>
+      </div>
+      <label class="fld">Level Karakter</label>
+      <div class="row"><input type="number" id="dv-lvl" value="${gs.level}" min="1" max="9999" /><button class="btn btn-sm" id="dv-lset">Set</button></div>
+      <label class="fld">Teleport Cepat ke Bioma & Realm</label>
+      <div class="grid-list" id="dv-tp"></div>`;
+    $('dv-mounts').onclick = () => game.devUnlockAllMounts();
+    $('dv-spells').onclick = () => game.devUnlockAllSpells();
+    $('dv-coins').onclick = () => { gs.coins += 50000; game.saveProgress(true); toast('+50K Koin!'); };
+    $('dv-god').onclick = () => { dv.god = !dv.god; openModal('dev'); };
+    $('dv-nocd').onclick = () => { dv.noCd = !dv.noCd; openModal('dev'); };
+    $('dv-lset').onclick = () => { gs.level = Math.max(1, parseInt($('dv-lvl').value) || 1); game.saveProgress(true); toast(`Level diset ke ${gs.level}`); };
+    [['🏘️ Desa',80.5,80.5],['🌲 Hutan',35,35],['💧 Danau',34,122],['🏜️ Gurun',120,120],['🌋 Vulkanik',130,28],['❄️ Tundra',22,42],['☠️ Rawa',80,140],['🌌 Astral',132,132],['🏝️ Bali (Pura)',196,84],['🌸 Sakura',80,186],['💎 Kristal',196,196],['🌊 Bawah Laut',274,108],['🌌 Galaksi',110,276],['🐉 Istana Naga',284,284]].forEach(([lbl, tx, ty]) => {
+      const b = document.createElement('button'); b.className = 'btn btn-dark btn-sm'; b.textContent = lbl;
+      b.onclick = () => { game.teleport(tx * D.TILE, ty * D.TILE); closeAllModals(); }; $('dv-tp').appendChild(b);
+    });
+  }
+}
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+</script>
+</body>
+</html>

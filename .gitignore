@@ -1,0 +1,9 @@
+# Secrets & runtime user data (NEVER commit!)
+data/
+*.key
+users.json
+
+# OS / editor / logs
+.DS_Store
+*.log
+node_modules/
