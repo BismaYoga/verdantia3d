@@ -5,8 +5,18 @@
 > **3D Reference Gallery:** `https://bisma1821.tail5d542c.ts.net/game3d/refs/`  
 > **Directory:** `/root/verdantia-3d/` *(100% terpisah dari `/root/openworld-game/` / `/game`)*  
 > **Port:** `127.0.0.1:8094` (`verdantia-3d.service`)  
-> **PWA Cache:** `verdantia3d-pwa-v21`  
+> **PWA Cache:** `verdantia3d-pwa-v22`  
 > **Last Updated:** `2026-12-25` (UTC)
+
+## Pembaruan v22 (`2026-12-25`, `fd431ff1-efda-406b-b5ac-584cbe4b3688`)
+1. **Sistem Kostum & Pakaian Modular 160 Item — 5 Slot Terpisah (`game-data.js`, `models-3d.js`, `engine-3d.js`, `server.js`, `index.html`):**
+   - Menambahkan **160 item pakaian/kostum modular** (`32` tema × `5` slot independen: **`hat` Topi/Kepala**, **`top` Baju/Atasan**, **`pants` Celana/Kain**, **`shoes` Sepatu/Boots**, **`cape` Jubah/Sayap**) yang **100% terpisah dari statistik Zirah/Perisai** — pemain bebas mengganti celana saja, topi saja, sepatu saja, atau mix-and-match antar tema (Desa, Penebang, Peramu, Penambang, Bali Adat, Barong, Samurai Sakura, Kitsune, Firaun, Kaisar Magma, Raja Es, Alkemis Rawa, Astral, Void, Atlantis, Kaisar Galaksi, Maharaja Naga, Malaikat Seraphim, Bajak Laut, Ninja Bayangan, dll.).
+   - **Tersebar di Seluruh Dunia & Aktivitas:** kostum bisa didapat dari **Boss (100% pasti + tampil di banner kemenangan)**, **Peti Harta Karun (100%)**, **Musuh Liar (25%)**, serta **Tebang Pohon, Tambang Batu/Bijih, & Panen Berry (24%)** sesuai bioma tempat pemain berada.
+   - **Perubahan 3D Nyata + Sinkronisasi Multiplayer:** `createHeroModel` merender **12 bentuk topi 3D**, **6 gaya baju**, **4 gaya celana (celana/sarung/hakama/greaves)**, **4 gaya sepatu (boots/geta/bersayap/berat)**, dan **6 gaya punggung (jubah/sayap malaikat/sayap naga/sayap peri/syal/halo)** yang langsung berubah di karakter 3D lokal maupun terlihat oleh semua pemain lain (`outfit` synced via `server.js`).
+2. **Bentuk 3D Senjata & Perisai Sangat Khas (`game-data.js`, `models-3d.js`):**
+   - Meningkatkan `createWeaponMesh` dengan **15 siluet 3D ikonik** (`keris` berlekuk, `katana` melengkung, `scythe` sabit besar, `trident` trisula, `hammer` palu raksasa, `staff` tongkat orb bercahaya, `claw` cakar 3 bilah, `whip` cambuk energi, `greatsword`, `axe` kapak ganda, `spear`, `scimitar`, `dagger`, `blade`, `sword`) dan `createShieldMesh` dengan **6 bentuk perisai 3D unik** (`wood`, `iron`, `forest` daun, `sun` cakram surya, `crystal` berlian prisma, `dragon` heksagonal sisik naga).
+3. **UI Pratinjau Karakter Live yang Ikut Berubah (`index.html`):**
+   - Menambahkan tombol **`👗 Kostum`** di HUD & Drawer serta **Kartu Pratinjau Karakter SVG Live** di modal **`👗 Lemari Kostum`** maupun **`🎒 Tas`** yang langsung berubah bentuk & warna mengikuti **Topi, Baju, Celana, Sepatu, Jubah/Sayap, Senjata, dan Perisai** yang dipakai, lengkap dengan tombol lepas per slot `✖`, filter `Dimiliki / Semua (160)`, tombol `🎲 Acak Gaya`, dan tombol Dev `👗 Buka 160 Kostum`. Cache PWA: **`verdantia3d-pwa-v22`**.
 
 ## Pembaruan v21 (`2026-12-25`, `fd431ff1-efda-406b-b5ac-584cbe4b3688`)
 1. **Animasi Khusus Tiap Jurus untuk Hero, Pemain Lain & Boss (`engine-3d.js`):**

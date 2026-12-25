@@ -155,6 +155,16 @@
   .item-card { background: rgba(15,23,42,0.86); border: 1px solid var(--line); border-radius: 12px; padding: 9px; display: flex; flex-direction: column; gap: 5px; font-size: 12px; }
   .item-card .name { font-weight: 800; font-size: 12.5px; }
   .item-card .sub { color: var(--muted); font-size: 11px; flex: 1; }
+  .char-preview { display: flex; gap: 12px; align-items: center; background: linear-gradient(145deg, rgba(15,23,42,0.92), rgba(10,30,40,0.85)); border: 1px solid rgba(94,234,212,0.28); border-radius: 14px; padding: 11px; margin-bottom: 12px; flex-wrap: wrap; }
+  .char-stage { width: 138px; height: 158px; flex-shrink: 0; border-radius: 12px; background: radial-gradient(circle at 50% 35%, rgba(56,189,248,0.18), rgba(7,16,24,0.92)); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; }
+  .char-stage svg { width: 132px; height: 150px; filter: drop-shadow(0 6px 10px rgba(0,0,0,0.55)); }
+  .char-info { flex: 1; min-width: 190px; display: flex; flex-direction: column; gap: 6px; }
+  .char-slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+  .slot-chip { background: rgba(15,23,42,0.82); border: 1px solid var(--line); border-radius: 8px; padding: 5px 7px; font-size: 11px; display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+  .slot-chip .sl-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+  .slot-chip .sl-x { background: rgba(239,68,68,0.22); color: #fca5a5; border: none; border-radius: 5px; padding: 1px 5px; font-size: 10px; font-weight: 800; cursor: pointer; flex-shrink: 0; }
+  .rarity-pill { display: inline-block; font-size: 9.5px; font-weight: 800; padding: 1px 6px; border-radius: 999px; letter-spacing: 0.3px; }
+  .cos-swatch { width: 14px; height: 14px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.45); display: inline-block; vertical-align: middle; margin-right: 4px; }
   .map-wrap { display: flex; flex-direction: column; gap: 10px; align-items: center; }
   #full-map { width: min(384px, 100%); aspect-ratio: 1; border-radius: 12px; border: 1px solid var(--line); image-rendering: pixelated; }
 </style>
@@ -230,10 +240,11 @@
   </div>
 
   <div id="hud-tr">
-    <button class="hbtn" id="btn-bag">🎒</button>
-    <button class="hbtn" id="btn-spells">✨</button>
-    <button class="hbtn" id="btn-drawer">🧰</button>
-    <button class="hbtn" id="btn-pause">⏸️</button>
+    <button class="hbtn" id="btn-costume" title="Kostum & Pakaian">👗</button>
+    <button class="hbtn" id="btn-bag" title="Tas & Senjata">🎒</button>
+    <button class="hbtn" id="btn-spells" title="Jurus">✨</button>
+    <button class="hbtn" id="btn-drawer" title="Menu">🧰</button>
+    <button class="hbtn" id="btn-pause" title="Pengaturan">⏸️</button>
   </div>
 
   <div id="minimap-box" title="Buka Peta Dunia (M)">
@@ -242,6 +253,7 @@
   </div>
 
   <div id="drawer" class="hud-box">
+    <button class="btn btn-dark btn-sm" id="d-costume">👗 Kostum</button>
     <button class="btn btn-dark btn-sm" id="d-shop">🏪 Toko</button>
     <button class="btn btn-dark btn-sm" id="d-forge">🔨 Tempa</button>
     <button class="btn btn-dark btn-sm" id="d-mount">🐉 Mount</button>
@@ -316,6 +328,7 @@ function showRealmBanner(icon, title, sub) {
 }
 
 let selectedSpellSlot = 0, selectedSpellCat = 'all', selectedShopTab = 'weapon', selectedMapTab = 'bosses';
+let selectedCostumeSlot = 'hat', selectedCostumeFilter = 'owned';
 let game = null;
 let mapRefreshTimer = null;
 
@@ -572,9 +585,11 @@ $('h-fps').onclick = () => {
   toast(`Grafis: ${labels[next]}`);
 };
 $('btn-drawer').onclick = () => { const d = $('drawer'); d.style.display = d.style.display === 'flex' ? 'none' : 'flex'; };
+$('btn-costume').onclick = () => openModal('costume');
 $('btn-bag').onclick = () => openModal('bag');
 $('btn-spells').onclick = () => openModal('spells');
 $('btn-pause').onclick = () => openModal('pause');
+$('d-costume').onclick = () => { $('drawer').style.display = 'none'; openModal('costume'); };
 $('d-shop').onclick = () => { $('drawer').style.display = 'none'; openModal('shop'); };
 $('d-forge').onclick = () => { $('drawer').style.display = 'none'; openModal('forge'); };
 $('d-mount').onclick = () => { $('drawer').style.display = 'none'; openModal('mount'); };
@@ -606,6 +621,290 @@ function closeAllModals() {
   game.setPaused(false);
 }
 
+function renderHeroSvg(gs) {
+  const out = gs.outfit || {};
+  const hat = out.hat ? D.COSTUMES[out.hat] : null;
+  const top = out.top ? D.COSTUMES[out.top] : null;
+  const pants = out.pants ? D.COSTUMES[out.pants] : null;
+  const shoes = out.shoes ? D.COSTUMES[out.shoes] : null;
+  const cape = out.cape ? D.COSTUMES[out.cape] : null;
+  const weapon = D.getItem(gs.weaponId, gs.customItems) || D.ITEMS.wood_sword;
+  const shield = gs.shieldId ? D.getItem(gs.shieldId, gs.customItems) : null;
+
+  const cloakCol = gs.cloak || '#059669';
+  const topCol = top?.color || cloakCol;
+  const topAcc = top?.accent || '#f59e0b';
+  const pantsCol = pants?.color || '#334155';
+  const pantsAcc = pants?.accent || '#475569';
+  const shoeCol = shoes?.color || '#451a03';
+  const shoeAcc = shoes?.accent || '#92400e';
+  const capeCol = cape?.color || cloakCol;
+  const capeAcc = cape?.accent || '#fbbf24';
+
+  // Cape / Wings back layer
+  let backSvg = `<path d="M52 60 L92 60 L102 128 L42 128 Z" fill="${capeCol}" opacity="0.88"/>`;
+  if (cape) {
+    if (cape.style === 'angel_wings') {
+      backSvg = `<path d="M54 64 C22 40 12 72 28 104 C40 100 48 92 56 82 Z" fill="${capeCol}" stroke="${capeAcc}" stroke-width="2"/>
+        <path d="M90 64 C122 40 132 72 116 104 C104 100 96 92 88 82 Z" fill="${capeCol}" stroke="${capeAcc}" stroke-width="2"/>`;
+    } else if (cape.style === 'dragon_wings') {
+      backSvg = `<path d="M54 66 L14 44 L22 78 L16 98 L40 88 L56 84 Z" fill="${capeCol}" stroke="${capeAcc}" stroke-width="2"/>
+        <path d="M90 66 L130 44 L122 78 L128 98 L104 88 L88 84 Z" fill="${capeCol}" stroke="${capeAcc}" stroke-width="2"/>`;
+    } else if (cape.style === 'fairy_wings') {
+      backSvg = `<ellipse cx="36" cy="70" rx="22" ry="13" transform="rotate(-22 36 70)" fill="${capeAcc}" opacity="0.65"/>
+        <ellipse cx="40" cy="90" rx="16" ry="9" transform="rotate(18 40 90)" fill="${capeCol}" opacity="0.72"/>
+        <ellipse cx="108" cy="70" rx="22" ry="13" transform="rotate(22 108 70)" fill="${capeAcc}" opacity="0.65"/>
+        <ellipse cx="104" cy="90" rx="16" ry="9" transform="rotate(-18 104 90)" fill="${capeCol}" opacity="0.72"/>`;
+    } else if (cape.style === 'halo_ring') {
+      backSvg = `<circle cx="72" cy="72" r="34" fill="none" stroke="${capeAcc}" stroke-width="4" stroke-dasharray="10 4" opacity="0.9"/>
+        <circle cx="72" cy="72" r="28" fill="none" stroke="${capeCol}" stroke-width="2" opacity="0.7"/>`;
+    } else if (cape.style === 'scarf') {
+      backSvg = `<path d="M54 58 L90 58 L98 118 L84 114 L76 66 Z" fill="${capeAcc}" opacity="0.92"/>`;
+    }
+  }
+
+  // Hat layer (12 distinct styles)
+  let hatSvg = `<path d="M56 32 Q72 18 88 32 L85 38 L59 38 Z" fill="#451a03"/>`;
+  if (hat) {
+    const hc = hat.color, ha = hat.accent;
+    if (hat.style === 'crown') hatSvg = `<path d="M54 36 L56 17 L64 26 L72 14 L80 26 L88 17 L90 36 Z" fill="${ha}" stroke="${hc}" stroke-width="2"/>`;
+    else if (hat.style === 'wizard') hatSvg = `<ellipse cx="72" cy="36" rx="26" ry="6" fill="${hc}"/><path d="M54 36 L74 4 L90 36 Z" fill="${hc}" stroke="${ha}" stroke-width="1.5"/><rect x="57" y="30" width="30" height="4" fill="${ha}"/>`;
+    else if (hat.style === 'udeng') hatSvg = `<rect x="53" y="25" width="38" height="12" rx="5" fill="${hc}" stroke="${ha}" stroke-width="1.5"/><polygon points="72,15 65,27 79,27" fill="${ha}"/>`;
+    else if (hat.style === 'kabuto') hatSvg = `<path d="M50 38 Q72 16 94 38 Z" fill="${hc}" stroke="${ha}" stroke-width="2"/><path d="M62 24 L52 10 L72 22 L92 10 L82 24 Z" fill="${ha}"/>`;
+    else if (hat.style === 'horns') hatSvg = `<path d="M55 34 Q72 22 89 34 Z" fill="${hc}"/><path d="M57 29 Q42 16 48 6 Q55 18 62 26 Z" fill="${ha}"/><path d="M87 29 Q102 16 96 6 Q89 18 82 26 Z" fill="${ha}"/>`;
+    else if (hat.style === 'halo') hatSvg = `<ellipse cx="72" cy="14" rx="18" ry="5" fill="none" stroke="${ha}" stroke-width="3.5"/>`;
+    else if (hat.style === 'pirate') hatSvg = `<path d="M44 36 Q72 14 100 36 L94 40 L50 40 Z" fill="${hc}" stroke="${ha}" stroke-width="1.8"/><circle cx="72" cy="27" r="4" fill="${ha}"/>`;
+    else if (hat.style === 'kitsune') hatSvg = `<polygon points="56,34 50,12 67,27" fill="${hc}" stroke="${ha}" stroke-width="1.5"/><polygon points="88,34 94,12 77,27" fill="${hc}" stroke="${ha}" stroke-width="1.5"/>`;
+    else if (hat.style === 'helmet') hatSvg = `<path d="M54 44 L54 28 Q72 14 90 28 L90 44 Z" fill="${hc}" stroke="${ha}" stroke-width="2"/><rect x="60" y="34" width="24" height="5" rx="2" fill="#0f172a"/>`;
+    else if (hat.style === 'beanie') hatSvg = `<path d="M54 36 Q72 14 90 36 Z" fill="${hc}"/><rect x="53" y="31" width="38" height="6" rx="3" fill="${ha}"/><circle cx="72" cy="17" r="5" fill="${ha}"/>`;
+    else if (hat.style === 'tiara') hatSvg = `<path d="M56 34 Q72 22 88 34" fill="none" stroke="${ha}" stroke-width="3"/><polygon points="72,18 67,29 77,29" fill="${hc}" stroke="${ha}" stroke-width="1.5"/>`;
+    else hatSvg = `<ellipse cx="72" cy="35" rx="26" ry="6" fill="${hc}"/><path d="M56 35 L60 18 L84 18 L88 35 Z" fill="${hc}"/><rect x="58" y="29" width="28" height="4" fill="${ha}"/>`;
+  }
+
+  // Pants layer (pants / sarong / hakama / greaves)
+  let pantsSvg = `<rect x="56" y="96" width="13" height="34" rx="4" fill="${pantsCol}"/><rect x="75" y="96" width="13" height="34" rx="4" fill="${pantsCol}"/>`;
+  if (pants?.style === 'sarong') {
+    pantsSvg = `<path d="M54 95 L90 95 L94 132 L50 132 Z" fill="${pantsCol}"/><rect x="52" y="122" width="40" height="5" fill="${pantsAcc}"/>`;
+  } else if (pants?.style === 'hakama') {
+    pantsSvg = `<path d="M55 95 L70 95 L69 133 L49 133 Z" fill="${pantsCol}"/><path d="M74 95 L89 95 L95 133 L75 133 Z" fill="${pantsCol}"/><rect x="54" y="95" width="36" height="5" fill="${pantsAcc}"/>`;
+  } else if (pants?.style === 'greaves') {
+    pantsSvg += `<rect x="55" y="109" width="15" height="9" rx="2" fill="${pantsAcc}"/><rect x="74" y="109" width="15" height="9" rx="2" fill="${pantsAcc}"/>`;
+  }
+
+  // Shoes layer
+  let shoesSvg = `<rect x="54" y="128" width="17" height="12" rx="4" fill="${shoeCol}"/><rect x="73" y="128" width="17" height="12" rx="4" fill="${shoeCol}"/>`;
+  if (shoes?.style === 'geta') {
+    shoesSvg = `<rect x="54" y="131" width="17" height="5" fill="${shoeCol}"/><rect x="56" y="136" width="4" height="5" fill="${shoeAcc}"/><rect x="65" y="136" width="4" height="5" fill="${shoeAcc}"/>
+      <rect x="73" y="131" width="17" height="5" fill="${shoeCol}"/><rect x="75" y="136" width="4" height="5" fill="${shoeAcc}"/><rect x="84" y="136" width="4" height="5" fill="${shoeAcc}"/>`;
+  } else if (shoes?.style === 'winged') {
+    shoesSvg += `<polygon points="54,132 44,126 52,138" fill="${shoeAcc}"/><polygon points="90,132 100,126 92,138" fill="${shoeAcc}"/>`;
+  } else if (shoes?.style === 'heavy') {
+    shoesSvg = `<rect x="52" y="125" width="19" height="15" rx="4" fill="${shoeCol}" stroke="${shoeAcc}" stroke-width="1.8"/><rect x="73" y="125" width="19" height="15" rx="4" fill="${shoeCol}" stroke="${shoeAcc}" stroke-width="1.8"/>`;
+  }
+
+  // Top layer
+  let topSvg = `<rect x="52" y="57" width="40" height="40" rx="8" fill="${topCol}"/>
+    <rect x="52" y="88" width="40" height="6" fill="${topAcc}"/>
+    <rect x="68" y="86" width="8" height="10" rx="2" fill="#fde047"/>`;
+  if (top?.style === 'haori') {
+    topSvg += `<path d="M52 57 L66 57 L64 97 L52 97 Z" fill="${topAcc}" opacity="0.4"/><path d="M78 57 L92 57 L92 97 L80 97 Z" fill="${topAcc}" opacity="0.4"/>`;
+  } else if (top?.style === 'royal' || top?.style === 'armor_coat') {
+    topSvg += `<rect x="46" y="56" width="12" height="12" rx="4" fill="${topAcc}"/><rect x="86" y="56" width="12" height="12" rx="4" fill="${topAcc}"/>
+      <polygon points="72,62 66,73 72,82 78,73" fill="${topAcc}"/>`;
+  } else if (top?.style === 'robe') {
+    topSvg += `<path d="M50 57 L94 57 L98 104 L46 104 Z" fill="${topCol}" opacity="0.95"/><line x1="72" y1="57" x2="72" y2="104" stroke="${topAcc}" stroke-width="3"/>`;
+  } else if (top?.style === 'parka') {
+    topSvg += `<rect x="50" y="56" width="44" height="8" rx="4" fill="${topAcc}"/>`;
+  }
+
+  // Distinct Iconic Weapon SVG (right hand, x ~ 108..134)
+  const wb = weapon.bladeColor || weapon.color || '#e2e8f0';
+  const wh = weapon.hiltColor || '#f59e0b';
+  const wg = weapon.gemColor || '#38bdf8';
+  const sh = weapon.shape || 'sword';
+  let weapSvg = '';
+  if (sh === 'keris') {
+    weapSvg = `<g transform="translate(114,82) rotate(14)">
+      <rect x="-3" y="4" width="6" height="15" rx="2" fill="${wh}"/><path d="M-9 5 Q0 -1 9 5 L6 9 L-6 9 Z" fill="${wh}"/>
+      <path d="M0 4 Q5 -6 -3 -16 Q5 -26 -3 -36 Q4 -44 0 -54 Q-4 -44 3 -36 Q-5 -26 3 -16 Q-5 -6 0 4 Z" fill="${wb}" stroke="${wg}" stroke-width="1"/>
+      <circle cx="0" cy="4" r="3" fill="${wg}"/></g>`;
+  } else if (sh === 'katana') {
+    weapSvg = `<g transform="translate(115,82) rotate(16)">
+      <rect x="-2.5" y="4" width="5" height="18" rx="1.5" fill="${wh}"/><rect x="-7" y="2" width="14" height="3.5" rx="1" fill="${wh}"/>
+      <path d="M-2 2 Q3 -28 6 -58 L2 -60 Q-2 -30 -3 2 Z" fill="${wb}"/></g>`;
+  } else if (sh === 'scythe') {
+    weapSvg = `<g transform="translate(114,88) rotate(10)">
+      <rect x="-2.5" y="-56" width="5" height="78" rx="2" fill="${wh}"/>
+      <path d="M0 -54 Q-28 -52 -36 -28 Q-18 -38 0 -42 Z" fill="${wb}" stroke="${wg}" stroke-width="1.4"/>
+      <circle cx="0" cy="-48" r="4" fill="${wg}"/></g>`;
+  } else if (sh === 'trident') {
+    weapSvg = `<g transform="translate(114,86) rotate(12)">
+      <rect x="-2.5" y="-44" width="5" height="68" rx="2" fill="${wh}"/>
+      <path d="M-12 -36 L-12 -54 L-7 -44 L0 -60 L7 -44 L12 -54 L12 -36 Z" fill="${wb}" stroke="${wg}" stroke-width="1.2"/></g>`;
+  } else if (sh === 'hammer') {
+    weapSvg = `<g transform="translate(114,84) rotate(14)">
+      <rect x="-3" y="-36" width="6" height="58" rx="2" fill="${wh}"/>
+      <rect x="-15" y="-54" width="30" height="20" rx="4" fill="${wb}" stroke="${wg}" stroke-width="2"/></g>`;
+  } else if (sh === 'staff') {
+    weapSvg = `<g transform="translate(114,86) rotate(10)">
+      <rect x="-2.5" y="-48" width="5" height="72" rx="2" fill="${wh}"/>
+      <circle cx="0" cy="-54" r="9" fill="${wg}" opacity="0.88" stroke="${wb}" stroke-width="2"/></g>`;
+  } else if (sh === 'axe') {
+    weapSvg = `<g transform="translate(114,84) rotate(14)">
+      <rect x="-2.5" y="-44" width="5" height="64" rx="2" fill="${wh}"/>
+      <path d="M2 -42 Q18 -38 16 -20 Q8 -24 2 -24 Z" fill="${wb}"/><path d="M-2 -42 Q-18 -38 -16 -20 Q-8 -24 -2 -24 Z" fill="${wb}"/></g>`;
+  } else if (sh === 'greatsword') {
+    weapSvg = `<g transform="translate(115,84) rotate(16)">
+      <rect x="-3" y="4" width="6" height="18" rx="2" fill="${wh}"/><rect x="-12" y="0" width="24" height="5" rx="2" fill="${wh}"/>
+      <polygon points="-7,0 7,0 5,-50 0,-60 -5,-50" fill="${wb}" stroke="${wg}" stroke-width="1.3"/><circle cx="0" cy="2" r="3.5" fill="${wg}"/></g>`;
+  } else if (sh === 'claw') {
+    weapSvg = `<g transform="translate(114,82) rotate(15)">
+      <rect x="-7" y="-2" width="14" height="12" rx="3" fill="${wh}"/>
+      <polygon points="-6,-2 -8,-28 -3,-2" fill="${wb}"/><polygon points="-1,-2 0,-32 2,-2" fill="${wb}"/><polygon points="4,-2 8,-28 6,-2" fill="${wb}"/></g>`;
+  } else if (sh === 'whip') {
+    weapSvg = `<g transform="translate(112,84)">
+      <rect x="-3" y="0" width="6" height="14" rx="2" fill="${wh}"/>
+      <path d="M0 0 Q18 -14 4 -28 Q-10 -40 12 -52" fill="none" stroke="${wb}" stroke-width="3.5" stroke-linecap="round"/></g>`;
+  } else if (sh === 'spear') {
+    weapSvg = `<g transform="translate(115,86) rotate(12)">
+      <rect x="-2" y="-44" width="4" height="70" rx="2" fill="${wh}"/>
+      <polygon points="-6,-42 6,-42 0,-62" fill="${wb}"/></g>`;
+  } else if (sh === 'scimitar') {
+    weapSvg = `<g transform="translate(115,84) rotate(16)">
+      <rect x="-2.5" y="4" width="5" height="14" rx="2" fill="${wh}"/><rect x="-8" y="1" width="16" height="4" rx="1.5" fill="${wh}"/>
+      <path d="M-3 1 Q10 -24 6 -52 Q-6 -32 -4 1 Z" fill="${wb}"/></g>`;
+  } else if (sh === 'dagger') {
+    weapSvg = `<g transform="translate(112,84) rotate(20)">
+      <rect x="-2.5" y="3" width="5" height="12" rx="1.5" fill="${wh}"/><rect x="-7" y="0" width="14" height="3.5" rx="1" fill="${wh}"/>
+      <polygon points="-4,0 4,0 0,-28" fill="${wb}"/></g>`;
+  } else {
+    weapSvg = `<g transform="translate(114,84) rotate(16)">
+      <rect x="-2.5" y="4" width="5" height="15" rx="1.5" fill="${wh}"/><rect x="-10" y="0" width="20" height="4.5" rx="1.5" fill="${wh}"/>
+      <polygon points="-4.5,0 4.5,0 3.5,-44 0,-54 -3.5,-44" fill="${wb}"/><circle cx="0" cy="2" r="3" fill="${wg}"/></g>`;
+  }
+
+  // Distinct Iconic Shield SVG (left hand, x ~ 30)
+  let shieldSvg = '';
+  if (shield) {
+    const sc = shield.color || '#92400e';
+    const sid = shield.id || '';
+    if (sid.includes('dragon')) {
+      shieldSvg = `<g transform="translate(30,86)"><polygon points="0,-24 17,-12 13,18 0,27 -13,18 -17,-12" fill="${sc}" stroke="#facc15" stroke-width="2.5"/><polygon points="0,-12 7,0 0,12 -7,0" fill="#fb923c"/></g>`;
+    } else if (sid.includes('crystal')) {
+      shieldSvg = `<g transform="translate(30,86)"><polygon points="0,-24 16,0 0,24 -16,0" fill="${sc}" stroke="#e0f2fe" stroke-width="2.2"/><polygon points="0,-12 8,0 0,12 -8,0" fill="#e879f9" opacity="0.85"/></g>`;
+    } else if (sid.includes('sun')) {
+      shieldSvg = `<g transform="translate(30,86)"><circle r="19" fill="${sc}" stroke="#fef08a" stroke-width="2.5"/><circle r="8" fill="#fef08a"/></g>`;
+    } else if (sid.includes('forest')) {
+      shieldSvg = `<g transform="translate(30,86)"><path d="M0 -22 C16 -14 16 10 0 24 C-16 10 -16 -14 0 -22 Z" fill="${sc}" stroke="#86efac" stroke-width="2.2"/><line x1="0" y1="-14" x2="0" y2="16" stroke="#86efac" stroke-width="2"/></g>`;
+    } else if (sid.includes('iron')) {
+      shieldSvg = `<g transform="translate(30,86)"><path d="M-15 -20 L15 -20 L15 4 Q0 24 -15 4 Z" fill="${sc}" stroke="#e2e8f0" stroke-width="2.2"/><line x1="0" y1="-16" x2="0" y2="14" stroke="#f59e0b" stroke-width="3"/><line x1="-11" y1="-4" x2="11" y2="-4" stroke="#f59e0b" stroke-width="3"/></g>`;
+    } else {
+      shieldSvg = `<g transform="translate(30,86)"><circle r="17" fill="${sc}" stroke="#d97706" stroke-width="2.5"/><circle r="5" fill="#94a3b8"/></g>`;
+    }
+  }
+
+  return `<svg viewBox="0 0 144 160" xmlns="http://www.w3.org/2000/svg">
+    <ellipse cx="72" cy="144" rx="34" ry="8" fill="rgba(0,0,0,0.42)"/>
+    ${backSvg}
+    ${pantsSvg}
+    ${shoesSvg}
+    <rect x="41" y="61" width="12" height="31" rx="5" fill="${topCol}"/>
+    <rect x="91" y="61" width="12" height="31" rx="5" fill="${topCol}"/>
+    <circle cx="47" cy="94" r="5.5" fill="#f6c79c"/>
+    <circle cx="97" cy="94" r="5.5" fill="#f6c79c"/>
+    ${topSvg}
+    <circle cx="72" cy="44" r="14" fill="#f6c79c"/>
+    <circle cx="66.5" cy="43" r="2.2" fill="#1e293b"/>
+    <circle cx="77.5" cy="43" r="2.2" fill="#1e293b"/>
+    <path d="M68 50 Q72 53 76 50" fill="none" stroke="#92400e" stroke-width="1.6" stroke-linecap="round"/>
+    ${hatSvg}
+    ${shieldSvg}
+    ${weapSvg}
+  </svg>`;
+}
+
+function buildHeroPreviewCard(gs, sourceModal) {
+  const out = gs.outfit || {};
+  const w = D.getItem(gs.weaponId, gs.customItems);
+  const a = D.getItem(gs.armorId, gs.customItems);
+  const s = gs.shieldId ? D.getItem(gs.shieldId, gs.customItems) : null;
+  const wrap = document.createElement('div');
+  wrap.className = 'char-preview';
+
+  const stage = document.createElement('div');
+  stage.className = 'char-stage';
+  stage.innerHTML = renderHeroSvg(gs);
+  wrap.appendChild(stage);
+
+  const info = document.createElement('div');
+  info.className = 'char-info';
+  info.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+    <strong style="font-size:13.5px;color:#fde047;">${gs.name} (Lv.${gs.level})</strong>
+    <span style="font-size:11px;color:#5eead4;font-weight:700;">👗 ${(gs.ownedCostumes || []).length}/${D.COSTUME_ORDER.length}</span>
+  </div>`;
+
+  const slots = document.createElement('div');
+  slots.className = 'char-slots';
+  const cosEntries = [
+    ['hat', '🎩', 'Topi'],
+    ['top', '👕', 'Baju'],
+    ['pants', '👖', 'Celana'],
+    ['shoes', '👢', 'Sepatu'],
+    ['cape', '🪽', 'Jubah'],
+  ];
+  cosEntries.forEach(([k, ic, lbl]) => {
+    const c = out[k] ? D.COSTUMES[out[k]] : null;
+    const chip = document.createElement('div');
+    chip.className = 'slot-chip';
+    chip.innerHTML = `<span class="sl-t" title="${c ? c.name : lbl + ' Default'}">${ic} ${c ? c.name : lbl + ' Default'}</span>`;
+    if (c) {
+      const xb = document.createElement('button');
+      xb.className = 'sl-x'; xb.textContent = '✖'; xb.title = 'Lepas ' + lbl;
+      xb.onclick = () => { game.equipCostume(k, null); openModal(sourceModal); };
+      chip.appendChild(xb);
+    }
+    slots.appendChild(chip);
+  });
+
+  // Equipment chips (Weapon, Shield, Armor)
+  [
+    ['⚔️', w ? w.name : 'Tanpa Senjata'],
+    ['🛡️', s ? s.name : 'Tanpa Perisai'],
+    ['🧥', a ? a.name : 'Tanpa Zirah'],
+  ].forEach(([ic, txt]) => {
+    const chip = document.createElement('div');
+    chip.className = 'slot-chip';
+    chip.style.borderColor = 'rgba(245,158,11,0.35)';
+    chip.innerHTML = `<span class="sl-t" title="${txt}">${ic} ${txt}</span>`;
+    slots.appendChild(chip);
+  });
+  info.appendChild(slots);
+
+  const actRow = document.createElement('div');
+  actRow.className = 'row';
+  if (sourceModal === 'bag') {
+    const b = document.createElement('button'); b.className = 'btn btn-sm'; b.textContent = '👗 Buka Lemari Kostum';
+    b.onclick = () => openModal('costume'); actRow.appendChild(b);
+  } else {
+    const b1 = document.createElement('button'); b1.className = 'btn btn-dark btn-sm'; b1.textContent = '🎒 Ganti Senjata/Perisai';
+    b1.onclick = () => openModal('bag'); actRow.appendChild(b1);
+    const b2 = document.createElement('button'); b2.className = 'btn btn-gold btn-sm'; b2.textContent = '🎲 Acak Gaya';
+    b2.onclick = () => {
+      const owned = game.isDevAccount() ? D.COSTUME_ORDER : (gs.ownedCostumes || []);
+      if (!owned.length) { toast('Belum punya kostum! Tebang pohon, buka peti, atau kalahkan musuh!'); return; }
+      ['hat', 'top', 'pants', 'shoes', 'cape'].forEach(sl => {
+        const pool = owned.filter(id => D.COSTUMES[id]?.slot === sl);
+        if (pool.length) game.equipCostume(sl, pool[Math.floor(Math.random() * pool.length)]);
+      });
+      toast('✨ Gaya kostum diacak!'); openModal('costume');
+    };
+    actRow.appendChild(b2);
+  }
+  info.appendChild(actRow);
+  wrap.appendChild(info);
+  return wrap;
+}
+
 function openModal(name) {
   if (mapRefreshTimer) { clearInterval(mapRefreshTimer); mapRefreshTimer = null; }
   $('modal-wrap').style.display = 'flex';
@@ -613,8 +912,85 @@ function openModal(name) {
   const gs = game.getState(), body = $('m-body');
   body.innerHTML = '';
 
-  if (name === 'bag') {
+  if (name === 'costume') {
+    const ownedSet = new Set(gs.ownedCostumes || []);
+    const isDev = game.isDevAccount();
+    $('m-title').textContent = `👗 Lemari Kostum Modular (${ownedSet.size}/${D.COSTUME_ORDER.length})`;
+
+    // Live interactive character visual preview card
+    body.appendChild(buildHeroPreviewCard(gs, 'costume'));
+
+    const note = document.createElement('div');
+    note.style.cssText = 'font-size:11.5px;color:#94a3b8;margin-bottom:10px;line-height:1.45;';
+    note.innerHTML = '✨ <strong style="color:#5eead4;">Terpisah 100% dari Zirah/Perisai!</strong> Ganti topi, baju, celana, sepatu, atau jubah secara terpisah. Didapat dari <strong>Boss (100%)</strong>, <strong>Peti (100%)</strong>, <strong>Musuh</strong>, & <strong>Tebang Pohon / Tambang Batu / Panen Berry</strong> di tiap bioma.';
+    body.appendChild(note);
+
+    // 5 independent slot tabs
+    const slotRow = document.createElement('div'); slotRow.className = 'tabs';
+    D.COSTUME_SLOTS.forEach(sl => {
+      const b = document.createElement('button');
+      b.className = 'tab' + (selectedCostumeSlot === sl.id ? ' active' : '');
+      const hasEq = gs.outfit && gs.outfit[sl.id];
+      b.textContent = `${sl.icon} ${sl.label.split(' ')[0]}${hasEq ? ' •' : ''}`;
+      b.onclick = () => { selectedCostumeSlot = sl.id; openModal('costume'); };
+      slotRow.appendChild(b);
+    });
+    body.appendChild(slotRow);
+
+    // Owned vs All filter + Unequip slot button
+    const filterRow = document.createElement('div');
+    filterRow.style.cssText = 'display:flex;gap:6px;align-items:center;margin-bottom:10px;flex-wrap:wrap;';
+    const slotAll = D.COSTUME_ORDER.map(id => D.COSTUMES[id]).filter(c => c.slot === selectedCostumeSlot);
+    const slotOwned = slotAll.filter(c => isDev || ownedSet.has(c.id));
+    [['owned', `✅ Dimiliki (${slotOwned.length})`], ['all', `📖 Semua (${slotAll.length})`]].forEach(([fk, fl]) => {
+      const b = document.createElement('button');
+      b.className = 'btn btn-sm ' + (selectedCostumeFilter === fk ? '' : 'btn-dark');
+      b.textContent = fl;
+      b.onclick = () => { selectedCostumeFilter = fk; openModal('costume'); };
+      filterRow.appendChild(b);
+    });
+    const unEq = document.createElement('button');
+    unEq.className = 'btn btn-dark btn-sm';
+    unEq.textContent = '🧹 Lepas Slot Ini';
+    unEq.onclick = () => { game.equipCostume(selectedCostumeSlot, null); toast('Slot dilepas ke tampilan default.'); openModal('costume'); };
+    filterRow.appendChild(unEq);
+    body.appendChild(filterRow);
+
+    const shown = selectedCostumeFilter === 'owned' ? slotOwned : slotAll;
+    const list = document.createElement('div'); list.className = 'grid-list';
+    if (!shown.length) {
+      list.innerHTML = `<div class="item-card" style="grid-column:1/-1;"><div class="name">Belum ada kostum di slot ini</div><div class="sub">Tebang pohon, tambang batu/kristal, buka peti harta karun, kalahkan musuh atau boss untuk mendapatkan kostum! Klik <strong>📖 Semua</strong> untuk melihat daftar & lokasi drop.</div></div>`;
+    } else {
+      const RARITY_COL = { common: '#94a3b8', uncommon: '#4ade80', rare: '#38bdf8', epic: '#c084fc', legendary: '#facc15', mythic: '#fb7185' };
+      shown.forEach(c => {
+        const owned = isDev || ownedSet.has(c.id);
+        const equipped = gs.outfit && gs.outfit[c.slot] === c.id;
+        const rCol = RARITY_COL[c.rarity] || '#94a3b8';
+        const card = document.createElement('div');
+        card.className = 'item-card';
+        card.style.opacity = owned ? '1' : '0.58';
+        if (equipped) card.style.borderColor = '#5eead4';
+        card.innerHTML = `<div class="name"><span class="cos-swatch" style="background:${c.color};box-shadow:inset 0 0 0 2px ${c.accent}"></span>${c.name}</div>
+          <div><span class="rarity-pill" style="background:${rCol}22;color:${rCol};border:1px solid ${rCol}66;">${c.rarity.toUpperCase()}</span></div>
+          <div class="sub">${c.desc}</div>`;
+        const b = document.createElement('button');
+        b.className = 'btn btn-sm ' + (equipped ? 'btn-gold' : owned ? '' : 'btn-dark');
+        b.textContent = equipped ? '✅ Dipakai (Lepas)' : owned ? 'Pakai' : '🔒 Belum Dimiliki';
+        b.disabled = !owned;
+        b.onclick = () => {
+          game.equipCostume(c.slot, equipped ? null : c.id);
+          openModal('costume');
+        };
+        card.appendChild(b);
+        list.appendChild(card);
+      });
+    }
+    body.appendChild(list);
+  }
+  else if (name === 'bag') {
     $('m-title').textContent = '🎒 Tas & Perlengkapan';
+    // Live character UI preview that updates immediately when weapon/shield/armor changes!
+    body.appendChild(buildHeroPreviewCard(gs, 'bag'));
     const eq = document.createElement('div'); eq.className = 'grid-list'; eq.style.marginBottom = '12px';
     [['Senjata', gs.weaponId], ['Zirah', gs.armorId], ['Perisai', gs.shieldId], ['Aksesori', gs.accessoryId]].forEach(([lbl, id]) => {
       const it = D.getItem(id, gs.customItems);
@@ -624,9 +1000,11 @@ function openModal(name) {
     const list = document.createElement('div'); list.className = 'grid-list';
     Object.entries(gs.bag || {}).forEach(([id, qty]) => {
       const it = D.getItem(id, gs.customItems); if (!it || qty <= 0) return;
+      const isEq = gs.weaponId === id || gs.armorId === id || gs.shieldId === id || gs.accessoryId === id;
       const card = document.createElement('div'); card.className = 'item-card';
+      if (isEq) card.style.borderColor = '#f59e0b';
       card.innerHTML = `<div class="name">${it.icon} ${it.name} ×${qty}</div><div class="sub">${D.itemStatText(it)}</div>`;
-      const b = document.createElement('button'); b.className = 'btn btn-sm'; b.textContent = 'Pakai';
+      const b = document.createElement('button'); b.className = 'btn btn-sm ' + (isEq ? 'btn-gold' : ''); b.textContent = isEq ? '✅ Dipakai' : 'Pakai';
       b.onclick = () => { game.equipItem(id); openModal('bag'); };
       card.appendChild(b); list.appendChild(card);
     });
@@ -853,6 +1231,7 @@ function openModal(name) {
     const dv = game.getDev();
     body.innerHTML = `
       <div class="row" style="flex-wrap:wrap;margin-bottom:10px;">
+        <button class="btn btn-gold btn-sm" id="dv-costumes">👗 Buka 160 Kostum</button>
         <button class="btn btn-gold btn-sm" id="dv-mounts">🐴 Buka 3 Mount</button>
         <button class="btn btn-sm" id="dv-spells">👑 Buka Semua Jurus</button>
         <button class="btn btn-sm" id="dv-coins">+50K Koin</button>
@@ -863,6 +1242,7 @@ function openModal(name) {
       <div class="row"><input type="number" id="dv-lvl" value="${gs.level}" min="1" max="9999" /><button class="btn btn-sm" id="dv-lset">Set</button></div>
       <label class="fld">Teleport Cepat ke Bioma & Realm</label>
       <div class="grid-list" id="dv-tp"></div>`;
+    $('dv-costumes').onclick = () => game.devUnlockAllCostumes();
     $('dv-mounts').onclick = () => game.devUnlockAllMounts();
     $('dv-spells').onclick = () => game.devUnlockAllSpells();
     $('dv-coins').onclick = () => { gs.coins += 50000; game.saveProgress(true); toast('+50K Koin!'); };

@@ -152,7 +152,7 @@ const T_WATER = 0, T_GRASS = 1, T_FOREST = 2, T_SAND = 3, T_STONE = 4,
     crystal_spear:       { id: 'crystal_spear',       name: 'Tombak Kristal',       slot: 'weapon', icon: '🔱', rarity: 'epic',      atk: 38, range: 22, atkCd: 0.25, crit: 0.12, color: '#38bdf8', shape: 'spear',    sell: 95,  desc: 'Jangkauan sangat jauh.' },
     magma_blade:         { id: 'magma_blade',         name: 'Pedang Magma',         slot: 'weapon', icon: '🔥', rarity: 'epic',      atk: 46, range: 12, atkCd: 0.24, crit: 0.16, color: '#f97316', shape: 'blade',    sell: 125, desc: 'Bilah inti vulkanik.' },
     moon_blade:          { id: 'moon_blade',          name: 'Pedang Rembulan',      slot: 'weapon', icon: '🌙', rarity: 'epic',      atk: 42, range: 14, atkCd: 0.20, crit: 0.22, color: '#c084fc', shape: 'scimitar', sell: 130, desc: 'Cepat & sihir malam.' },
-    excalibur_verdantia: { id: 'excalibur_verdantia', name: 'Excalibur Verdantia',  slot: 'weapon', icon: '👑', rarity: 'legendary', atk: 68, range: 24, atkCd: 0.21, crit: 0.25, color: '#fbbf24', shape: 'blade',    sell: 280, desc: 'Pedang suci Verdantia.' },
+    excalibur_verdantia: { id: 'excalibur_verdantia', name: 'Excalibur Verdantia',  slot: 'weapon', icon: '👑', rarity: 'legendary', atk: 68, range: 24, atkCd: 0.21, crit: 0.25, color: '#fbbf24', shape: 'greatsword', sell: 280, desc: 'Pedang suci Verdantia.' },
 
     traveler_tunic:      { id: 'traveler_tunic',      name: 'Tunik Pengelana',      slot: 'armor',  icon: '👕', rarity: 'common',    hp: 0,   def: 0,  spd: 0,  color: '#e2e8f0', sell: 10,  desc: 'Pakaian kain standar.' },
     wolf_leather:        { id: 'wolf_leather',        name: 'Zirah Kulit Serigala', slot: 'armor',  icon: '🧥', rarity: 'rare',      hp: 45,  def: 3,  spd: 12, color: '#64748b', sell: 45,  desc: 'Ringan & lincah.' },
@@ -172,32 +172,32 @@ const T_WATER = 0, T_GRASS = 1, T_FOREST = 2, T_SAND = 3, T_STONE = 4,
     // Enemy-Matched Signature Weapons (with custom attack animations & effects!)
     slime_blade:         { id: 'slime_blade',         name: 'Pedang Slime Rimba',   slot: 'weapon', icon: '🟢', rarity: 'common',    atk: 16,  range: 6,  atkCd: 0.23, crit: 0.08, fx: 'slime',    color: '#4ade80', shape: 'sword',    sell: 30,  desc: 'Drop Slime: cipratan lendir + slow!' },
     boar_tusk_axe:       { id: 'boar_tusk_axe',       name: 'Kapak Taring Babi',    slot: 'weapon', icon: '🐗', rarity: 'rare',      atk: 26,  range: 10, atkCd: 0.26, crit: 0.12, fx: 'boar',     color: '#fb923c', shape: 'axe',      sell: 55,  desc: 'Drop Babi: kejut taring + knockback!' },
-    wolf_fang_claw:      { id: 'wolf_fang_claw',      name: 'Cakar Serigala',       slot: 'weapon', icon: '🐺', rarity: 'rare',      atk: 30,  range: 8,  atkCd: 0.17, crit: 0.20, fx: 'wolf',     color: '#bae6fd', shape: 'dagger',   sell: 65,  desc: 'Drop Serigala: 3 cakaran kilat!' },
-    treant_staff:        { id: 'treant_staff',        name: 'Tombak Dahan Purba',   slot: 'weapon', icon: '🌳', rarity: 'rare',      atk: 36,  range: 20, atkCd: 0.25, crit: 0.12, fx: 'treant',   lifesteal: 0.06, color: '#22c55e', shape: 'spear', sell: 85, desc: 'Drop Pohon: akar hijau + lifesteal 6%!' },
-    crab_pincer:         { id: 'crab_pincer',         name: 'Capit Kepiting',       slot: 'weapon', icon: '🦀', rarity: 'rare',      atk: 34,  range: 12, atkCd: 0.22, crit: 0.14, fx: 'crab',     color: '#38bdf8', shape: 'axe',      sell: 80,  desc: 'Drop Kepiting: jepit ombak & gelembung!' },
+    wolf_fang_claw:      { id: 'wolf_fang_claw',      name: 'Cakar Serigala',       slot: 'weapon', icon: '🐺', rarity: 'rare',      atk: 30,  range: 8,  atkCd: 0.17, crit: 0.20, fx: 'wolf',     color: '#bae6fd', shape: 'claw',     sell: 65,  desc: 'Drop Serigala: 3 cakaran kilat!' },
+    treant_staff:        { id: 'treant_staff',        name: 'Tongkat Dahan Purba',  slot: 'weapon', icon: '🌳', rarity: 'rare',      atk: 36,  range: 20, atkCd: 0.25, crit: 0.12, fx: 'treant',   lifesteal: 0.06, color: '#22c55e', shape: 'staff', sell: 85, desc: 'Drop Pohon: akar hijau + lifesteal 6%!' },
+    crab_pincer:         { id: 'crab_pincer',         name: 'Capit Kepiting',       slot: 'weapon', icon: '🦀', rarity: 'rare',      atk: 34,  range: 12, atkCd: 0.22, crit: 0.14, fx: 'crab',     color: '#38bdf8', shape: 'claw',     sell: 80,  desc: 'Drop Kepiting: jepit ombak & gelembung!' },
     scorpion_stinger:    { id: 'scorpion_stinger',    name: 'Belati Sengat Gurun',  slot: 'weapon', icon: '🦂', rarity: 'epic',      atk: 42,  range: 12, atkCd: 0.18, crit: 0.22, fx: 'scorpion', color: '#a3e635', shape: 'dagger',   sell: 115, desc: 'Drop Kalajengking: kolam racun DoT!' },
-    mummy_wrap_whip:     { id: 'mummy_wrap_whip',     name: 'Cambuk Perban Kuno',   slot: 'weapon', icon: '🏺', rarity: 'epic',      atk: 44,  range: 24, atkCd: 0.23, crit: 0.16, fx: 'mummy',    color: '#fde047', shape: 'scimitar', sell: 120, desc: 'Drop Mumi: pusaran pasir + slow!' },
-    lava_fist_hammer:    { id: 'lava_fist_hammer',    name: 'Palu Basalt Lava',     slot: 'weapon', icon: '🪨', rarity: 'epic',      atk: 58,  range: 14, atkCd: 0.28, crit: 0.18, fx: 'golem',    color: '#f97316', shape: 'axe',      sell: 165, desc: 'Drop Golem: pilar magma & ledakan!' },
-    drake_flame_blade:   { id: 'drake_flame_blade',   name: 'Bilah Napas Naga',     slot: 'weapon', icon: '🐉', rarity: 'legendary', atk: 64,  range: 18, atkCd: 0.21, crit: 0.22, fx: 'drake',    color: '#ef4444', shape: 'blade',    sell: 240, desc: 'Drop Naga: semburan 3 bola api!' },
+    mummy_wrap_whip:     { id: 'mummy_wrap_whip',     name: 'Cambuk Perban Kuno',   slot: 'weapon', icon: '🏺', rarity: 'epic',      atk: 44,  range: 24, atkCd: 0.23, crit: 0.16, fx: 'mummy',    color: '#fde047', shape: 'whip',     sell: 120, desc: 'Drop Mumi: pusaran pasir + slow!' },
+    lava_fist_hammer:    { id: 'lava_fist_hammer',    name: 'Palu Basalt Lava',     slot: 'weapon', icon: '🔨', rarity: 'epic',      atk: 58,  range: 14, atkCd: 0.28, crit: 0.18, fx: 'golem',    color: '#f97316', shape: 'hammer',   sell: 165, desc: 'Drop Golem: pilar magma & ledakan!' },
+    drake_flame_blade:   { id: 'drake_flame_blade',   name: 'Bilah Napas Naga',     slot: 'weapon', icon: '🐉', rarity: 'legendary', atk: 64,  range: 18, atkCd: 0.21, crit: 0.22, fx: 'drake',    color: '#ef4444', shape: 'greatsword', sell: 240, desc: 'Drop Naga: semburan 3 bola api!' },
     frost_fang_blade:    { id: 'frost_fang_blade',    name: 'Pedang Taring Salju',  slot: 'weapon', icon: '❄️', rarity: 'legendary', atk: 86,  range: 22, atkCd: 0.20, crit: 0.24, fx: 'frost',    magicBonus: 0.25, color: '#7dd3fc', shape: 'blade', sell: 390, desc: 'Area Beku: badai 5 tombak es!' },
     venom_hydra_glaive:  { id: 'venom_hydra_glaive',  name: 'Tombak Hydra Rawa',    slot: 'weapon', icon: '🐍', rarity: 'legendary', atk: 112, range: 26, atkCd: 0.21, crit: 0.26, fx: 'swamp',    lifesteal: 0.08, color: '#a3e635', shape: 'spear', sell: 480, desc: 'Area Rawa: 3 ombak asam + rawa racun!' },
-    astral_star_blade:   { id: 'astral_star_blade',   name: 'Pedang Galaksi Astral',slot: 'weapon', icon: '🌌', rarity: 'legendary', atk: 148, range: 28, atkCd: 0.19, crit: 0.30, fx: 'astral',   magicBonus: 0.45, lifesteal: 0.10, color: '#e879f9', shape: 'blade', sell: 650, desc: 'Area Astral Lv.400: laser bintang kosmik!' },
-    bali_keris:          { id: 'bali_keris',          name: 'Keris Naga Bali',      slot: 'weapon', icon: '🗡️', rarity: 'legendary', atk: 176, range: 24, atkCd: 0.18, crit: 0.32, fx: 'bali',     magicBonus: 0.50, lifesteal: 0.11, color: '#fbbf24', shape: 'scimitar', sell: 780, desc: 'Drop Bali: gelombang emas tropis + slow!' },
-    sakura_katana:       { id: 'sakura_katana',       name: 'Katana Sakura Abadi',  slot: 'weapon', icon: '🌸', rarity: 'legendary', atk: 205, range: 30, atkCd: 0.16, crit: 0.36, fx: 'sakura',   magicBonus: 0.58, lifesteal: 0.12, color: '#f9a8d4', shape: 'blade', sell: 920, desc: 'Drop Sakura: 5 kelopak pedang merah muda!' },
+    astral_star_blade:   { id: 'astral_star_blade',   name: 'Pedang Galaksi Astral',slot: 'weapon', icon: '🌌', rarity: 'legendary', atk: 148, range: 28, atkCd: 0.19, crit: 0.30, fx: 'astral',   magicBonus: 0.45, lifesteal: 0.10, color: '#e879f9', shape: 'greatsword', sell: 650, desc: 'Area Astral Lv.400: laser bintang kosmik!' },
+    bali_keris:          { id: 'bali_keris',          name: 'Keris Naga Bali',      slot: 'weapon', icon: '🗡️', rarity: 'legendary', atk: 176, range: 24, atkCd: 0.18, crit: 0.32, fx: 'bali',     magicBonus: 0.50, lifesteal: 0.11, color: '#fbbf24', shape: 'keris',    sell: 780, desc: 'Drop Bali: gelombang emas tropis + slow!' },
+    sakura_katana:       { id: 'sakura_katana',       name: 'Katana Sakura Abadi',  slot: 'weapon', icon: '🌸', rarity: 'legendary', atk: 205, range: 30, atkCd: 0.16, crit: 0.36, fx: 'sakura',   magicBonus: 0.58, lifesteal: 0.12, color: '#f9a8d4', shape: 'katana',   sell: 920, desc: 'Drop Sakura: 5 kelopak pedang merah muda!' },
     crystal_halberd:        { id: 'crystal_halberd',        name: 'Tombak Prisma Langit',  slot: 'weapon', icon: '💎', rarity: 'legendary', atk: 245, range: 34, atkCd: 0.18, crit: 0.38, fx: 'crystal',  magicBonus: 0.72, lifesteal: 0.14, color: '#38bdf8', shape: 'spear',    sell: 1200, desc: 'Drop Kristal: laser prisma multiverse!' },
     // Exclusive Boss Signature Weapons (guaranteed 100% drop on boss defeat!)
-    shadow_scythe:          { id: 'shadow_scythe',          name: 'Sabit Ratu Bayangan',   slot: 'weapon', icon: '🦇', rarity: 'epic',      atk: 68,  range: 24, atkCd: 0.19, crit: 0.24, lifesteal: 0.08, color: '#e879f9', shape: 'scimitar', sell: 290,  desc: 'Drop Ratu Bayangan Lv.70.' },
+    shadow_scythe:          { id: 'shadow_scythe',          name: 'Sabit Ratu Bayangan',   slot: 'weapon', icon: '🦇', rarity: 'epic',      atk: 68,  range: 24, atkCd: 0.19, crit: 0.24, lifesteal: 0.08, color: '#e879f9', shape: 'scythe',   sell: 290,  desc: 'Drop Ratu Bayangan Lv.70.' },
     thunder_spear:          { id: 'thunder_spear',          name: 'Tombak Titan Petir',    slot: 'weapon', icon: '⚡', rarity: 'epic',      atk: 78,  range: 28, atkCd: 0.20, crit: 0.22, magicBonus: 0.24, color: '#60a5fa', shape: 'spear',   sell: 340,  desc: 'Drop Titan Petir Lv.85.' },
     obsidian_greataxe:      { id: 'obsidian_greataxe',      name: 'Kapak Golem Obsidian',  slot: 'weapon', icon: '💠', rarity: 'legendary', atk: 98,  range: 24, atkCd: 0.23, crit: 0.24, lifesteal: 0.08, color: '#c084fc', shape: 'axe',      sell: 430,  desc: 'Drop Golem Obsidian Lv.108.' },
-    celestial_dragon_blade: { id: 'celestial_dragon_blade', name: 'Pedang Naga Langit',    slot: 'weapon', icon: '🌟', rarity: 'legendary', atk: 128, range: 28, atkCd: 0.19, crit: 0.28, magicBonus: 0.32, lifesteal: 0.10, color: '#fde047', shape: 'blade', sell: 580, desc: 'Drop Naga Langit Lv.150.' },
-    void_eclipse_blade:     { id: 'void_eclipse_blade',     name: 'Bilah Gerhana Void',    slot: 'weapon', icon: '🌑', rarity: 'legendary', atk: 152, range: 28, atkCd: 0.19, crit: 0.30, magicBonus: 0.38, lifesteal: 0.11, color: '#f43f5e', shape: 'blade', sell: 720, desc: 'Drop Dewa Kegelapan Lv.200.' },
-    chrono_saber:           { id: 'chrono_saber',           name: 'Sabit Penguasa Waktu',  slot: 'weapon', icon: '⏳', rarity: 'legendary', atk: 175, range: 28, atkCd: 0.17, crit: 0.32, magicBonus: 0.42, lifesteal: 0.11, color: '#38bdf8', shape: 'scimitar', sell: 840, desc: 'Drop Penguasa Waktu Lv.225 & Leviathan Jurang Lv.250.' },
-    seraph_sunblade:        { id: 'seraph_sunblade',        name: 'Pedang Seraphim Surya', slot: 'weapon', icon: '🪽', rarity: 'legendary', atk: 205, range: 30, atkCd: 0.17, crit: 0.34, magicBonus: 0.50, lifesteal: 0.12, color: '#fbbf24', shape: 'blade', sell: 980, desc: 'Drop Seraphim Surya Lv.275 & Raja Keabadian Lv.300.' },
-    omega_astral_blade:     { id: 'omega_astral_blade',     name: 'Bilah Kaisar Omega',    slot: 'weapon', icon: '💥', rarity: 'legendary', atk: 238, range: 32, atkCd: 0.17, crit: 0.36, magicBonus: 0.62, lifesteal: 0.13, color: '#fde047', shape: 'blade', sell: 1180, desc: 'Drop Titan Astral Lv.350 & Kaisar Omega Lv.400.' },
-    multiverse_scepter:     { id: 'multiverse_scepter',     name: 'Pedang Multiverse',     slot: 'weapon', icon: '👑', rarity: 'legendary', atk: 320, range: 36, atkCd: 0.16, crit: 0.40, magicBonus: 0.85, lifesteal: 0.15, color: '#fef08a', shape: 'blade', sell: 1650, desc: 'Drop Boss Dewa Lv.900–1000.' },
-    abyss_trident:          { id: 'abyss_trident',          name: 'Trisula Samudra Abyss', slot: 'weapon', icon: '🔱', rarity: 'legendary', atk: 410, range: 38, atkCd: 0.16, crit: 0.42, magicBonus: 0.95, lifesteal: 0.16, color: '#22d3ee', shape: 'spear', sell: 2200, desc: 'Drop Boss Kerajaan Bawah Laut Lv.1050–1200.' },
-    galaxy_starblade:       { id: 'galaxy_starblade',       name: 'Pedang Kaisar Galaksi', slot: 'weapon', icon: '🌌', rarity: 'legendary', atk: 520, range: 38, atkCd: 0.15, crit: 0.44, magicBonus: 1.10, lifesteal: 0.17, color: '#e879f9', shape: 'blade', sell: 2900, desc: 'Drop Boss Alam Galaksi Lv.1250–1400.' },
-    dragon_emperor_blade:   { id: 'dragon_emperor_blade',   name: 'Pedang Maharaja Naga',  slot: 'weapon', icon: '🐉', rarity: 'legendary', atk: 680, range: 42, atkCd: 0.15, crit: 0.48, magicBonus: 1.35, lifesteal: 0.20, color: '#f97316', shape: 'blade', sell: 4000, desc: 'Drop Boss Istana Naga Lv.1450–1600!' },
+    celestial_dragon_blade: { id: 'celestial_dragon_blade', name: 'Pedang Naga Langit',    slot: 'weapon', icon: '🌟', rarity: 'legendary', atk: 128, range: 28, atkCd: 0.19, crit: 0.28, magicBonus: 0.32, lifesteal: 0.10, color: '#fde047', shape: 'greatsword', sell: 580, desc: 'Drop Naga Langit Lv.150.' },
+    void_eclipse_blade:     { id: 'void_eclipse_blade',     name: 'Bilah Gerhana Void',    slot: 'weapon', icon: '🌑', rarity: 'legendary', atk: 152, range: 28, atkCd: 0.19, crit: 0.30, magicBonus: 0.38, lifesteal: 0.11, color: '#f43f5e', shape: 'scythe',   sell: 720, desc: 'Drop Dewa Kegelapan Lv.200.' },
+    chrono_saber:           { id: 'chrono_saber',           name: 'Sabit Penguasa Waktu',  slot: 'weapon', icon: '⏳', rarity: 'legendary', atk: 175, range: 28, atkCd: 0.17, crit: 0.32, magicBonus: 0.42, lifesteal: 0.11, color: '#38bdf8', shape: 'katana',   sell: 840, desc: 'Drop Penguasa Waktu Lv.225 & Leviathan Jurang Lv.250.' },
+    seraph_sunblade:        { id: 'seraph_sunblade',        name: 'Pedang Seraphim Surya', slot: 'weapon', icon: '🪽', rarity: 'legendary', atk: 205, range: 30, atkCd: 0.17, crit: 0.34, magicBonus: 0.50, lifesteal: 0.12, color: '#fbbf24', shape: 'greatsword', sell: 980, desc: 'Drop Seraphim Surya Lv.275 & Raja Keabadian Lv.300.' },
+    omega_astral_blade:     { id: 'omega_astral_blade',     name: 'Bilah Kaisar Omega',    slot: 'weapon', icon: '💥', rarity: 'legendary', atk: 238, range: 32, atkCd: 0.17, crit: 0.36, magicBonus: 0.62, lifesteal: 0.13, color: '#fde047', shape: 'greatsword', sell: 1180, desc: 'Drop Titan Astral Lv.350 & Kaisar Omega Lv.400.' },
+    multiverse_scepter:     { id: 'multiverse_scepter',     name: 'Tongkat Multiverse',    slot: 'weapon', icon: '👑', rarity: 'legendary', atk: 320, range: 36, atkCd: 0.16, crit: 0.40, magicBonus: 0.85, lifesteal: 0.15, color: '#fef08a', shape: 'staff',    sell: 1650, desc: 'Drop Boss Dewa Lv.900–1000.' },
+    abyss_trident:          { id: 'abyss_trident',          name: 'Trisula Samudra Abyss', slot: 'weapon', icon: '🔱', rarity: 'legendary', atk: 410, range: 38, atkCd: 0.16, crit: 0.42, magicBonus: 0.95, lifesteal: 0.16, color: '#22d3ee', shape: 'trident',  sell: 2200, desc: 'Drop Boss Kerajaan Bawah Laut Lv.1050–1200.' },
+    galaxy_starblade:       { id: 'galaxy_starblade',       name: 'Pedang Kaisar Galaksi', slot: 'weapon', icon: '🌌', rarity: 'legendary', atk: 520, range: 38, atkCd: 0.15, crit: 0.44, magicBonus: 1.10, lifesteal: 0.17, color: '#e879f9', shape: 'greatsword', sell: 2900, desc: 'Drop Boss Alam Galaksi Lv.1250–1400.' },
+    dragon_emperor_blade:   { id: 'dragon_emperor_blade',   name: 'Pedang Maharaja Naga',  slot: 'weapon', icon: '🐉', rarity: 'legendary', atk: 680, range: 42, atkCd: 0.15, crit: 0.48, magicBonus: 1.35, lifesteal: 0.20, color: '#f97316', shape: 'greatsword', sell: 4000, desc: 'Drop Boss Istana Naga Lv.1450–1600!' },
 
     // Shields (Perisai)
     wood_shield:         { id: 'wood_shield',         name: 'Perisai Kayu',         slot: 'shield', icon: '🪵', rarity: 'common',    def: 3,  hp: 20,  block: 0.12, color: '#a16207', sell: 18,  desc: 'Perisai dasar ringan.' },
@@ -1378,6 +1378,105 @@ export function generateWorldData() {
   };
 }
 
+/* =========================================================
+   150 MODULAR COSMETIC COSTUMES (5 Independent Slots!)
+   Pure visual customization — completely separate from Armor/Shield stats!
+   Slots: hat, top, pants, shoes, cape
+   Sources: boss, enemy, chest, wood, ore, berry, and all 15 biomes!
+   ========================================================= */
+const COSTUME_SLOTS = [
+  { id: 'hat',   label: 'Topi / Kepala', icon: '🎩' },
+  { id: 'top',   label: 'Baju / Atasan', icon: '👕' },
+  { id: 'pants', label: 'Celana / Kain', icon: '👖' },
+  { id: 'shoes', label: 'Sepatu / Boots',icon: '👢' },
+  { id: 'cape',  label: 'Jubah / Sayap', icon: '🪽' },
+];
+
+// 30 rich themed collections × 5 independent slots = 150 unique mix-and-match costume pieces!
+const COSTUME_THEMES = [
+  // [key, themeName, biomeTag, sources, rarity, mainCol, accCol, hatStyle, topStyle, pantsStyle, shoeStyle, capeStyle, hatName, topName, pantsName, shoeName, capeName]
+  ['villager',     'Desa Rimbun',       'village',       ['gather','chest','enemy'], 'common',    '#16a34a','#f59e0b','adventurer','tunic','pants','boots','cape',       'Topi Petualang Desa','Baju Tunik Rimbun','Celana Kain Desa','Sepatu Kulit Desa','Jubah Hijau Desa'],
+  ['lumberjack',   'Penebang Kayu',     'forest',        ['wood','gather'],          'common',    '#b45309','#ef4444','beanie',    'parka','pants','heavy','scarf',      'Kupluk Penebang','Kemeja Flanel Kayu','Celana Kerja Rimba','Boots Penebang','Syal Merah Hutan'],
+  ['herbalist',    'Peramu Berry',      'meadow',        ['berry','gather'],         'common',    '#15803d','#fb7185','adventurer','robe', 'pants','boots','cape',       'Topi Daun Berry','Jubah Peramu','Celana Rumput','Sepatu Akar','Jubah Daun Segar'],
+  ['miner',        'Penambang Batu',    'volcano',       ['ore','gather'],           'uncommon',  '#64748b','#facc15','helmet',    'parka','greaves','heavy','cape',     'Helm Lampu Tambang','Rompi Penambang','Celana Pelindung Batu','Boots Besi Tambang','Jubah Debu Tambang'],
+  ['forest_ranger','Pemburu Rimba',     'forest',        ['enemy','wood','chest'],   'rare',      '#065f46','#4ade80','adventurer','tunic','pants','boots','cape',       'Topi Bulu Rimba','Baju Pemburu Hijau','Celana Penjelajah','Boots Lincah Rimba','Jubah Kamuflase Daun'],
+  ['treant_guard', 'Penjaga Pohon',     'forest',        ['boss','wood'],            'epic',      '#14532d','#86efac','horns',     'armor_coat','greaves','heavy','fairy_wings','Mahkota Ranting Purba','Baju Kulit Pohon','Celana Akar Hidup','Sepatu Lumut Purba','Sayap Daun Zamrud'],
+  ['lake_sailor',  'Pelaut Danau',      'lake',          ['enemy','chest'],          'common',    '#0284c7','#f8fafc','pirate',    'tunic','pants','boots','scarf',      'Topi Kelasi Danau','Baju Pelaut Biru','Celana Ombak','Sepatu Deck Danau','Syal Angin Danau'],
+  ['lotus_dancer', 'Teratai Kristal',   'lake',          ['berry','chest','boss'],   'rare',      '#0ea5e9','#f472b6','tiara',     'robe', 'sarong','geta','fairy_wings',  'Tiara Bunga Teratai','Baju Sutera Danau','Kain Teratai','Sandal Air Kristal','Sayap Embun Danau'],
+  ['desert_nomad', 'Pengembara Gurun',  'desert',        ['enemy','chest'],          'uncommon',  '#d97706','#fef3c7','udeng',     'robe', 'pants','boots','scarf',      'Sorban Pengembara','Baju Linen Gurun','Celana Pasir','Boots Gurun','Selendang Badai Pasir'],
+  ['pharaoh_gold', 'Firaun Surya',      'desert',        ['boss','chest'],           'legendary', '#ca8a04','#fef08a','crown',     'royal','sarong','winged','cape',     'Mahkota Firaun Emas','Baju Raja Surya','Kain Emas Firaun','Sandal Sayap Surya','Jubah Kerajaan Gurun'],
+  ['volcano_smith','Penempa Magma',     'volcano',       ['enemy','ore'],            'rare',      '#991b1b','#f97316','helmet',    'armor_coat','greaves','heavy','cape','Helm Tempa Magma','Rompi Pandai Besi','Celana Basalt','Boots Baja Panas','Jubah Bara Api'],
+  ['magma_emperor','Kaisar Magma',      'volcano',       ['boss'],                   'legendary', '#dc2626','#fb923c','horns',     'armor_coat','greaves','heavy','dragon_wings','Tanduk Kaisar Magma','Baju Lava Abadi','Celana Obsidian Api','Boots Magma Membara','Sayap Api Vulkanik'],
+  ['tundra_hunter','Penjelajah Salju',  'tundra',        ['enemy','chest','wood'],   'rare',      '#0369a1','#e0f2fe','beanie',    'parka','pants','heavy','scarf',      'Topi Bulu Salju','Jaket Parka Tundra','Celana Bulu Hangat','Boots Salju Tebal','Syal Salju Utara'],
+  ['frost_monarch','Raja Es Beku',      'tundra',        ['boss','ore'],             'epic',      '#38bdf8','#f0f9ff','crown',     'royal','greaves','winged','fairy_wings','Mahkota Kristal Es','Mantel Raja Es','Celana Gletser','Sepatu Melayang Es','Sayap Kepingan Salju'],
+  ['swamp_alch',   'Alkemis Rawa',      'swamp',         ['enemy','berry'],          'rare',      '#3f6212','#a3e635','wizard',    'robe', 'pants','boots','cape',       'Topi Penyihir Rawa','Jubah Alkemis Racun','Celana Lumut Rawa','Boots Anti-Asam','Jubah Kabut Hijau'],
+  ['hydra_slayer', 'Pemburu Hydra',     'swamp',         ['boss'],                   'epic',      '#4d7c0f','#bef264','horns',     'armor_coat','greaves','heavy','dragon_wings','Helm Sisik Hydra','Baju Kulit Hydra','Celana Taring Rawa','Boots Cakar Hydra','Sayap Racun Hydra'],
+  ['astral_mage',  'Penyihir Bintang',  'astral',        ['enemy','chest'],          'epic',      '#4c1d95','#e879f9','wizard',    'robe', 'pants','winged','cape',      'Topi Bintang Astral','Jubah Penyihir Kosmik','Celana Galaksi Ungu','Sepatu Melayang Bintang','Jubah Taburan Bintang'],
+  ['void_reaper',  'Dewa Kegelapan',    'astral',        ['boss'],                   'legendary', '#1e1b4b','#f43f5e','horns',     'armor_coat','greaves','heavy','dragon_wings','Mahkota Gerhana Void','Mantel Kegelapan','Celana Bayangan','Boots Gerhana','Sayap Iblis Gerhana'],
+  ['bali_adat',    'Adat Bali Agung',   'bali',          ['enemy','wood','chest'],   'rare',      '#b91c1c','#facc15','udeng',     'royal','sarong','geta','scarf',      'Udeng Emas Bali','Baju Safari Adat Bali','Kain Poleng & Kamen','Sandal Adat Bali','Selendang Songket Bali'],
+  ['barong_spirit','Roh Barong Bali',   'bali',          ['boss','chest'],           'legendary', '#991b1b','#fde047','crown',     'royal','sarong','winged','halo_ring','Mahkota Agung Barong','Baju Emas Pura Meru','Kain Poleng Suci','Sepatu Emas Barong','Cincin Suci Barong'],
+  ['sakura_samurai','Samurai Sakura',   'sakura',        ['enemy','wood','chest'],   'rare',      '#be185d','#fbcfe8','kabuto',    'haori','hakama','geta','scarf',      'Helm Kabuto Sakura','Haori Kelopak Sakura','Hakama Samurai','Sandal Geta Kayu','Selendang Kelopak Pink'],
+  ['kitsune_noble','Kitsune Sembilan',  'sakura',        ['boss','berry'],           'legendary', '#f472b6','#fef08a','kitsune',   'haori','hakama','geta','fairy_wings','Kuping Kitsune Emas','Kimono Rubah Suci','Hakama Api Rubah','Geta Roh Sakura','Sayap Ekor Kitsune'],
+  ['crystal_knight','Ksatria Prisma',   'crystal',       ['enemy','ore'],            'epic',      '#0284c7','#67e8f9','helmet',    'armor_coat','greaves','winged','cape','Helm Prisma Berlian','Baju Ksatria Kristal','Celana Berlian','Sepatu Cahaya Prisma','Jubah Sinar Kristal'],
+  ['archon_prism', 'Archon Kristal',    'crystal',       ['boss','ore'],             'legendary', '#06b6d4','#e879f9','tiara',     'royal','greaves','winged','halo_ring','Mahkota Archon Prisma','Jubah Kristal Langit','Celana Energi Prisma','Sepatu Terbang Prisma','Cincin Prisma Langit'],
+  ['atlantis_guard','Penjaga Bawah Laut','undersea',     ['enemy','chest'],          'epic',      '#0f766e','#22d3ee','tiara',     'armor_coat','sarong','boots','fairy_wings','Mahkota Karang Laut','Baju Sisik Atlantis','Kain Ombak Samudra','Sepatu Sirip Mutiara','Sayap Sirip Cahaya'],
+  ['ocean_sovereign','Penguasa Samudra','undersea',      ['boss'],                   'mythic',    '#0891b2','#67e8f9','crown',     'royal','greaves','winged','halo_ring','Mahkota Trisula Abyss','Mantel Raja Samudra','Celana Palung Emas','Sepatu Ombak Dewa','Cincin Mutiara Abyss'],
+  ['galaxy_pilot', 'Penjelajah Galaksi','galaxy',        ['enemy','chest'],          'epic',      '#312e81','#38bdf8','helmet',    'armor_coat','greaves','winged','cape','Helm Astronot Kosmik','Baju Zirah Nebula','Celana Bintang Nova','Sepatu Roket Galaksi','Jubah Kosmik Bercahaya'],
+  ['galaxy_emperor','Kaisar Galaksi',   'galaxy',        ['boss'],                   'mythic',    '#6d28d9','#fde047','halo',      'royal','greaves','winged','halo_ring','Halo Kaisar Galaksi','Mantel Supernova','Celana Singularitas','Sepatu Cahaya Bintang','Cincin Galaksi Abadi'],
+  ['dragon_emperor','Maharaja Naga',    'dragon_palace', ['boss','enemy','chest'],   'mythic',    '#991b1b','#facc15','horns',     'royal','hakama','heavy','dragon_wings','Mahkota Tanduk Maharaja','Jubah Naga Emas','Celana Kaisar Naga','Boots Cakar Naga Emas','Sayap Maharaja Naga'],
+  ['pirate_king',  'Raja Bajak Laut',   'chest',         ['chest','enemy'],          'rare',      '#1e293b','#ef4444','pirate',    'haori','pants','boots','cape',       'Topi Kapten Bajak Laut','Mantel Kapten Laut','Celana Bajak Laut','Boots Kapten Kulit','Jubah Bendera Laut'],
+  ['seraph_angel', 'Malaikat Seraphim', 'boss',          ['boss','chest'],           'mythic',    '#fef3c7','#fbbf24','halo',      'royal','pants','winged','angel_wings','Halo Cahaya Suci','Baju Putih Seraphim','Celana Emas Surga','Sepatu Sayap Malaikat','Sayap Malaikat Agung'],
+  ['shadow_ninja', 'Ninja Bayangan',    'forest',        ['enemy','chest'],          'epic',      '#0f172a','#a855f7','udeng',     'tunic','hakama','boots','scarf',     'Ikat Kepala Shinobi','Baju Ninja Gelap','Hakama Bayangan','Sepatu Tabi Senyap','Syal Bayangan Ungu'],
+];
+
+const COSTUMES = {};
+const COSTUME_ORDER = [];
+const SLOT_ICONS = { hat: '🎩', top: '👕', pants: '👖', shoes: '👢', cape: '🪽' };
+const SOURCE_LABELS = { boss: 'Boss', enemy: 'Musuh', chest: 'Peti', wood: 'Tebang Pohon', ore: 'Tambang Batu', berry: 'Panen Berry', gather: 'Alam' };
+
+for (const row of COSTUME_THEMES) {
+  const [key, themeName, biomeTag, sources, rarity, mainCol, accCol, hSt, tSt, pSt, sSt, cSt, hNm, tNm, pNm, sNm, cNm] = row;
+  const defs = [
+    ['hat',   hSt, hNm],
+    ['top',   tSt, tNm],
+    ['pants', pSt, pNm],
+    ['shoes', sSt, sNm],
+    ['cape',  cSt, cNm],
+  ];
+  const srcText = sources.map(s => SOURCE_LABELS[s] || s).join(' / ');
+  for (const [slot, style, name] of defs) {
+    const id = `cos_${key}_${slot}`;
+    COSTUMES[id] = {
+      id, name, slot, style, theme: themeName, biome: biomeTag, sources, rarity,
+      color: mainCol, accent: accCol, icon: SLOT_ICONS[slot],
+      desc: `Tema ${themeName} · Sumber: ${srcText} (${BIOME_NAMES[biomeTag] || 'Semua Map'})`,
+    };
+    COSTUME_ORDER.push(id);
+  }
+}
+
+function rollCostumeDrop(source, biome = 'meadow', ownedList = []) {
+  const owned = new Set(ownedList || []);
+  // Prioritize matching biome + source, then source-only, then any unowned costume
+  let pool = COSTUME_ORDER.filter(id => {
+    const c = COSTUMES[id];
+    const matchSrc = c.sources.includes(source) || (source === 'gather' && (c.sources.includes('wood') || c.sources.includes('ore') || c.sources.includes('berry')));
+    const matchBiome = c.biome === biome || c.biome === source;
+    return matchSrc && matchBiome;
+  });
+  if (pool.length < 3) {
+    const extra = COSTUME_ORDER.filter(id => COSTUMES[id].sources.includes(source) || COSTUMES[id].biome === biome);
+    pool = [...new Set([...pool, ...extra])];
+  }
+  if (!pool.length) pool = COSTUME_ORDER;
+  // Prefer unowned items (80% chance to pick one the player doesn't have yet!)
+  const unowned = pool.filter(id => !owned.has(id));
+  if (unowned.length && Math.random() < 0.85) return unowned[Math.floor(Math.random() * unowned.length)];
+  const anyUnowned = COSTUME_ORDER.filter(id => !owned.has(id));
+  if (anyUnowned.length && source === 'boss') return anyUnowned[Math.floor(Math.random() * anyUnowned.length)];
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
 export {
   T_WATER, T_GRASS, T_FOREST, T_SAND, T_STONE, T_BASALT, T_LAVA, T_ROAD, T_BRIDGE, T_PLAZA, T_SHALLOW,
   T_SNOW, T_SWAMP, T_ASTRAL, T_WHITE_SAND, T_TROPICAL, T_RICE, T_TROPICAL_WATER,
@@ -1385,6 +1484,7 @@ export {
   BIOME_NAMES, REALM_TRANSITIONS, MOUNTS, MOUNT_ORDER, CLOAK_COLORS, TEAMS,
   SPELLS, SPELL_ORDER, SPELL_CATS, BOSS_SKILL_BY_TYPE, RARITY_INFO,
   PARTS, ITEMS, ENEMY_TYPES, BOSS_TIERS, ENEMY_WEAPON_DROP, BOSS_WEAPON_DROP,
+  COSTUMES, COSTUME_SLOTS, COSTUME_ORDER, rollCostumeDrop,
   STRUCT_TYPES, STRUCT_ORDER, SUMMON_TYPES, SUMMON_ORDER, BOSS_ALTAR_SPECS, SHOP_STOCK, LOOT_TABLES,
   pickWeighted, rollGearLoot, rollPartLoot, itemStatText,
   NOTE, BGM_TRACKS, BOSS_BGM_MAP,

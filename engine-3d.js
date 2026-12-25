@@ -17,6 +17,7 @@ const {
   BIOME_NAMES, REALM_TRANSITIONS, MOUNTS, MOUNT_ORDER, CLOAK_COLORS,
   SPELLS, SPELL_ORDER, BOSS_SKILL_BY_TYPE,
   PARTS, ITEMS, ENEMY_TYPES, ENEMY_WEAPON_DROP, BOSS_WEAPON_DROP,
+  COSTUMES, COSTUME_SLOTS, COSTUME_ORDER, rollCostumeDrop,
   STRUCT_TYPES, SUMMON_TYPES, BOSS_ALTAR_SPECS,
   rollGearLoot, rollPartLoot, getItem,
   NOTE, BGM_TRACKS, BOSS_BGM_MAP,
@@ -268,17 +269,56 @@ export function startVerdantia3D(ui) {
       shrines: [false, false, false, false],
       bossDefeated: false,
       unlockedSpells: [], unlockedMounts: [], activeMount: null,
+      ownedCostumes: [],
+      outfit: { hat: null, top: null, pants: null, shoes: null, cape: null },
       spellSlots: ['arcane', 'fireball', 'heal_aura'],
       openedChests: [], structures: [],
       scrolls: { wolf_spirit: 1, healer_wisp: 1 },
       x: 80.5 * TILE, y: 82.6 * TILE,
     };
   }
+  function normalizeSave(raw) {
+    const merged = Object.assign(defaultSave(), raw && typeof raw === 'object' ? raw : {});
+    if (!Array.isArray(merged.ownedCostumes)) merged.ownedCostumes = [];
+    const baseOut = { hat: null, top: null, pants: null, shoes: null, cape: null };
+    if (merged.outfit && typeof merged.outfit === 'object') {
+      for (const k of ['hat', 'top', 'pants', 'shoes', 'cape']) {
+        baseOut[k] = (merged.outfit[k] && COSTUMES[merged.outfit[k]]) ? merged.outfit[k] : null;
+      }
+    }
+    merged.outfit = baseOut;
+    return merged;
+  }
   let gs = defaultSave();
   try {
     const raw = localStorage.getItem(SAVE_KEY);
-    if (raw) { const p = JSON.parse(raw); if (p && typeof p === 'object') gs = Object.assign(defaultSave(), p); }
+    if (raw) { const p = JSON.parse(raw); if (p && typeof p === 'object') gs = normalizeSave(p); }
   } catch (_) {}
+
+  function resolveOutfitObjects(outfitIds) {
+    const out = { hat: null, top: null, pants: null, shoes: null, cape: null };
+    if (!outfitIds || typeof outfitIds !== 'object') return out;
+    for (const k of ['hat', 'top', 'pants', 'shoes', 'cape']) {
+      const id = outfitIds[k];
+      out[k] = (id && COSTUMES[id]) ? COSTUMES[id] : null;
+    }
+    return out;
+  }
+  function outfitKey(outfitIds) {
+    if (!outfitIds || typeof outfitIds !== 'object') return '||||';
+    return `${outfitIds.hat || ''}|${outfitIds.top || ''}|${outfitIds.pants || ''}|${outfitIds.shoes || ''}|${outfitIds.cape || ''}`;
+  }
+  function grantCostumeDrop(source, biome, chance = 1.0) {
+    if (chance < 1 && Math.random() > chance) return null;
+    gs.ownedCostumes = Array.isArray(gs.ownedCostumes) ? gs.ownedCostumes : [];
+    const id = rollCostumeDrop(source, biome || currentBiome, gs.ownedCostumes);
+    const item = COSTUMES[id];
+    if (!item) return null;
+    const isNew = !gs.ownedCostumes.includes(id);
+    if (isNew) gs.ownedCostumes.push(id);
+    else gs.coins = (gs.coins || 0) + 15;
+    return { item, isNew };
+  }
 
   const dev = { god: false, noCd: false, speedMult: 1, dmgMult: 1, scale: 1 };
   const isDevAccount = () => !!(authUser && authUser.username === 'bisma');
@@ -457,7 +497,7 @@ export function startVerdantia3D(ui) {
     if (heroModel) scene.remove(heroModel.root);
     const w = getItem(gs.weaponId, gs.customItems) || ITEMS.wood_sword;
     const s = gs.shieldId ? getItem(gs.shieldId, gs.customItems) : null;
-    heroModel = createHeroModel(gs.cloak || '#059669', w, s);
+    heroModel = createHeroModel(gs.cloak || '#059669', w, s, { outfit: resolveOutfitObjects(gs.outfit) });
     scene.add(heroModel.root);
     orbitBladesMesh = new THREE.Group();
     for (let i = 0; i < 3; i++) {
@@ -1666,6 +1706,13 @@ export function startVerdantia3D(ui) {
         rewardParts.push(`🐉 Mount: ${MOUNTS[spec.mountDrop].icon} ${MOUNTS[spec.mountDrop].name}`);
       }
 
+      // 5. 100% Guaranteed Boss Modular Costume Drop!
+      const bossBiome = world.getBiomeAtTile(clamp(Math.floor(x / TILE), 0, MAP_W - 1), clamp(Math.floor(y / TILE), 0, MAP_H - 1));
+      const cosDrop = grantCostumeDrop('boss', bossBiome, 1.0);
+      if (cosDrop) {
+        rewardParts.push(`👗 ${cosDrop.isNew ? 'Kostum Baru' : 'Kostum'}: ${cosDrop.item.icon} ${cosDrop.item.name}`);
+      }
+
       const subMsg = rewardParts.length ? rewardParts.join(' · ') : `Dikalahkan${killerName ? ' oleh ' + killerName : ''}!`;
       ui.showRealmBanner('🏆', `${spec.label} DIKALAHKAN!`, subMsg);
       ui.toast(`🎁 ${subMsg}`);
@@ -1681,6 +1728,13 @@ export function startVerdantia3D(ui) {
         if (gId && ITEMS[gId]) { gs.bag[gId] = (gs.bag[gId] || 0) + 1; ui.toast(`🎒 Loot: ${ITEMS[gId].icon} ${ITEMS[gId].name}`); }
         const pId = rollPartLoot(type, luck);
         if (pId && PARTS[pId]) gs.parts[pId] = (gs.parts[pId] || 0) + 1;
+      }
+      // 25% Modular Costume Drop from wild enemies matching biome!
+      const mobBiome = world.getBiomeAtTile(clamp(Math.floor(x / TILE), 0, MAP_W - 1), clamp(Math.floor(y / TILE), 0, MAP_H - 1));
+      const cosDrop = grantCostumeDrop('enemy', mobBiome, 0.25);
+      if (cosDrop && cosDrop.isNew) {
+        ui.toast(`👗 Kostum Baru: ${cosDrop.item.icon} ${cosDrop.item.name}!`);
+        spawnFloatText(x, y, `👗 ${cosDrop.item.name}`, '#f472b6');
       }
     }
 
@@ -1736,6 +1790,14 @@ export function startVerdantia3D(ui) {
     } else {
       gs.ore = (gs.ore || 0) + 1; gs.coins += 6;
       spawnFloatText(p.x, p.y, '+1 ⛏️ +6 🪙', '#cbd5e1');
+    }
+    // 24% Modular Costume Drop from chopping trees, mining rocks/ores, and harvesting berries!
+    const propBiome = world.getBiomeAtTile(clamp(Math.floor(p.x / TILE), 0, MAP_W - 1), clamp(Math.floor(p.y / TILE), 0, MAP_H - 1));
+    const propSrc = WOOD_PROPS.has(p.type) ? 'wood' : BERRY_PROPS.has(p.type) ? 'berry' : ORE_PROPS.has(p.type) ? 'ore' : 'gather';
+    const cosDrop = grantCostumeDrop(propSrc, propBiome, 0.24);
+    if (cosDrop && cosDrop.isNew) {
+      ui.toast(`👗 Kostum Baru dari Alam: ${cosDrop.item.icon} ${cosDrop.item.name}!`);
+      spawnFloatText(p.x, p.y, `👗 ${cosDrop.item.name}`, '#f472b6');
     }
     saveProgress();
   }
@@ -2254,7 +2316,10 @@ export function startVerdantia3D(ui) {
       gs.openedChests = gs.openedChests || []; if (!gs.openedChests.includes(cv.data.id)) gs.openedChests.push(cv.data.id);
       gs.coins += cv.data.coins; gs.ore += cv.data.ore; gs.potions += cv.data.potions;
       spawnFxBurst(cv.data.x, cv.data.y, '#fde047', 10);
-      ui.toast(`🧰 Peti! +${cv.data.coins} Koin, +${cv.data.ore} Bijih, +${cv.data.potions} Ramuan`);
+      const chestBiome = world.getBiomeAtTile(clamp(Math.floor(cv.data.x / TILE), 0, MAP_W - 1), clamp(Math.floor(cv.data.y / TILE), 0, MAP_H - 1));
+      const cosDrop = grantCostumeDrop('chest', chestBiome, 1.0);
+      const cosTxt = cosDrop ? ` · 👗 ${cosDrop.item.icon} ${cosDrop.item.name}${cosDrop.isNew ? ' (BARU!)' : ' (+15🪙)'}` : '';
+      ui.toast(`🧰 Peti! +${cv.data.coins} Koin, +${cv.data.ore} Bijih, +${cv.data.potions} Ramuan${cosTxt}`);
       audio.playSfx('coin', 0.58, 0.05); saveProgress(); return;
     }
     for (const sv of shrineVisuals) if (!gs.shrines[sv.data.id] && dist(player.x, player.y, sv.data.x, sv.data.y) < 185) {
@@ -2349,7 +2414,7 @@ export function startVerdantia3D(ui) {
           lvl: gs.level, hp: Math.round(player.hp), maxHp: st.maxHp,
           x: player.x, y: player.y, angle: Number(player.yaw.toFixed(2)),
           weaponId: gs.weaponId, armorId: gs.armorId, shieldId: gs.shieldId,
-          mountId: gs.activeMount,
+          outfit: gs.outfit, mountId: gs.activeMount,
         });
       };
       ws.onclose = () => scheduleWsReconnect();
@@ -2598,8 +2663,9 @@ export function startVerdantia3D(ui) {
 
   function upsertPeer(p) {
     let entry = peers.get(p.id);
+    const pOutfitSig = outfitKey(p.outfit);
     if (!entry) {
-      const m = createHeroModel(p.color || '#2563eb', getItem(p.weaponId) || ITEMS.wood_sword, p.shieldId ? getItem(p.shieldId) : null);
+      const m = createHeroModel(p.color || '#2563eb', getItem(p.weaponId) || ITEMS.wood_sword, p.shieldId ? getItem(p.shieldId) : null, { outfit: resolveOutfitObjects(p.outfit) });
       const px = p.x || 0, py = p.y || 0;
       const pBaseH = getSurfaceY(px, py, !!p.mountId);
       m.root.position.set(toX3(px), pBaseH + (p.mountId ? 0.42 : 0), toZ3(py));
@@ -2608,6 +2674,7 @@ export function startVerdantia3D(ui) {
       entry = {
         data: { ...p }, model: m, mountId: null, mountVisual: null,
         weaponId: p.weaponId || 'wood_sword', shieldId: p.shieldId || null,
+        outfitSig: pOutfitSig,
         curX: px, curY: py, curYaw: Number.isFinite(p.angle) ? p.angle : 0,
         walkPhase: Math.random() * Math.PI * 2, swingTimer: 0, skillAnimTimer: 0, skillColor: null, shieldTimer: 0,
       };
@@ -2619,6 +2686,21 @@ export function startVerdantia3D(ui) {
     if (dist(prevX, prevY, entry.data.x || 0, entry.data.y || 0) > 320) {
       entry.curX = entry.data.x || 0;
       entry.curY = entry.data.y || 0;
+    }
+    // Live-sync peer modular outfit (hat / top / pants / shoes / cape)
+    if (entry.outfitSig !== pOutfitSig) {
+      entry.outfitSig = pOutfitSig;
+      const oldPos = entry.model.root.position.clone();
+      const oldRotY = entry.model.root.rotation.y;
+      peerGroup.remove(entry.model.root);
+      entry.model = createHeroModel(entry.data.color || '#2563eb', getItem(entry.data.weaponId) || ITEMS.wood_sword, entry.data.shieldId ? getItem(entry.data.shieldId) : null, { outfit: resolveOutfitObjects(p.outfit) });
+      entry.model.root.position.copy(oldPos);
+      entry.model.root.rotation.y = oldRotY;
+      peerGroup.add(entry.model.root);
+      entry.weaponId = entry.data.weaponId || 'wood_sword';
+      entry.shieldId = entry.data.shieldId || null;
+      entry.mountId = null;
+      entry.mountVisual = null;
     }
     // Live-sync peer mount visual (with animated wings/tail/ring!)
     if (entry.mountId !== (p.mountId || null)) {
@@ -2670,7 +2752,7 @@ export function startVerdantia3D(ui) {
       const d = await r.json();
       if (d.ok && d.user) {
         authUser = d.user;
-        if (d.user.save) { gs = Object.assign(defaultSave(), d.user.save); player.x = gs.x || 80.5 * TILE; player.y = gs.y || 82.6 * TILE; player.hp = gs.hp || calcStats().maxHp; resolveCollisions(player, PLAYER_R, false); }
+        if (d.user.save) { gs = normalizeSave(d.user.save); player.x = gs.x || 80.5 * TILE; player.y = gs.y || 82.6 * TILE; player.hp = gs.hp || calcStats().maxHp; resolveCollisions(player, PLAYER_R, false); }
         if (d.user.layout) { try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(d.user.layout)); } catch (_) {} }
         if (d.user.bgm) bgmMode = d.user.bgm;
         if (Number.isFinite(d.user.zoom)) viewZoom = clamp(d.user.zoom, 0.65, 1.55);
@@ -2690,7 +2772,7 @@ export function startVerdantia3D(ui) {
     if (!r.ok || !d.ok) throw new Error(d.error || 'Gagal autentikasi');
     authToken = d.token; authUser = d.user;
     localStorage.setItem(TOKEN_KEY, authToken);
-    if (d.user.save) { gs = Object.assign(defaultSave(), d.user.save); player.x = gs.x || 80.5 * TILE; player.y = gs.y || 82.6 * TILE; player.hp = gs.hp || calcStats().maxHp; resolveCollisions(player, PLAYER_R, false); }
+    if (d.user.save) { gs = normalizeSave(d.user.save); player.x = gs.x || 80.5 * TILE; player.y = gs.y || 82.6 * TILE; player.hp = gs.hp || calcStats().maxHp; resolveCollisions(player, PLAYER_R, false); }
     else { gs.name = d.user.displayName || username; gs.cloak = cloak || gs.cloak; }
     rebuildHeroVisual();
     return d.user;
@@ -3406,7 +3488,7 @@ export function startVerdantia3D(ui) {
         type: 'state', x: Math.round(player.x), y: Math.round(player.y), angle: Number(player.yaw.toFixed(2)),
         hp: Math.round(player.hp), maxHp: st.maxHp, lvl: gs.level,
         weaponId: gs.weaponId, armorId: gs.armorId, shieldId: gs.shieldId,
-        walking: player.walking, mountId: gs.activeMount, scale: isDevAccount() ? dev.scale : 1,
+        outfit: gs.outfit, walking: player.walking, mountId: gs.activeMount, scale: isDevAccount() ? dev.scale : 1,
       });
     }
   }
@@ -3860,7 +3942,25 @@ export function startVerdantia3D(ui) {
       else if (it.slot === 'armor') gs.armorId = id;
       else if (it.slot === 'shield') gs.shieldId = id;
       else if (it.slot === 'accessory') gs.accessoryId = id;
-      rebuildHeroVisual(); saveProgress(true);
+      rebuildHeroVisual(); audio.playSfx('equip', 0.5, 0.06); syncNetTimer = 99; saveProgress(true);
+    },
+    equipCostume: (slot, id) => {
+      if (!['hat', 'top', 'pants', 'shoes', 'cape'].includes(slot)) return false;
+      gs.outfit = gs.outfit || { hat: null, top: null, pants: null, shoes: null, cape: null };
+      if (!id) {
+        gs.outfit[slot] = null;
+        rebuildHeroVisual(); audio.playSfx('equip', 0.44, 0.08); syncNetTimer = 99; saveProgress(true);
+        return true;
+      }
+      const c = COSTUMES[id];
+      if (!c || c.slot !== slot) return false;
+      if (!isDevAccount() && !(gs.ownedCostumes || []).includes(id)) {
+        ui.toast('🔒 Kostum ini belum dimiliki!');
+        return false;
+      }
+      gs.outfit[slot] = id;
+      rebuildHeroVisual(); audio.playSfx('equip', 0.52, 0.05); syncNetTimer = 99; saveProgress(true);
+      return true;
     },
     buyShopItem: (kind, id, price) => {
       if (gs.coins < price) { ui.toast('Koin kurang!'); return false; }
@@ -3907,6 +4007,7 @@ export function startVerdantia3D(ui) {
     },
     devUnlockAllMounts: () => { gs.unlockedMounts = [...MOUNT_ORDER]; gs.activeMount = 'sky_dragon'; syncMountVisual(); saveProgress(true); ui.toast('🐉 Semua 3 Mount terbuka!'); },
     devUnlockAllSpells: () => { gs.unlockedSpells = SPELL_ORDER.filter(id => SPELLS[id].bossReq); saveProgress(true); ui.toast('👑 Semua jurus boss terbuka!'); },
+    devUnlockAllCostumes: () => { gs.ownedCostumes = [...COSTUME_ORDER]; saveProgress(true); ui.toast(`👗 Semua ${COSTUME_ORDER.length} Kostum terbuka!`); },
     tryRestoreAuth, loginOrRegister, saveProgress,
   };
 }

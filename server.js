@@ -127,7 +127,7 @@ function canPvpAttack(attacker, target) {
 
 function sanitizeWeaponVisual(wv) {
   if (!wv || typeof wv !== 'object') return null;
-  const allowedShapes = ['sword', 'dagger', 'axe', 'scimitar', 'spear', 'blade'];
+  const allowedShapes = ['sword', 'dagger', 'axe', 'scimitar', 'spear', 'blade', 'keris', 'katana', 'scythe', 'trident', 'hammer', 'staff', 'claw', 'whip', 'greatsword'];
   const shape = allowedShapes.includes(wv.shape) ? wv.shape : 'sword';
   return {
     shape,
@@ -135,6 +135,23 @@ function sanitizeWeaponVisual(wv) {
     hiltColor: sanitizeColor(wv.hiltColor || '#f59e0b'),
     gemColor: typeof wv.gemColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(wv.gemColor) ? wv.gemColor : null,
   };
+}
+
+function sanitizeOutfit(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const slots = ['hat', 'top', 'pants', 'shoes', 'cape'];
+  const out = {};
+  let hasAny = false;
+  for (const s of slots) {
+    const v = raw[s];
+    if (typeof v === 'string' && /^[a-zA-Z0-9_]{1,44}$/.test(v)) {
+      out[s] = v;
+      hasAny = true;
+    } else {
+      out[s] = null;
+    }
+  }
+  return hasAny ? out : null;
 }
 
 function publicUser(u) {
@@ -405,6 +422,7 @@ function publicPlayerSummary(c) {
     armorId: c.armorId,
     shieldId: c.shieldId || null,
     weaponVisual: c.weaponVisual,
+    outfit: c.outfit || null,
     walking: c.walking,
     scale: c.scale || 1,
     mountId: c.mountId || null,
@@ -461,6 +479,7 @@ function handleMessage(client, text) {
     client.armorId = String(msg.armorId || 'traveler_tunic').slice(0, 40);
     client.shieldId = msg.shieldId ? String(msg.shieldId).slice(0, 40) : null;
     client.weaponVisual = sanitizeWeaponVisual(msg.weaponVisual);
+    client.outfit = sanitizeOutfit(msg.outfit);
     client.mountId = ['flying_fish', 'galaxy_ship', 'sky_dragon'].includes(msg.mountId) ? msg.mountId : null;
     client.walking = false;
 
@@ -508,6 +527,7 @@ function handleMessage(client, text) {
     if (msg.shieldId !== undefined) client.shieldId = msg.shieldId ? String(msg.shieldId).slice(0, 40) : null;
     if (msg.team !== undefined) client.team = sanitizeTeam(msg.team);
     if (msg.weaponVisual !== undefined) client.weaponVisual = sanitizeWeaponVisual(msg.weaponVisual);
+    if (msg.outfit !== undefined) client.outfit = sanitizeOutfit(msg.outfit);
     if (Number.isFinite(msg.scale)) client.scale = Math.max(0.5, Math.min(3, Number(msg.scale)));
     if (msg.mountId !== undefined) client.mountId = ['flying_fish','galaxy_ship','sky_dragon'].includes(msg.mountId) ? msg.mountId : null;
     client.walking = !!msg.walking;
