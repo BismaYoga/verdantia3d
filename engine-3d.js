@@ -3,8 +3,10 @@ import * as D from './game-data.js';
 import {
   stdMat, basicMat, getGeo,
   createHeroModel, createNpcModel, createMountModel, createEnemyModel,
-  createLandmarkModel, getInstancedPropDefs, createHouseModel, createShrineModel,
-  createChestModel, createAltarModel, createCampfireModel, createStructModel, createWeaponMesh,
+  createLandmarkModel, getInstancedPropDefs, getGroundFoliageDefs,
+  createHouseModel, createVillageCenterModel, createVillageSupportProp,
+  createShrineModel, createChestModel, createAltarModel, createCampfireModel,
+  createStructModel, createWeaponMesh,
 } from './models-3d.js';
 
 const {
@@ -125,6 +127,7 @@ export function startVerdantia3D(ui) {
   const audio = new AudioEngine();
   const world = D.generateWorldData();
   const instDefs = getInstancedPropDefs();
+  const foliageDefs = getGroundFoliageDefs();
 
   let started = false, paused = false;
   let authToken = localStorage.getItem(TOKEN_KEY) || '';
@@ -285,6 +288,22 @@ export function startVerdantia3D(ui) {
   starField.visible = false;
   scene.add(starField);
 
+  // 1-Draw-Call Ambient Biome Particles (sakura petals, fireflies, snow, bubbles, embers)
+  const AMB_COUNT = 110;
+  const ambGeo = new THREE.BufferGeometry();
+  const ambPos = new Float32Array(AMB_COUNT * 3);
+  const ambSeed = new Float32Array(AMB_COUNT);
+  for (let i = 0; i < AMB_COUNT; i++) {
+    ambPos[i * 3] = (Math.random() - 0.5) * 44;
+    ambPos[i * 3 + 1] = 0.6 + Math.random() * 11;
+    ambPos[i * 3 + 2] = (Math.random() - 0.5) * 44;
+    ambSeed[i] = Math.random() * Math.PI * 2;
+  }
+  ambGeo.setAttribute('position', new THREE.BufferAttribute(ambPos, 3));
+  const ambMat = new THREE.PointsMaterial({ color: 0xfef08a, size: 0.34, transparent: true, opacity: 0.78, depthWrite: false });
+  const ambPoints = new THREE.Points(ambGeo, ambMat);
+  scene.add(ambPoints);
+
   /* =========================================================
      HERO & MOUNT VISUALS
      ========================================================= */
@@ -401,13 +420,15 @@ export function startVerdantia3D(ui) {
     const byType = new Map();
     const list = propsByChunk.get(key) || [];
     for (const p of list) {
-      if (instDefs[p.type]) {
-        if (!byType.has(p.type)) byType.set(p.type, []);
-        byType.get(p.type).push(p);
+      const tx = Math.floor(p.x / TILE), ty = Math.floor(p.y / TILE);
+      const tileT = world.getTile(tx, ty);
+      const effType = (p.type === 'pine' && tileT === T_SNOW) ? 'snow_pine' : p.type;
+      if (instDefs[effType]) {
+        if (!byType.has(effType)) byType.set(effType, []);
+        byType.get(effType).push(p);
       } else {
-        const tx = Math.floor(p.x / TILE), ty = Math.floor(p.y / TILE);
         const m = createLandmarkModel(p);
-        m.position.set(toX3(p.x), Math.max(0, tileHeight(world.getTile(tx, ty), tx, ty)), toZ3(p.y));
+        m.position.set(toX3(p.x), Math.max(0, tileHeight(tileT, tx, ty)), toZ3(p.y));
         m.rotation.y = hash2D(tx, ty, 55) * Math.PI * 2;
         group.add(m);
         if (m.userData.ring || m.userData.float) animatedProps.push(m);
@@ -431,7 +452,7 @@ export function startVerdantia3D(ui) {
           const rx = ox * Math.cos(rotY) - oz * Math.sin(rotY);
           const rz = ox * Math.sin(rotY) + oz * Math.cos(rotY);
           _dummy.position.set(toX3(p.x) + rx * sc, baseY + (part.y || 0) * sc, toZ3(p.y) + rz * sc);
-          _dummy.rotation.set(part.rx || 0, rotY, part.rz || 0);
+          _dummy.rotation.set(part.rx || 0, rotY + (part.ry || 0), part.rz || 0);
           _dummy.scale.setScalar(sc);
           _dummy.updateMatrix();
           im.setMatrixAt(i, _dummy.matrix);
@@ -440,6 +461,52 @@ export function startVerdantia3D(ui) {
         im.computeBoundingSphere();
         group.add(im);
       }
+    }
+
+    // Instanced Ground Micro-Foliage (lush grass tufts, ferns, rice stalks, petals, shells, lily pads, pebbles)
+    const folDensity = gfxKey === 'low' ? 0.5 : 1.0;
+    const folBuckets = new Map();
+    const pushFol = (fk, wx, wy, baseY, sc, rot) => {
+      if (!folBuckets.has(fk)) folBuckets.set(fk, []);
+      folBuckets.get(fk).push([wx, baseY, wy, sc, rot]);
+    };
+    for (let ly = 0; ly < CHUNK_TILES; ly++) {
+      const ty = y0 + ly; if (ty < 2 || ty >= MAP_H - 2) continue;
+      for (let lx = 0; lx < CHUNK_TILES; lx++) {
+        const tx = x0 + lx; if (tx < 2 || tx >= MAP_W - 2) continue;
+        const r1 = hash2D(tx, ty, 191);
+        if (r1 > 0.42 * folDensity) continue;
+        const t = world.tiles[ty * MAP_W + tx];
+        const baseY = tileHeight(t, tx, ty);
+        const wx = toX3((tx + 0.18 + hash2D(tx, ty, 193) * 0.64) * TILE);
+        const wz = toZ3((ty + 0.18 + hash2D(tx, ty, 197) * 0.64) * TILE);
+        const sc = 0.72 + hash2D(tx, ty, 199) * 0.55;
+        const rot = hash2D(tx, ty, 211) * Math.PI * 2;
+        if (t === T_GRASS || t === T_FOREST || t === T_TROPICAL) pushFol(r1 < 0.12 ? 'fern' : 'grass_tuft', wx, wz, Math.max(0, baseY), sc, rot);
+        else if (t === T_RICE) pushFol('rice_stalk', wx, wz, baseY, sc, rot);
+        else if (t === T_SAKURA || t === T_PETAL_PATH) pushFol('petal_pile', wx, wz, baseY, sc, rot);
+        else if (t === T_WHITE_SAND) pushFol(r1 < 0.14 ? 'shell' : 'pebble', wx, wz, baseY, sc, rot);
+        else if (t === T_SAND || t === T_STONE || t === T_BASALT) pushFol('pebble', wx, wz, baseY, sc, rot);
+        else if (t === T_SHALLOW && r1 < 0.16) pushFol('lily_pad', wx, wz, 0, sc, rot);
+        else if ((t === T_ASTRAL || t === T_SWAMP) && r1 < 0.18) pushFol('astral_shroom', wx, wz, baseY, sc, rot);
+      }
+    }
+    for (const [fk, arr] of folBuckets) {
+      const def = foliageDefs[fk]; if (!def || !arr.length) continue;
+      const im = new THREE.InstancedMesh(def.geo, def.mat, arr.length);
+      im.castShadow = false;
+      im.receiveShadow = true;
+      for (let i = 0; i < arr.length; i++) {
+        const [wx, baseY, wz, sc, rot] = arr[i];
+        _dummy.position.set(wx, baseY + (def.y || 0) * sc, wz);
+        _dummy.rotation.set(def.rx || 0, rot, 0);
+        _dummy.scale.setScalar(sc);
+        _dummy.updateMatrix();
+        im.setMatrixAt(i, _dummy.matrix);
+      }
+      im.instanceMatrix.needsUpdate = true;
+      im.computeBoundingSphere();
+      group.add(im);
     }
 
     chunkGroup.add(group);
@@ -508,6 +575,25 @@ export function startVerdantia3D(ui) {
     m.position.set(toX3(h.x + h.w / 2), 0.06, toZ3(h.y + h.h / 2));
     staticGroup.add(m);
     houseVisuals.push({ x: h.x + h.w / 2, y: h.y + h.h / 2, obj: m });
+  }
+  // Cozy Village Supporting Assets (Wishing Well, Plaza Lampposts, Merchant Crates & Barrels, Road Signposts)
+  {
+    const well = createVillageCenterModel();
+    well.position.set(toX3(80.5 * TILE), 0.06, toZ3(80.5 * TILE));
+    staticGroup.add(well);
+    houseVisuals.push({ x: 80.5 * TILE, y: 80.5 * TILE, obj: well });
+    const supportSpecs = [
+      ['lamppost', 76.2, 76.2, 0.8], ['lamppost', 84.8, 76.2, -0.8], ['lamppost', 76.2, 84.8, 2.3], ['lamppost', 84.8, 84.8, -2.3],
+      ['crate_cluster', 77.2, 82.6, 0.4], ['crate_cluster', 84.2, 78.8, -0.5], ['crate_cluster', 75.5, 75.6, 1.2],
+      ['signpost', 80.5, 73.2, 0], ['signpost', 80.5, 87.8, Math.PI], ['signpost', 73.2, 80.5, 1.57], ['signpost', 87.8, 80.5, -1.57],
+    ];
+    for (const [kind, tx, ty, rot] of supportSpecs) {
+      const m = createVillageSupportProp(kind);
+      m.position.set(toX3(tx * TILE), 0.06, toZ3(ty * TILE));
+      m.rotation.y = rot;
+      staticGroup.add(m);
+      houseVisuals.push({ x: tx * TILE, y: ty * TILE, obj: m });
+    }
   }
   for (const n of world.npcs) {
     const m = createNpcModel(n); m.root.position.set(toX3(n.x), 0.06, toZ3(n.y));
@@ -1444,6 +1530,24 @@ export function startVerdantia3D(ui) {
       starField.material.opacity = lerp(starField.material.opacity, showStars ? 0.9 : 0, dt * 1.5);
       starField.position.set(toX3(player.x), 0, toZ3(player.y));
     }
+    // Biome-themed ambient drifting particles (1 draw call)
+    const ambColors = {
+      sakura: 0xfbcfe8, tundra: 0xf0f9ff, undersea: 0x67e8f9, volcano: 0xf97316, dragon_palace: 0xfb923c,
+      galaxy: 0xe879f9, astral: 0xc084fc, crystal: 0x7dd3fc, swamp: 0xa3e635, bali: 0xfef08a,
+    };
+    ambMat.color.lerp(_cSky.setHex(ambColors[currentBiome] || 0xfef08a), f);
+    ambPoints.position.set(toX3(player.x), 0, toZ3(player.y));
+    const arr = ambGeo.attributes.position.array;
+    const isFalling = currentBiome === 'sakura' || currentBiome === 'tundra';
+    const isRising = currentBiome === 'undersea' || currentBiome === 'volcano' || currentBiome === 'dragon_palace';
+    for (let i = 0; i < AMB_COUNT; i++) {
+      const i3 = i * 3;
+      arr[i3] += Math.sin(globalTime * 0.9 + ambSeed[i]) * dt * (isFalling ? 1.4 : 0.45);
+      arr[i3 + 1] += dt * (isFalling ? -1.45 : isRising ? 1.5 : Math.sin(globalTime * 1.8 + ambSeed[i]) * 0.45);
+      if (arr[i3 + 1] < 0.3) arr[i3 + 1] = 11.5;
+      else if (arr[i3 + 1] > 12.0) arr[i3 + 1] = 0.5;
+    }
+    ambGeo.attributes.position.needsUpdate = true;
     const nearBoss = enemies.find(e => e.spec.isBoss && dist(player.x, player.y, e.x, e.y) < 920);
     if (bgmMode !== 'auto') audio.setTrack(bgmMode);
     else if (nearBoss) audio.setTrack(BOSS_BGM_MAP[nearBoss.type] || 'boss');

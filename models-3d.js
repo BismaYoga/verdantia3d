@@ -99,6 +99,57 @@ function getScaleTex(base = '#ea580c', hi = '#fde047') {
   });
 }
 
+function getBarkTex(base = '#6b3a1e', dark = '#3e1f0e') {
+  return makeTex(`bark_${base}_${dark}`, 128, (ctx, s) => {
+    ctx.fillStyle = base; ctx.fillRect(0, 0, s, s);
+    ctx.strokeStyle = dark; ctx.lineWidth = 3;
+    for (let x = 8; x < s; x += 14) {
+      ctx.beginPath(); ctx.moveTo(x, 0);
+      ctx.bezierCurveTo(x + 4, s * 0.33, x - 4, s * 0.66, x + 2, s);
+      ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(255,255,255,0.06)';
+    for (let i = 0; i < 24; i++) ctx.fillRect((i * 29) % s, (i * 41) % s, 4, 18);
+  });
+}
+
+function getWoodPlankTex(base = '#8c5327', dark = '#522c10') {
+  return makeTex(`plank_${base}_${dark}`, 128, (ctx, s) => {
+    ctx.fillStyle = base; ctx.fillRect(0, 0, s, s);
+    ctx.strokeStyle = dark; ctx.lineWidth = 3;
+    for (let y = 0; y < s; y += 24) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(s, y); ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(0,0,0,0.08)';
+    for (let i = 0; i < 18; i++) ctx.fillRect((i * 37) % s, (i * 24) % s + 4, 24, 3);
+  });
+}
+
+function getRuneTex(base = '#475569', glow = '#38bdf8') {
+  return makeTex(`rune_${base}_${glow}`, 128, (ctx, s) => {
+    ctx.fillStyle = base; ctx.fillRect(0, 0, s, s);
+    ctx.strokeStyle = glow; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    ctx.strokeRect(22, 16, 84, 96);
+    ctx.beginPath();
+    ctx.moveTo(64, 28); ctx.lineTo(86, 56); ctx.lineTo(64, 100); ctx.lineTo(42, 56); ctx.closePath();
+    ctx.moveTo(64, 28); ctx.lineTo(64, 100);
+    ctx.stroke();
+  });
+}
+
+function getCraterTex(base = '#a78bfa') {
+  return makeTex(`crater_${base}`, 128, (ctx, s) => {
+    ctx.fillStyle = base; ctx.fillRect(0, 0, s, s);
+    for (let i = 0; i < 12; i++) {
+      const cx = (i * 43 + 17) % s, cy = (i * 31 + 19) % s, r = 6 + (i % 4) * 4;
+      ctx.fillStyle = 'rgba(0,0,0,0.22)';
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(cx - 1, cy - 1, r, 0.2, 2.2); ctx.stroke();
+    }
+  });
+}
+
 export function stdMat(color, opts = {}) {
   const key = `s|${color}|${opts.rough ?? 0.62}|${opts.metal ?? 0.08}|${opts.emissive ?? 0}|${opts.emInt ?? 0}|${opts.trans ? 1 : 0}|${opts.op ?? 1}|${opts.flat ? 1 : 0}|${opts.side ?? 0}|${opts.texKey ?? ''}`;
   let m = matCache.get(key);
@@ -676,187 +727,436 @@ export function createLandmarkModel(p) {
   const g = new THREE.Group();
   const t = p.type;
   const stoneMat = stdMat('#8a837b', { rough: 0.85, map: getStoneTex('#8a837b', '#57534e'), texKey: 'st_g' });
-  const goldMat = stdMat('#eab308', { metal: 0.72, rough: 0.28, emissive: '#ca8a04', emInt: 0.2 });
+  const darkStone = stdMat('#57534e', { rough: 0.88, map: getStoneTex('#57534e', '#292524'), texKey: 'st_d' });
+  const goldMat = stdMat('#eab308', { metal: 0.74, rough: 0.26, emissive: '#ca8a04', emInt: 0.22 });
 
   if (t === 'candi_bentar') {
-    // Stepped sculpted Balinese Split Gate (Sheet 4)
+    // Authentic stepped Balinese Split Gate with ornate gold trim & stone steps (Sheet 4)
+    addMesh(g, getGeo('cb_stp', () => new THREE.BoxGeometry(5.2, 0.24, 2.2)), darkStone, 0, 0.12, 0, false);
     for (const side of [-1, 1]) {
-      addMesh(g, getGeo('cb1', () => new THREE.BoxGeometry(1.3, 0.9, 1.3)), stoneMat, side * 1.55, 0.45, 0);
-      addMesh(g, getGeo('cb2', () => new THREE.BoxGeometry(1.06, 1.35, 1.06)), stoneMat, side * 1.46, 1.55, 0);
-      addMesh(g, getGeo('cb3', () => new THREE.BoxGeometry(0.82, 1.15, 0.82)), stoneMat, side * 1.38, 2.8, 0);
-      addMesh(g, getGeo('cb4', () => new THREE.BoxGeometry(0.58, 0.85, 0.58)), stoneMat, side * 1.32, 3.8, 0);
-      addMesh(g, getGeo('cb5', () => new THREE.ConeGeometry(0.42, 0.8, 4)), stoneMat, side * 1.28, 4.55, 0).rotation.y = Math.PI / 4;
-      addMesh(g, getGeo('cbg', () => new THREE.BoxGeometry(1.1, 0.16, 1.1)), goldMat, side * 1.46, 2.25, 0);
+      addMesh(g, getGeo('cb_bs', () => new THREE.BoxGeometry(1.5, 0.75, 1.5)), stoneMat, side * 1.72, 0.52, 0);
+      addMesh(g, getGeo('cb_t1', () => new THREE.BoxGeometry(1.24, 1.25, 1.24)), stoneMat, side * 1.62, 1.5, 0);
+      addMesh(g, getGeo('cb_g1', () => new THREE.BoxGeometry(1.3, 0.16, 1.3)), goldMat, side * 1.62, 2.18, 0);
+      addMesh(g, getGeo('cb_t2', () => new THREE.BoxGeometry(1.0, 1.15, 1.0)), stoneMat, side * 1.52, 2.82, 0);
+      addMesh(g, getGeo('cb_g2', () => new THREE.BoxGeometry(1.06, 0.14, 1.06)), goldMat, side * 1.52, 3.45, 0);
+      addMesh(g, getGeo('cb_t3', () => new THREE.BoxGeometry(0.72, 0.9, 0.72)), stoneMat, side * 1.44, 3.96, 0);
+      addMesh(g, getGeo('cb_cap', () => new THREE.ConeGeometry(0.46, 0.92, 4)), darkStone, side * 1.38, 4.82, 0).rotation.y = Math.PI / 4;
+      addMesh(g, getGeo('cb_fin', () => new THREE.OctahedronGeometry(0.14, 0)), goldMat, side * 1.38, 5.34, 0, false);
     }
   } else if (t === 'pura_meru') {
+    // Multi-tiered Balinese Pura Meru pagoda with carved plinth, crimson shrine & golden mustaka (Sheet 4)
     const tiers = p.tiers || 5;
     const roofMat = stdMat('#292524', { rough: 0.9, flat: true });
-    addMesh(g, getGeo('pm_b1', () => new THREE.BoxGeometry(4.2, 0.6, 4.2)), stoneMat, 0, 0.3, 0);
-    addMesh(g, getGeo('pm_b2', () => new THREE.BoxGeometry(3.4, 0.55, 3.4)), stoneMat, 0, 0.85, 0);
-    addMesh(g, getGeo('pm_bd', () => new THREE.BoxGeometry(2.35, 1.15, 2.35)), stdMat('#991b1b', { rough: 0.7 }), 0, 1.65, 0);
+    addMesh(g, getGeo('pm_b1', () => new THREE.BoxGeometry(4.5, 0.52, 4.5)), darkStone, 0, 0.26, 0);
+    addMesh(g, getGeo('pm_b2', () => new THREE.BoxGeometry(3.75, 0.54, 3.75)), stoneMat, 0, 0.78, 0);
+    addMesh(g, getGeo('pm_trm', () => new THREE.BoxGeometry(3.85, 0.12, 3.85)), goldMat, 0, 1.08, 0);
+    addMesh(g, getGeo('pm_bd', () => new THREE.BoxGeometry(2.35, 1.25, 2.35)), stdMat('#991b1b', { rough: 0.68 }), 0, 1.72, 0);
+    addMesh(g, getGeo('pm_dr', () => new THREE.BoxGeometry(0.72, 1.0, 0.14)), goldMat, 0, 1.62, 1.18);
     for (let i = 0; i < tiers; i++) {
       const s = 1 - i * 0.115;
-      const r = addMesh(g, getGeo(`pm_rf_${i}`, () => new THREE.ConeGeometry(2.55 * s, 0.74, 4)), roofMat, 0, 2.5 + i * 0.68, 0);
+      const y = 2.58 + i * 0.68;
+      const r = addMesh(g, getGeo(`pm_rf_${i}`, () => new THREE.ConeGeometry(2.65 * s, 0.74, 4)), roofMat, 0, y, 0);
       r.rotation.y = Math.PI / 4;
+      const edge = addMesh(g, getGeo(`pm_re_${i}`, () => new THREE.BoxGeometry(3.3 * s, 0.08, 3.3 * s)), goldMat, 0, y - 0.34, 0, false);
+      edge.scale.setScalar(0.95);
     }
-    addMesh(g, getGeo('pm_sp2', () => new THREE.ConeGeometry(0.2, 0.95, 6)), goldMat, 0, 2.6 + tiers * 0.68, 0);
+    addMesh(g, getGeo('pm_sp2', () => new THREE.ConeGeometry(0.22, 1.05, 6)), goldMat, 0, 2.75 + tiers * 0.68, 0);
   } else if (t === 'bale_bengong') {
-    const wd = stdMat('#78350f', { rough: 0.8 });
-    addMesh(g, getGeo('bb_st', () => new THREE.BoxGeometry(2.9, 0.45, 2.9)), stoneMat, 0, 0.22, 0);
-    addMesh(g, getGeo('bb_fl2', () => new THREE.BoxGeometry(2.55, 0.22, 2.55)), wd, 0, 0.55, 0);
-    [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([x,z]) => addMesh(g, getGeo('bb_p2', () => new THREE.CylinderGeometry(0.09, 0.11, 1.85, 8)), wd, x * 1.06, 1.5, z * 1.06));
-    const rf = addMesh(g, getGeo('bb_rf2', () => new THREE.ConeGeometry(2.4, 1.25, 4)), stdMat('#c2410c', { map: getRoofTex('#c2410c', '#7c2d12'), texKey: 'rf_bale', rough: 0.82 }), 0, 2.95, 0);
+    const wd = stdMat('#78350f', { map: getWoodPlankTex('#8c5327', '#522c10'), texKey: 'plk_b', rough: 0.8 });
+    addMesh(g, getGeo('bb_st', () => new THREE.BoxGeometry(3.05, 0.45, 3.05)), stoneMat, 0, 0.22, 0);
+    addMesh(g, getGeo('bb_fl2', () => new THREE.BoxGeometry(2.65, 0.22, 2.65)), wd, 0, 0.56, 0);
+    // Wooden deck railing
+    addMesh(g, getGeo('bb_rl1', () => new THREE.BoxGeometry(2.4, 0.12, 0.1)), wd, 0, 1.02, -1.12);
+    addMesh(g, getGeo('bb_rl2', () => new THREE.BoxGeometry(0.1, 0.12, 2.4)), wd, -1.12, 1.02, 0);
+    addMesh(g, getGeo('bb_rl2', () => new THREE.BoxGeometry(0.1, 0.12, 2.4)), wd, 1.12, 1.02, 0);
+    [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([x,z]) => {
+      addMesh(g, getGeo('bb_p2', () => new THREE.CylinderGeometry(0.095, 0.12, 1.9, 8)), wd, x * 1.08, 1.55, z * 1.08);
+      addMesh(g, getGeo('bb_pb', () => new THREE.BoxGeometry(0.28, 0.24, 0.28)), darkStone, x * 1.08, 0.72, z * 1.08);
+    });
+    const rf = addMesh(g, getGeo('bb_rf2', () => new THREE.ConeGeometry(2.55, 1.32, 4)), stdMat('#c2410c', { map: getRoofTex('#c2410c', '#7c2d12'), texKey: 'rf_bale', rough: 0.8 }), 0, 3.05, 0);
     rf.rotation.y = Math.PI / 4;
+    addMesh(g, getGeo('bb_fn', () => new THREE.ConeGeometry(0.14, 0.45, 6)), goldMat, 0, 3.85, 0);
   } else if (t === 'barong_statue') {
-    addMesh(g, getGeo('bs_p2', () => new THREE.BoxGeometry(1.3, 0.65, 1.3)), stoneMat, 0, 0.32, 0);
-    addMesh(g, getGeo('bs_bd', () => new THREE.SphereGeometry(0.55, 10, 8)), stoneMat, 0, 1.08, 0);
-    addMesh(g, getGeo('bs_cr2', () => new THREE.ConeGeometry(0.45, 0.68, 6)), goldMat, 0, 1.82, 0);
+    addMesh(g, getGeo('bs_p2', () => new THREE.BoxGeometry(1.45, 0.55, 1.45)), darkStone, 0, 0.28, 0);
+    addMesh(g, getGeo('bs_lot', () => new THREE.CylinderGeometry(0.66, 0.78, 0.22, 8)), stoneMat, 0, 0.66, 0);
+    addMesh(g, getGeo('bs_bd2', () => new THREE.CapsuleGeometry(0.42, 0.55, 5, 8)), stoneMat, 0, 1.12, -0.08).rotation.x = 0.35;
+    addMesh(g, getGeo('bs_hd2', () => new THREE.SphereGeometry(0.45, 10, 8)), stoneMat, 0, 1.52, 0.24);
+    addMesh(g, getGeo('bs_mn', () => new THREE.TorusGeometry(0.46, 0.14, 6, 12)), stoneMat, 0, 1.5, 0.12);
+    addMesh(g, getGeo('bs_cr2', () => new THREE.ConeGeometry(0.36, 0.65, 6)), goldMat, 0, 2.15, 0.2);
   } else if (t === 'bali_umbrella') {
-    addMesh(g, getGeo('bu_p2', () => new THREE.CylinderGeometry(0.05, 0.06, 2.5, 6)), stdMat('#78350f'), 0, 1.25, 0);
-    addMesh(g, getGeo('bu_c2', () => new THREE.ConeGeometry(0.95, 0.44, 10)), stdMat(p.col || '#fef3c7', { rough: 0.6 }), 0, 2.52, 0);
-    addMesh(g, getGeo('bu_tr', () => new THREE.TorusGeometry(0.92, 0.04, 6, 14)), goldMat, 0, 2.32, 0).rotation.x = Math.PI / 2;
+    addMesh(g, getGeo('bu_bs', () => new THREE.CylinderGeometry(0.24, 0.32, 0.22, 8)), stoneMat, 0, 0.11, 0);
+    addMesh(g, getGeo('bu_p2', () => new THREE.CylinderGeometry(0.05, 0.065, 2.65, 6)), stdMat('#78350f'), 0, 1.42, 0);
+    addMesh(g, getGeo('bu_c2', () => new THREE.ConeGeometry(1.02, 0.44, 12)), stdMat(p.col || '#fef3c7', { rough: 0.58 }), 0, 2.66, 0);
+    addMesh(g, getGeo('bu_tr', () => new THREE.TorusGeometry(0.98, 0.05, 6, 16)), goldMat, 0, 2.45, 0).rotation.x = Math.PI / 2;
+    addMesh(g, getGeo('bu_sp', () => new THREE.ConeGeometry(0.1, 0.32, 6)), goldMat, 0, 3.0, 0);
   } else if (t === 'bali_lamp' || t === 'toro_lamp') {
-    addMesh(g, getGeo('lm_p2', () => new THREE.CylinderGeometry(0.24, 0.34, 1.15, 6)), stoneMat, 0, 0.58, 0);
-    addMesh(g, getGeo('lm_g2', () => new THREE.BoxGeometry(0.36, 0.32, 0.36)), stdMat('#fde047', { emissive: '#f59e0b', emInt: 1.35 }), 0, 1.3, 0, false);
-    addMesh(g, getGeo('lm_r2', () => new THREE.ConeGeometry(0.52, 0.36, 6)), stoneMat, 0, 1.62, 0);
+    // Mossy Japanese Toro / Balinese Stone Lantern (Sheet 4)
+    addMesh(g, getGeo('lm_bs', () => new THREE.CylinderGeometry(0.44, 0.54, 0.26, 6)), darkStone, 0, 0.13, 0);
+    addMesh(g, getGeo('lm_p2', () => new THREE.CylinderGeometry(0.22, 0.3, 1.05, 6)), stoneMat, 0, 0.78, 0);
+    addMesh(g, getGeo('lm_md', () => new THREE.CylinderGeometry(0.46, 0.34, 0.18, 6)), stoneMat, 0, 1.35, 0);
+    addMesh(g, getGeo('lm_g2', () => new THREE.CylinderGeometry(0.28, 0.28, 0.42, 6)), stdMat('#fde047', { emissive: '#f59e0b', emInt: 1.4 }), 0, 1.64, 0, false);
+    addMesh(g, getGeo('lm_r2', () => new THREE.ConeGeometry(0.64, 0.42, 6)), darkStone, 0, 2.02, 0);
+    addMesh(g, getGeo('lm_top', () => new THREE.SphereGeometry(0.11, 8, 6)), stoneMat, 0, 2.28, 0);
   } else if (t === 'torii_gate') {
-    const red = stdMat('#dc2626', { rough: 0.5 });
+    // Authentic Curved Japanese Torii Gate with stone bases & plaque (Sheet 4)
+    const red = stdMat('#dc2626', { rough: 0.48 });
     const blk = stdMat('#1c1917', { rough: 0.78 });
-    addMesh(g, getGeo('tg_p2', () => new THREE.CylinderGeometry(0.18, 0.23, 3.7, 10)), red, -1.45, 1.85, 0);
-    addMesh(g, getGeo('tg_p2', () => new THREE.CylinderGeometry(0.18, 0.23, 3.7, 10)), red, 1.45, 1.85, 0);
-    addMesh(g, getGeo('tg_b12', () => new THREE.BoxGeometry(3.75, 0.26, 0.26)), red, 0, 2.95, 0);
-    addMesh(g, getGeo('tg_b22', () => new THREE.BoxGeometry(4.45, 0.32, 0.42)), red, 0, 3.62, 0);
-    addMesh(g, getGeo('tg_cap2', () => new THREE.BoxGeometry(4.75, 0.18, 0.5)), blk, 0, 3.85, 0);
+    for (const sx of [-1.48, 1.48]) {
+      addMesh(g, getGeo('tg_bs', () => new THREE.CylinderGeometry(0.28, 0.34, 0.52, 10)), blk, sx, 0.26, 0);
+      addMesh(g, getGeo('tg_p2', () => new THREE.CylinderGeometry(0.18, 0.22, 3.6, 10)), red, sx, 2.12, 0);
+    }
+    addMesh(g, getGeo('tg_b12', () => new THREE.BoxGeometry(3.85, 0.26, 0.26)), red, 0, 3.12, 0);
+    addMesh(g, getGeo('tg_plq', () => new THREE.BoxGeometry(0.46, 0.62, 0.16)), blk, 0, 3.45, 0);
+    addMesh(g, getGeo('tg_pgl', () => new THREE.BoxGeometry(0.28, 0.42, 0.18)), goldMat, 0, 3.45, 0, false);
+    // Curved upturned kasagi beam
+    const kasagi = makeExtrudeBlade('tg_kas', [[-2.48, 0.18], [-1.6, -0.04], [0, -0.08], [1.6, -0.04], [2.48, 0.18], [2.36, 0.42], [1.5, 0.2], [0, 0.16], [-1.5, 0.2], [-2.36, 0.42]], 0.46);
+    addMesh(g, kasagi, blk, 0, 3.82, 0);
+    addMesh(g, getGeo('tg_sub', () => new THREE.BoxGeometry(4.35, 0.22, 0.36)), red, 0, 3.74, 0);
   } else if (t === 'rune_stone' || t === 'ruin' || t === 'sea_pillar') {
     const col = t === 'sea_pillar' ? '#0e7490' : '#78716c';
     const glow = t === 'sea_pillar' ? '#22d3ee' : '#38bdf8';
-    addMesh(g, getGeo('rs_b2', () => new THREE.CylinderGeometry(0.38, 0.52, 2.4, 7)), stdMat(col, { rough: 0.82 }), 0, 1.2, 0);
-    if (t !== 'ruin') addMesh(g, getGeo('rs_g2', () => new THREE.OctahedronGeometry(0.28, 0)), stdMat(glow, { emissive: glow, emInt: 1.2 }), 0, 1.45, 0.38, false);
+    const mat = t === 'ruin' ? stoneMat : stdMat(col, { map: getRuneTex(col, glow), texKey: `rn_${t}`, rough: 0.78, emissive: glow, emInt: 0.18 });
+    addMesh(g, getGeo('rs_bs', () => new THREE.CylinderGeometry(0.68, 0.82, 0.3, 8)), darkStone, 0, 0.15, 0);
+    addMesh(g, getGeo('rs_b2', () => new THREE.CylinderGeometry(0.4, 0.56, 2.55, 7)), mat, 0, 1.5, 0);
+    if (t === 'sea_pillar') {
+      addMesh(g, getGeo('sp_cap', () => new THREE.BoxGeometry(1.12, 0.34, 1.12)), stdMat('#155e75', { rough: 0.72 }), 0, 2.86, 0);
+      addMesh(g, getGeo('sp_rg', () => new THREE.TorusGeometry(0.49, 0.06, 6, 14)), stdMat('#22d3ee', { emissive: '#22d3ee', emInt: 1.3 }), 0, 1.65, 0, false).rotation.x = Math.PI / 2;
+    } else if (t === 'rune_stone') {
+      addMesh(g, getGeo('rs_g2', () => new THREE.OctahedronGeometry(0.28, 0)), stdMat(glow, { emissive: glow, emInt: 1.35 }), 0, 2.98, 0, false);
+    }
   } else if (t === 'mini_planet') {
+    // Cratered floating ringed mini-planet (Sheet 4)
     const col = p.col || '#c084fc';
-    const sph = addMesh(g, getGeo('mp_s2', () => new THREE.SphereGeometry(0.92, 16, 12)), stdMat(col, { emissive: col, emInt: 0.45, rough: 0.4 }), 0, 2.25, 0);
-    const rg = new THREE.Mesh(getGeo('mp_r2', () => new THREE.TorusGeometry(1.5, 0.09, 6, 28)), basicMat('#fde047', { trans: true, op: 0.82 }));
-    rg.position.set(0, 2.25, 0); rg.rotation.set(1.18, 0.38, 0);
-    g.add(rg); g.userData.ring = rg; g.userData.float = sph;
+    const sph = addMesh(g, getGeo('mp_s2', () => new THREE.SphereGeometry(0.95, 16, 12)), stdMat(col, { map: getCraterTex(col), texKey: `cr_${col}`, emissive: col, emInt: 0.32, rough: 0.5 }), 0, 2.35, 0);
+    const rg = new THREE.Mesh(getGeo('mp_r2', () => new THREE.TorusGeometry(1.56, 0.1, 6, 28)), basicMat('#fde047', { trans: true, op: 0.78 }));
+    rg.position.set(0, 2.35, 0); rg.rotation.set(1.18, 0.38, 0);
+    const rg2 = new THREE.Mesh(getGeo('mp_r3', () => new THREE.TorusGeometry(1.88, 0.05, 5, 24)), basicMat('#e2e8f0', { trans: true, op: 0.48 }));
+    rg2.position.set(0, 2.35, 0); rg2.rotation.set(1.18, 0.38, 0);
+    g.add(rg, rg2); g.userData.ring = rg; g.userData.float = sph;
   } else if (t === 'dragon_gate') {
-    const red = stdMat('#b91c1c', { rough: 0.5 });
-    addMesh(g, getGeo('dg_p2', () => new THREE.CylinderGeometry(0.32, 0.36, 4.5, 10)), red, -1.95, 2.25, 0);
-    addMesh(g, getGeo('dg_p2', () => new THREE.CylinderGeometry(0.32, 0.36, 4.5, 10)), red, 1.95, 2.25, 0);
-    addMesh(g, getGeo('dg_b2', () => new THREE.BoxGeometry(5.2, 0.62, 0.92)), goldMat, 0, 4.38, 0);
-    addMesh(g, getGeo('dg_r2', () => new THREE.ConeGeometry(3.6, 1.25, 4)), red, 0, 5.25, 0).rotation.y = Math.PI / 4;
+    // Grand Crimson-Gold Dragon Palace Gate with swept curved roof (Sheet 4)
+    const red = stdMat('#b91c1c', { rough: 0.48 });
+    for (const sx of [-2.05, 2.05]) {
+      addMesh(g, getGeo('dg_bs', () => new THREE.BoxGeometry(0.95, 0.55, 0.95)), stoneMat, sx, 0.28, 0);
+      addMesh(g, getGeo('dg_p2', () => new THREE.CylinderGeometry(0.32, 0.36, 4.4, 10)), red, sx, 2.55, 0);
+    }
+    addMesh(g, getGeo('dg_b2', () => new THREE.BoxGeometry(5.5, 0.56, 0.95)), goldMat, 0, 4.55, 0);
+    const roof = makeExtrudeBlade('dg_rf', [[-3.4, 0.25], [-2.0, -0.05], [0, 1.35], [2.0, -0.05], [3.4, 0.25], [2.7, -0.35], [-2.7, -0.35]], 1.5);
+    addMesh(g, roof, red, 0, 5.1, 0);
+    addMesh(g, getGeo('dg_rdg', () => new THREE.BoxGeometry(3.8, 0.22, 0.24)), goldMat, 0, 6.45, 0);
   } else if (t === 'dragon_pillar') {
-    addMesh(g, getGeo('dp_b2', () => new THREE.CylinderGeometry(0.4, 0.52, 3.7, 10)), stdMat('#b45309', { metal: 0.6, rough: 0.32 }), 0, 1.85, 0);
-    addMesh(g, getGeo('dp_g2', () => new THREE.TorusGeometry(0.48, 0.09, 6, 14)), goldMat, 0, 2.95, 0).rotation.x = Math.PI / 2;
+    addMesh(g, getGeo('dp_bs', () => new THREE.BoxGeometry(1.25, 0.45, 1.25)), darkStone, 0, 0.22, 0);
+    addMesh(g, getGeo('dp_b2', () => new THREE.CylinderGeometry(0.38, 0.5, 3.7, 10)), stdMat('#b45309', { metal: 0.62, rough: 0.3 }), 0, 2.1, 0);
+    addMesh(g, getGeo('dp_g2', () => new THREE.TorusGeometry(0.48, 0.09, 6, 14)), goldMat, 0, 3.1, 0).rotation.x = Math.PI / 2;
+    addMesh(g, getGeo('dp_orb', () => new THREE.SphereGeometry(0.34, 10, 8)), stdMat('#f97316', { emissive: '#f97316', emInt: 1.2 }), 0, 4.25, 0, false);
   } else if (t === 'dragon_brazier') {
-    addMesh(g, getGeo('db_b2', () => new THREE.CylinderGeometry(0.62, 0.42, 1.05, 8)), goldMat, 0, 0.52, 0);
-    addMesh(g, getGeo('db_f2', () => new THREE.ConeGeometry(0.38, 0.98, 7)), stdMat('#f97316', { emissive: '#f97316', emInt: 1.55 }), 0, 1.42, 0, false);
+    addMesh(g, getGeo('db_pd', () => new THREE.BoxGeometry(1.15, 0.58, 1.15)), darkStone, 0, 0.29, 0);
+    addMesh(g, getGeo('db_b2', () => new THREE.CylinderGeometry(0.68, 0.44, 0.72, 8)), goldMat, 0, 0.92, 0);
+    addMesh(g, getGeo('db_f2', () => new THREE.ConeGeometry(0.42, 1.12, 7)), stdMat('#f97316', { emissive: '#f97316', emInt: 1.65 }), 0, 1.72, 0, false);
+    addMesh(g, getGeo('db_f3', () => new THREE.ConeGeometry(0.24, 0.78, 6)), stdMat('#fde047', { emissive: '#fde047', emInt: 1.8 }), 0, 1.58, 0, false);
   }
   return g;
 }
 
 /* =========================================================
-   INSTANCED NATURE PROP PROTOTYPES (Massive FPS boost!)
+   UPGRADED INSTANCED TREES, PLANTS & SUPPORTING FLORA (Sheet 4)
    ========================================================= */
+function makeCurvedTrunkGeo(key, curvePts, rBottom, rTop) {
+  return getGeo(key, () => {
+    const curve = new THREE.CatmullRomCurve3(curvePts.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
+    const g = new THREE.TubeGeometry(curve, 10, rBottom, 7, false);
+    // Taper radius along Y
+    const pos = g.attributes.position;
+    let maxY = 0.001;
+    for (let i = 0; i < pos.count; i++) if (pos.getY(i) > maxY) maxY = pos.getY(i);
+    for (let i = 0; i < pos.count; i++) {
+      const t = clamp01(pos.getY(i) / maxY);
+      const center = curve.getPoint(t);
+      const scale = 1 - t * (1 - rTop / rBottom);
+      pos.setXYZ(i, center.x + (pos.getX(i) - center.x) * scale, pos.getY(i), center.z + (pos.getZ(i) - center.z) * scale);
+    }
+    g.computeVertexNormals();
+    return g;
+  });
+}
+function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+
+function makeFlaredTrunkGeo(key, h, rBase, rTop) {
+  return getGeo(key, () => {
+    const pts = [
+      new THREE.Vector2(rBase * 1.48, 0),
+      new THREE.Vector2(rBase * 1.05, h * 0.16),
+      new THREE.Vector2(rBase * 0.85, h * 0.52),
+      new THREE.Vector2(rTop, h),
+    ];
+    return new THREE.LatheGeometry(pts, 8);
+  });
+}
+
+function makePalmFrondGeo() {
+  return getGeo('in_pfrond_blade', () => {
+    const sh = new THREE.Shape();
+    sh.moveTo(0, 0);
+    sh.quadraticCurveTo(0.32, 0.72, 0.18, 1.55);
+    sh.lineTo(0, 1.98);
+    sh.lineTo(-0.18, 1.55);
+    sh.quadraticCurveTo(-0.32, 0.72, 0, 0);
+    const g = new THREE.ExtrudeGeometry(sh, { depth: 0.03, bevelEnabled: false });
+    g.rotateX(Math.PI * 0.56); // droop outward gracefully
+    // Bend downward along length
+    const pos = g.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const z = pos.getZ(i);
+      pos.setY(i, pos.getY(i) - z * z * 0.18);
+    }
+    g.computeVertexNormals();
+    return g;
+  });
+}
+
 export function getInstancedPropDefs() {
+  const barkMat = stdMat('#6b3a1e', { map: getBarkTex('#6b3a1e', '#3e1f0e'), texKey: 'bk_oak', rough: 0.88 });
+  const palmBark = stdMat('#925326', { map: getBarkTex('#925326', '#5c2d12'), texKey: 'bk_plm', rough: 0.86 });
+  const sakuraBark = stdMat('#522222', { map: getBarkTex('#522222', '#2d1111'), texKey: 'bk_sak', rough: 0.88 });
+  const frondGeo = makePalmFrondGeo();
+  const palmLeafMat = stdMat('#1ea84a', { rough: 0.68, side: THREE.DoubleSide });
+  const palmLeafDark = stdMat('#15803d', { rough: 0.72, side: THREE.DoubleSide });
+  const cocoMat = stdMat('#6b3a1e', { rough: 0.82 });
+
+  // 6 radially-arranged arching palm fronds
+  const palmParts = [
+    { geo: makeCurvedTrunkGeo('in_pm_tr', [[0, 0, 0], [-0.12, 1.2, 0.06], [-0.42, 2.45, 0.12], [-0.52, 3.45, 0.1]], 0.25, 0.12), mat: palmBark, y: 0 },
+    { geo: getGeo('in_coco', () => new THREE.SphereGeometry(0.16, 7, 6)), mat: cocoMat, x: -0.44, y: 3.3, z: 0.25 },
+    { geo: getGeo('in_coco', () => new THREE.SphereGeometry(0.16, 7, 6)), mat: cocoMat, x: -0.62, y: 3.28, z: 0.02 },
+  ];
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    palmParts.push({
+      geo: frondGeo,
+      mat: i % 2 === 0 ? palmLeafMat : palmLeafDark,
+      x: -0.52, y: 3.45, z: 0.1,
+      ry: a,
+    });
+  }
+
   return {
     oak: [
-      { geo: getGeo('in_ot', () => new THREE.CylinderGeometry(0.2, 0.34, 1.65, 7)), mat: stdMat('#6b3a1e', { rough: 0.9 }), y: 0.82 },
-      { geo: getGeo('in_oc1', () => new THREE.DodecahedronGeometry(1.15, 1)), mat: stdMat('#22c55e', { flat: true, rough: 0.78 }), y: 2.35 },
-      { geo: getGeo('in_oc2', () => new THREE.DodecahedronGeometry(0.76, 1)), mat: stdMat('#4ade80', { flat: true, rough: 0.78 }), x: 0.58, y: 2.08, z: 0.3 },
+      { geo: makeFlaredTrunkGeo('in_oak_tr2', 1.85, 0.34, 0.2), mat: barkMat, y: 0 },
+      { geo: getGeo('in_oc_a', () => new THREE.DodecahedronGeometry(1.18, 1)), mat: stdMat('#1e9c46', { flat: true, rough: 0.78 }), y: 2.48 },
+      { geo: getGeo('in_oc_b', () => new THREE.DodecahedronGeometry(0.84, 1)), mat: stdMat('#22c55e', { flat: true, rough: 0.76 }), x: 0.72, y: 2.18, z: 0.34 },
+      { geo: getGeo('in_oc_c', () => new THREE.DodecahedronGeometry(0.8, 1)), mat: stdMat('#16a34a', { flat: true, rough: 0.78 }), x: -0.66, y: 2.14, z: -0.32 },
+      { geo: getGeo('in_oc_d', () => new THREE.DodecahedronGeometry(0.68, 1)), mat: stdMat('#4ade80', { flat: true, rough: 0.72 }), x: 0.1, y: 3.05, z: -0.15 },
     ],
     berry: [
-      { geo: getGeo('in_bc', () => new THREE.DodecahedronGeometry(0.66, 1)), mat: stdMat('#16a34a', { flat: true, rough: 0.8 }), y: 0.55 },
-      { geo: getGeo('in_br', () => new THREE.SphereGeometry(0.12, 6, 5)), mat: stdMat('#ef4444', { emissive: '#991b1b', emInt: 0.25 }), x: 0.3, y: 0.82, z: 0.32 },
+      { geo: getGeo('in_bc1', () => new THREE.DodecahedronGeometry(0.66, 1)), mat: stdMat('#15803d', { flat: true, rough: 0.8 }), y: 0.52 },
+      { geo: getGeo('in_bc2', () => new THREE.DodecahedronGeometry(0.48, 1)), mat: stdMat('#22c55e', { flat: true, rough: 0.78 }), x: 0.38, y: 0.44, z: 0.22 },
+      { geo: getGeo('in_br', () => new THREE.SphereGeometry(0.11, 6, 5)), mat: stdMat('#ef4444', { emissive: '#991b1b', emInt: 0.3 }), x: 0.32, y: 0.86, z: 0.36 },
+      { geo: getGeo('in_br', () => new THREE.SphereGeometry(0.11, 6, 5)), mat: stdMat('#ef4444', { emissive: '#991b1b', emInt: 0.3 }), x: -0.34, y: 0.74, z: 0.38 },
+      { geo: getGeo('in_br', () => new THREE.SphereGeometry(0.11, 6, 5)), mat: stdMat('#ef4444', { emissive: '#991b1b', emInt: 0.3 }), x: 0.08, y: 0.98, z: -0.24 },
     ],
     pine: [
-      { geo: getGeo('in_pt', () => new THREE.CylinderGeometry(0.16, 0.28, 1.2, 6)), mat: stdMat('#5c2d16', { rough: 0.9 }), y: 0.6 },
-      { geo: getGeo('in_p1', () => new THREE.ConeGeometry(1.2, 1.75, 8)), mat: stdMat('#15803d', { flat: true, rough: 0.78 }), y: 1.75 },
-      { geo: getGeo('in_p2', () => new THREE.ConeGeometry(0.86, 1.5, 8)), mat: stdMat('#16a34a', { flat: true, rough: 0.78 }), y: 2.82 },
+      { geo: makeFlaredTrunkGeo('in_pn_tr2', 1.25, 0.26, 0.14), mat: barkMat, y: 0 },
+      { geo: getGeo('in_p1b', () => new THREE.ConeGeometry(1.32, 1.38, 8)), mat: stdMat('#14532d', { flat: true, rough: 0.82 }), y: 1.48 },
+      { geo: getGeo('in_p2b', () => new THREE.ConeGeometry(1.06, 1.28, 8)), mat: stdMat('#166534', { flat: true, rough: 0.8 }), y: 2.34 },
+      { geo: getGeo('in_p3b', () => new THREE.ConeGeometry(0.76, 1.15, 8)), mat: stdMat('#15803d', { flat: true, rough: 0.78 }), y: 3.12 },
+      { geo: getGeo('in_p4b', () => new THREE.ConeGeometry(0.46, 0.9, 7)), mat: stdMat('#22c55e', { flat: true, rough: 0.74 }), y: 3.76 },
     ],
-    palm: [
-      { geo: getGeo('in_pmt', () => new THREE.CylinderGeometry(0.13, 0.25, 3.2, 7)), mat: stdMat('#92400e', { rough: 0.86 }), y: 1.55, rz: 0.14 },
-      { geo: getGeo('in_pmc', () => new THREE.ConeGeometry(1.45, 0.65, 7)), mat: stdMat('#16a34a', { flat: true, rough: 0.72 }), x: -0.22, y: 3.15 },
+    snow_pine: [
+      { geo: makeFlaredTrunkGeo('in_pn_tr2', 1.25, 0.26, 0.14), mat: barkMat, y: 0 },
+      { geo: getGeo('in_p1b', () => new THREE.ConeGeometry(1.32, 1.38, 8)), mat: stdMat('#1e4e5f', { flat: true, rough: 0.8 }), y: 1.48 },
+      { geo: getGeo('in_p2b', () => new THREE.ConeGeometry(1.06, 1.28, 8)), mat: stdMat('#3b7a8c', { flat: true, rough: 0.76 }), y: 2.34 },
+      { geo: getGeo('in_p3b', () => new THREE.ConeGeometry(0.76, 1.15, 8)), mat: stdMat('#bae6fd', { flat: true, rough: 0.65 }), y: 3.12 },
+      { geo: getGeo('in_p4b', () => new THREE.ConeGeometry(0.46, 0.9, 7)), mat: stdMat('#f0f9ff', { flat: true, rough: 0.6 }), y: 3.76 },
     ],
+    palm: palmParts,
     frangipani: [
-      { geo: getGeo('in_ft', () => new THREE.CylinderGeometry(0.14, 0.22, 1.4, 6)), mat: stdMat('#78350f', { rough: 0.9 }), y: 0.7 },
-      { geo: getGeo('in_fc', () => new THREE.DodecahedronGeometry(0.92, 1)), mat: stdMat('#22c55e', { flat: true }), y: 1.68 },
-      { geo: getGeo('in_ff', () => new THREE.SphereGeometry(0.2, 6, 5)), mat: stdMat('#fef08a', { emissive: '#fef08a', emInt: 0.25 }), x: 0.42, y: 2.08, z: 0.35 },
+      { geo: makeCurvedTrunkGeo('in_fr_tr2', [[0, 0, 0], [0.08, 0.72, 0], [0.22, 1.45, 0.08]], 0.22, 0.11), mat: barkMat, y: 0 },
+      { geo: getGeo('in_fc1', () => new THREE.DodecahedronGeometry(0.95, 1)), mat: stdMat('#1ea84a', { flat: true, rough: 0.74 }), x: 0.18, y: 1.82, z: 0.08 },
+      { geo: getGeo('in_fc2', () => new THREE.DodecahedronGeometry(0.68, 1)), mat: stdMat('#22c55e', { flat: true, rough: 0.74 }), x: -0.42, y: 1.68, z: -0.2 },
+      { geo: getGeo('in_ff1', () => new THREE.SphereGeometry(0.18, 6, 5)), mat: stdMat('#fef08a', { emissive: '#fef08a', emInt: 0.35 }), x: 0.56, y: 2.25, z: 0.42 },
+      { geo: getGeo('in_ff1', () => new THREE.SphereGeometry(0.18, 6, 5)), mat: stdMat('#ffffff', { emissive: '#fef08a', emInt: 0.2 }), x: -0.48, y: 2.1, z: 0.25 },
+      { geo: getGeo('in_ff1', () => new THREE.SphereGeometry(0.18, 6, 5)), mat: stdMat('#fef08a', { emissive: '#fef08a', emInt: 0.35 }), x: 0.08, y: 2.48, z: -0.35 },
     ],
     sakura_tree: [
-      { geo: getGeo('in_st', () => new THREE.CylinderGeometry(0.18, 0.3, 1.85, 7)), mat: stdMat('#5b2121', { rough: 0.88 }), y: 0.92 },
-      { geo: getGeo('in_sc1', () => new THREE.DodecahedronGeometry(1.22, 1)), mat: stdMat('#f9a8d4', { flat: true, rough: 0.74, emissive: '#f472b6', emInt: 0.1 }), y: 2.42 },
-      { geo: getGeo('in_sc2', () => new THREE.DodecahedronGeometry(0.75, 1)), mat: stdMat('#fbcfe8', { flat: true, rough: 0.74 }), x: 0.68, y: 2.05, z: 0.32 },
+      { geo: makeCurvedTrunkGeo('in_sak_tr2', [[0, 0, 0], [-0.14, 0.85, 0.06], [0.08, 1.85, 0.02]], 0.3, 0.16), mat: sakuraBark, y: 0 },
+      { geo: getGeo('in_sc1b', () => new THREE.DodecahedronGeometry(1.25, 1)), mat: stdMat('#f9a8d4', { flat: true, rough: 0.72, emissive: '#f472b6', emInt: 0.12 }), y: 2.52 },
+      { geo: getGeo('in_sc2b', () => new THREE.DodecahedronGeometry(0.84, 1)), mat: stdMat('#fbcfe8', { flat: true, rough: 0.7 }), x: 0.78, y: 2.2, z: 0.32 },
+      { geo: getGeo('in_sc3b', () => new THREE.DodecahedronGeometry(0.78, 1)), mat: stdMat('#f472b6', { flat: true, rough: 0.72 }), x: -0.72, y: 2.15, z: -0.3 },
+      { geo: getGeo('in_sc4b', () => new THREE.DodecahedronGeometry(0.68, 1)), mat: stdMat('#fce7f3', { flat: true, rough: 0.68 }), x: 0.05, y: 3.12, z: -0.15 },
     ],
     cactus: [
-      { geo: getGeo('in_cb', () => new THREE.CapsuleGeometry(0.22, 1.2, 4, 8)), mat: stdMat('#15803d', { rough: 0.82 }), y: 0.82 },
+      { geo: getGeo('in_cb2', () => new THREE.CapsuleGeometry(0.24, 1.35, 5, 8)), mat: stdMat('#15803d', { rough: 0.82 }), y: 0.86 },
+      { geo: getGeo('in_ca2', () => new THREE.CapsuleGeometry(0.14, 0.52, 4, 7)), mat: stdMat('#16a34a', { rough: 0.82 }), x: 0.38, y: 1.06, rz: -0.58 },
+      { geo: getGeo('in_ca2', () => new THREE.CapsuleGeometry(0.14, 0.52, 4, 7)), mat: stdMat('#16a34a', { rough: 0.82 }), x: -0.36, y: 0.88, rz: 0.58 },
+      { geo: getGeo('in_cfl', () => new THREE.SphereGeometry(0.12, 6, 5)), mat: stdMat('#f472b6', { emissive: '#ec4899', emInt: 0.35 }), y: 1.78 },
     ],
     flower: [
-      { geo: getGeo('in_fl', () => new THREE.DodecahedronGeometry(0.18, 0)), mat: stdMat('#fde047', { emissive: '#fde047', emInt: 0.25 }), y: 0.16 },
+      { geo: getGeo('in_flst', () => new THREE.CylinderGeometry(0.03, 0.04, 0.32, 5)), mat: stdMat('#16a34a'), y: 0.16 },
+      { geo: getGeo('in_flb', () => new THREE.DodecahedronGeometry(0.18, 0)), mat: stdMat('#fde047', { emissive: '#fde047', emInt: 0.3 }), y: 0.34 },
     ],
     rock: [
-      { geo: getGeo('in_rk', () => new THREE.DodecahedronGeometry(0.68, 0)), mat: stdMat('#78716c', { flat: true, rough: 0.85 }), y: 0.4 },
+      { geo: getGeo('in_rk1', () => new THREE.DodecahedronGeometry(0.72, 0)), mat: stdMat('#78716c', { flat: true, rough: 0.86 }), y: 0.42 },
+      { geo: getGeo('in_rk2', () => new THREE.DodecahedronGeometry(0.42, 0)), mat: stdMat('#a8a29e', { flat: true, rough: 0.84 }), x: 0.56, y: 0.26, z: 0.25 },
+      { geo: getGeo('in_rk3', () => new THREE.DodecahedronGeometry(0.32, 0)), mat: stdMat('#57534e', { flat: true, rough: 0.88 }), x: -0.48, y: 0.22, z: -0.28 },
     ],
     ore: [
-      { geo: getGeo('in_or1', () => new THREE.DodecahedronGeometry(0.68, 0)), mat: stdMat('#64748b', { flat: true, rough: 0.85 }), y: 0.4 },
-      { geo: getGeo('in_or2', () => new THREE.OctahedronGeometry(0.32, 0)), mat: stdMat('#38bdf8', { emissive: '#38bdf8', emInt: 0.75, metal: 0.45 }), x: 0.26, y: 0.74, z: 0.2 },
+      { geo: getGeo('in_or1', () => new THREE.DodecahedronGeometry(0.74, 0)), mat: stdMat('#475569', { flat: true, rough: 0.84 }), y: 0.44 },
+      { geo: getGeo('in_or2', () => new THREE.OctahedronGeometry(0.34, 0)), mat: stdMat('#38bdf8', { emissive: '#0284c7', emInt: 0.85, metal: 0.5, rough: 0.18 }), x: 0.28, y: 0.82, z: 0.22, rz: -0.35 },
+      { geo: getGeo('in_or3', () => new THREE.OctahedronGeometry(0.24, 0)), mat: stdMat('#fbbf24', { emissive: '#d97706', emInt: 0.6, metal: 0.65, rough: 0.22 }), x: -0.28, y: 0.72, z: -0.2, rz: 0.4 },
     ],
     lavaRock: [
-      { geo: getGeo('in_lr1', () => new THREE.DodecahedronGeometry(0.72, 0)), mat: stdMat('#292524', { flat: true, rough: 0.85 }), y: 0.42 },
-      { geo: getGeo('in_lr2', () => new THREE.OctahedronGeometry(0.28, 0)), mat: stdMat('#f97316', { emissive: '#f97316', emInt: 1.1 }), x: 0.2, y: 0.7, z: 0.2 },
+      { geo: getGeo('in_lr1', () => new THREE.DodecahedronGeometry(0.78, 0)), mat: stdMat('#1c1917', { flat: true, rough: 0.86 }), y: 0.46 },
+      { geo: getGeo('in_lr2', () => new THREE.OctahedronGeometry(0.32, 0)), mat: stdMat('#f97316', { emissive: '#ea580c', emInt: 1.35 }), x: 0.22, y: 0.78, z: 0.24 },
+      { geo: getGeo('in_lr3', () => new THREE.OctahedronGeometry(0.22, 0)), mat: stdMat('#fde047', { emissive: '#f59e0b', emInt: 1.4 }), x: -0.26, y: 0.64, z: -0.18 },
     ],
     crystal_spire: [
-      { geo: getGeo('in_cs1', () => new THREE.ConeGeometry(0.56, 3.1, 6)), mat: stdMat('#38bdf8', { emissive: '#0284c7', emInt: 0.75, rough: 0.15 }), y: 1.55, rz: 0.08 },
-      { geo: getGeo('in_cs2', () => new THREE.ConeGeometry(0.34, 1.9, 6)), mat: stdMat('#818cf8', { emissive: '#6366f1', emInt: 0.65, rough: 0.2 }), x: 0.48, y: 0.95, z: 0.2, rz: -0.35 },
+      // Sheet 4 multi-crystal glowing cluster on stone plinth
+      { geo: getGeo('in_csb', () => new THREE.DodecahedronGeometry(0.85, 0)), mat: stdMat('#334155', { flat: true, rough: 0.85 }), y: 0.3 },
+      { geo: getGeo('in_cs1b', () => new THREE.ConeGeometry(0.56, 3.2, 6)), mat: stdMat('#38bdf8', { emissive: '#0284c7', emInt: 0.82, rough: 0.14, metal: 0.25 }), y: 1.72, rz: 0.06 },
+      { geo: getGeo('in_cs2b', () => new THREE.ConeGeometry(0.36, 2.05, 6)), mat: stdMat('#7dd3fc', { emissive: '#0ea5e9', emInt: 0.75, rough: 0.16 }), x: 0.56, y: 1.1, z: 0.24, rz: -0.38 },
+      { geo: getGeo('in_cs3b', () => new THREE.ConeGeometry(0.32, 1.85, 6)), mat: stdMat('#818cf8', { emissive: '#6366f1', emInt: 0.72, rough: 0.18 }), x: -0.52, y: 1.0, z: -0.22, rz: 0.42 },
     ],
     coral_tree: [
-      { geo: getGeo('in_cr1', () => new THREE.CylinderGeometry(0.12, 0.22, 1.55, 6)), mat: stdMat('#fb7185', { rough: 0.58, emissive: '#e11d48', emInt: 0.25 }), y: 0.78 },
-      { geo: getGeo('in_cr2', () => new THREE.CylinderGeometry(0.08, 0.15, 1.05, 6)), mat: stdMat('#2dd4bf', { rough: 0.58, emissive: '#0d9488', emInt: 0.25 }), x: 0.35, y: 1.2, rz: -0.6 },
+      // Sheet 4 branching pink coral reef + aqua anemone
+      { geo: getGeo('in_crb', () => new THREE.DodecahedronGeometry(0.62, 0)), mat: stdMat('#475569', { flat: true }), y: 0.24 },
+      { geo: getGeo('in_cr1b', () => new THREE.CapsuleGeometry(0.14, 1.35, 4, 6)), mat: stdMat('#fb7185', { rough: 0.55, emissive: '#e11d48', emInt: 0.28 }), y: 0.92, rz: 0.1 },
+      { geo: getGeo('in_cr2b', () => new THREE.CapsuleGeometry(0.1, 0.95, 4, 6)), mat: stdMat('#f43f5e', { rough: 0.55, emissive: '#be123c', emInt: 0.25 }), x: 0.42, y: 1.15, rz: -0.62 },
+      { geo: getGeo('in_cr3b', () => new THREE.CapsuleGeometry(0.1, 0.85, 4, 6)), mat: stdMat('#fda4af', { rough: 0.55, emissive: '#fb7185', emInt: 0.25 }), x: -0.38, y: 1.02, z: 0.22, rz: 0.58 },
+      { geo: getGeo('in_cr4b', () => new THREE.DodecahedronGeometry(0.34, 0)), mat: stdMat('#2dd4bf', { emissive: '#0d9488', emInt: 0.35 }), x: 0.35, y: 0.42, z: 0.35 },
     ],
   };
 }
 
+/* =========================================================
+   INSTANCED GROUND MICRO-FOLIAGE (Zero-lag lush biomes!)
+   ========================================================= */
+export function getGroundFoliageDefs() {
+  // Crossed 3-blade stylized grass tuft (single shared geometry!)
+  const grassGeo = getGeo('gf_tuft', () => {
+    const g = new THREE.ConeGeometry(0.28, 0.58, 5);
+    g.translate(0, 0.29, 0);
+    return g;
+  });
+  return {
+    grass_tuft:   { geo: grassGeo, mat: stdMat('#2eb85c', { flat: true, rough: 0.78 }) },
+    fern:         { geo: getGeo('gf_fern', () => new THREE.ConeGeometry(0.52, 0.36, 6)), mat: stdMat('#15803d', { flat: true, rough: 0.76 }), y: 0.18 },
+    rice_stalk:   { geo: getGeo('gf_rice', () => new THREE.ConeGeometry(0.24, 0.72, 5)), mat: stdMat('#a3e635', { flat: true, rough: 0.72 }), y: 0.36 },
+    petal_pile:   { geo: getGeo('gf_pet', () => new THREE.CircleGeometry(0.36, 6)), mat: basicMat('#fbcfe8', { trans: true, op: 0.82, side: THREE.DoubleSide }), y: 0.05, rx: -Math.PI / 2 },
+    pebble:       { geo: getGeo('gf_peb', () => new THREE.DodecahedronGeometry(0.22, 0)), mat: stdMat('#94a3b8', { flat: true, rough: 0.86 }), y: 0.1 },
+    shell:        { geo: getGeo('gf_shl', () => new THREE.ConeGeometry(0.18, 0.28, 6)), mat: stdMat('#fef3c7', { rough: 0.45 }), y: 0.12, rx: 1.1 },
+    lily_pad:     { geo: getGeo('gf_lil', () => new THREE.CylinderGeometry(0.55, 0.55, 0.05, 10)), mat: stdMat('#16a34a', { rough: 0.65 }), y: -0.18 },
+    astral_shroom:{ geo: getGeo('gf_msh', () => new THREE.ConeGeometry(0.32, 0.44, 7)), mat: stdMat('#c084fc', { emissive: '#a855f7', emInt: 0.9, rough: 0.3 }), y: 0.32 },
+  };
+}
+
+/* =========================================================
+   VILLAGE SUPPORTING ASSETS (Houses, Wishing Well, Crates, Lamps)
+   ========================================================= */
 export function createHouseModel(h, unitScale) {
   const g = new THREE.Group();
   const w = h.w * unitScale, d = h.h * unitScale;
-  const wallMat = stdMat(h.wall || '#e7dcc8', { rough: 0.82 });
-  const roofMat = stdMat(h.roof || '#c2410c', { map: getRoofTex(h.roof || '#c2410c', '#7c2d12'), texKey: `hr_${h.roof}`, rough: 0.82 });
-  const woodMat = stdMat('#78350f', { rough: 0.8 });
-  addMesh(g, new THREE.BoxGeometry(w, 0.32, d + 0.15), stdMat('#78716c', { map: getStoneTex('#78716c', '#44403c'), texKey: 'st_hb' }), 0, 0.16, 0);
-  addMesh(g, new THREE.BoxGeometry(w, 2.25, d), wallMat, 0, 1.42, 0);
-  const roof = addMesh(g, new THREE.ConeGeometry(Math.max(w, d) * 0.82, 1.95, 4), roofMat, 0, 3.5, 0);
+  const wallMat = stdMat(h.wall || '#efe4d0', { rough: 0.8 });
+  const roofMat = stdMat(h.roof || '#c2410c', { map: getRoofTex(h.roof || '#c2410c', '#7c2d12'), texKey: `hr_${h.roof}`, rough: 0.78 });
+  const timberMat = stdMat('#5c2d16', { map: getWoodPlankTex('#78350f', '#451a03'), texKey: 'plk_h', rough: 0.82 });
+  const stoneMat = stdMat('#78716c', { map: getStoneTex('#78716c', '#44403c'), texKey: 'st_hb', rough: 0.86 });
+
+  // Stone foundation
+  addMesh(g, new THREE.BoxGeometry(w + 0.22, 0.4, d + 0.22), stoneMat, 0, 0.2, 0);
+  // Plaster walls
+  addMesh(g, new THREE.BoxGeometry(w, 2.25, d), wallMat, 0, 1.52, 0);
+  // Timber corner beams & mid-beam framing (Sheet 4)
+  for (const sx of [-w / 2, w / 2]) for (const sz of [-d / 2, d / 2]) {
+    addMesh(g, getGeo('hs_bm', () => new THREE.BoxGeometry(0.24, 2.32, 0.24)), timberMat, sx, 1.52, sz);
+  }
+  addMesh(g, new THREE.BoxGeometry(w + 0.16, 0.2, d + 0.16), timberMat, 0, 2.65, 0);
+
+  // Authentic Pitched Gable Roof (ExtrudeGeometry prism with overhang — Sheet 4!)
+  const rw = w * 0.62, rh = 1.95;
+  const sh = new THREE.Shape();
+  sh.moveTo(-rw, 0); sh.lineTo(0, rh); sh.lineTo(rw, 0); sh.closePath();
+  const roofGeo = new THREE.ExtrudeGeometry(sh, { depth: d + 0.75, bevelEnabled: false });
+  roofGeo.translate(0, 0, -(d + 0.75) / 2);
+  addMesh(g, roofGeo, roofMat, 0, 2.62, 0);
+
+  // Stone chimney + cap
+  addMesh(g, new THREE.BoxGeometry(0.7, 1.65, 0.7), stoneMat, w * 0.28, 3.85, -d * 0.18);
+  addMesh(g, new THREE.BoxGeometry(0.86, 0.16, 0.86), stoneMat, w * 0.28, 4.72, -d * 0.18);
+
+  // Door + stone step + warm framed glowing windows
+  addMesh(g, new THREE.BoxGeometry(0.95, 1.48, 0.18), timberMat, 0, 1.12, d / 2 + 0.04);
+  addMesh(g, new THREE.BoxGeometry(1.15, 0.2, 0.45), stoneMat, 0, 0.28, d / 2 + 0.24);
+  for (const sx of [-w * 0.29, w * 0.29]) {
+    addMesh(g, new THREE.BoxGeometry(0.72, 0.72, 0.12), timberMat, sx, 1.72, d / 2 + 0.04);
+    addMesh(g, new THREE.BoxGeometry(0.56, 0.56, 0.16), stdMat('#fef08a', { emissive: '#f59e0b', emInt: 1.05 }), sx, 1.72, d / 2 + 0.05, false);
+  }
+  return g;
+}
+
+export function createVillageCenterModel() {
+  // Cozy Stone Wishing Well / Fountain at Village Plaza center + corner lanterns
+  const g = new THREE.Group();
+  const st = stdMat('#8a837b', { map: getStoneTex('#8a837b', '#57534e'), texKey: 'st_well', rough: 0.84 });
+  const wd = stdMat('#78350f', { rough: 0.82 });
+  const rf = stdMat('#c2410c', { map: getRoofTex('#c2410c', '#7c2d12'), texKey: 'rf_well' });
+  addMesh(g, getGeo('wl_bs', () => new THREE.CylinderGeometry(1.45, 1.65, 0.3, 12)), st, 0, 0.15, 0);
+  addMesh(g, getGeo('wl_rm', () => new THREE.CylinderGeometry(1.1, 1.18, 0.92, 12)), st, 0, 0.72, 0);
+  addMesh(g, getGeo('wl_wt', () => new THREE.CylinderGeometry(0.88, 0.88, 0.12, 12)), stdMat('#38bdf8', { emissive: '#0284c7', emInt: 0.45, rough: 0.12 }), 0, 1.14, 0, false);
+  addMesh(g, getGeo('wl_p', () => new THREE.CylinderGeometry(0.08, 0.09, 1.85, 6)), wd, -0.92, 1.95, 0);
+  addMesh(g, getGeo('wl_p', () => new THREE.CylinderGeometry(0.08, 0.09, 1.85, 6)), wd, 0.92, 1.95, 0);
+  const roof = addMesh(g, getGeo('wl_rf', () => new THREE.ConeGeometry(1.55, 0.95, 4)), rf, 0, 3.22, 0);
   roof.rotation.y = Math.PI / 4;
-  // Stone chimney (Sheet 4)
-  addMesh(g, new THREE.BoxGeometry(0.65, 1.4, 0.65), stdMat('#78716c'), w * 0.28, 3.65, -d * 0.18);
-  // Door & glowing windows
-  addMesh(g, new THREE.BoxGeometry(0.88, 1.42, 0.16), woodMat, 0, 0.92, d / 2 + 0.04);
-  addMesh(g, new THREE.BoxGeometry(0.58, 0.58, 0.14), stdMat('#fef08a', { emissive: '#f59e0b', emInt: 0.95 }), -w * 0.28, 1.65, d / 2 + 0.04, false);
-  addMesh(g, new THREE.BoxGeometry(0.58, 0.58, 0.14), stdMat('#fef08a', { emissive: '#f59e0b', emInt: 0.95 }), w * 0.28, 1.65, d / 2 + 0.04, false);
+  return g;
+}
+
+export function createVillageSupportProp(kind) {
+  const g = new THREE.Group();
+  const wd = stdMat('#8c5327', { map: getWoodPlankTex('#8c5327', '#522c10'), texKey: 'plk_sp', rough: 0.82 });
+  const iron = stdMat('#334155', { metal: 0.65, rough: 0.35 });
+  if (kind === 'crate_cluster') {
+    addMesh(g, getGeo('vs_cr1', () => new THREE.BoxGeometry(0.82, 0.82, 0.82)), wd, 0, 0.41, 0);
+    addMesh(g, getGeo('vs_cr2', () => new THREE.BoxGeometry(0.62, 0.62, 0.62)), wd, 0.78, 0.31, 0.25).rotation.y = 0.4;
+    addMesh(g, getGeo('vs_brl', () => new THREE.CylinderGeometry(0.32, 0.34, 0.88, 10)), wd, -0.74, 0.44, 0.18);
+    addMesh(g, getGeo('vs_bnd', () => new THREE.TorusGeometry(0.34, 0.03, 5, 12)), iron, -0.74, 0.66, 0.18).rotation.x = Math.PI / 2;
+  } else if (kind === 'lamppost') {
+    addMesh(g, getGeo('vs_lp', () => new THREE.CylinderGeometry(0.07, 0.11, 2.75, 8)), iron, 0, 1.38, 0);
+    addMesh(g, getGeo('vs_la', () => new THREE.BoxGeometry(0.55, 0.08, 0.08)), iron, 0.24, 2.66, 0);
+    addMesh(g, getGeo('vs_lg', () => new THREE.BoxGeometry(0.32, 0.42, 0.32)), stdMat('#fef08a', { emissive: '#f59e0b', emInt: 1.5 }), 0.46, 2.4, 0, false);
+  } else if (kind === 'signpost') {
+    addMesh(g, getGeo('vs_sp', () => new THREE.CylinderGeometry(0.08, 0.1, 2.0, 6)), wd, 0, 1.0, 0);
+    addMesh(g, getGeo('vs_sb', () => new THREE.BoxGeometry(1.15, 0.34, 0.09)), wd, 0.16, 1.72, 0).rotation.z = 0.06;
+    addMesh(g, getGeo('vs_sb', () => new THREE.BoxGeometry(1.0, 0.3, 0.09)), wd, -0.14, 1.32, 0).rotation.y = 0.7;
+  }
   return g;
 }
 
 export function createShrineModel(shrine) {
   const g = new THREE.Group();
   const st = stdMat('#78716c', { map: getStoneTex('#78716c', '#44403c'), texKey: 'st_sh' });
-  addMesh(g, getGeo('shr_b1', () => new THREE.CylinderGeometry(1.75, 2.05, 0.35, 10)), st, 0, 0.18, 0);
-  addMesh(g, getGeo('shr_b2', () => new THREE.CylinderGeometry(1.3, 1.55, 0.3, 10)), st, 0, 0.5, 0);
-  const crystal = addMesh(g, getGeo('shr_ob', () => new THREE.CylinderGeometry(0.28, 0.52, 2.35, 6)), stdMat(shrine.color, { emissive: shrine.color, emInt: 0.95, rough: 0.18 }), 0, 1.95, 0);
-  const ring = new THREE.Mesh(getGeo('shr_r2', () => new THREE.TorusGeometry(1.4, 0.06, 6, 24)), basicMat(shrine.color, { trans: true, op: 0.72 }));
+  const obMat = stdMat(shrine.color, { map: getRuneTex('#475569', shrine.color), texKey: `shob_${shrine.color}`, emissive: shrine.color, emInt: 0.7, rough: 0.25 });
+  addMesh(g, getGeo('shr_b1', () => new THREE.CylinderGeometry(1.85, 2.15, 0.35, 10)), st, 0, 0.18, 0);
+  addMesh(g, getGeo('shr_b2', () => new THREE.CylinderGeometry(1.35, 1.62, 0.32, 10)), st, 0, 0.5, 0);
+  const crystal = addMesh(g, getGeo('shr_ob', () => new THREE.CylinderGeometry(0.28, 0.56, 2.55, 6)), obMat, 0, 2.05, 0);
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + 0.4;
+    addMesh(g, getGeo('shr_cc', () => new THREE.OctahedronGeometry(0.24, 0)), stdMat(shrine.color, { emissive: shrine.color, emInt: 1.2 }), Math.cos(a) * 1.48, 0.65, Math.sin(a) * 1.48, false);
+  }
+  const ring = new THREE.Mesh(getGeo('shr_r2', () => new THREE.TorusGeometry(1.45, 0.06, 6, 24)), basicMat(shrine.color, { trans: true, op: 0.75 }));
   ring.rotation.x = Math.PI / 2; ring.position.y = 0.68; g.add(ring);
   const label = makeLabelSprite(`⛩️ ${shrine.name}`, shrine.color, 'rgba(15,23,42,0.82)', 0.95);
-  label.position.set(0, 3.6, 0); g.add(label);
+  label.position.set(0, 3.8, 0); g.add(label);
   return { group: g, crystal, ring };
 }
 
 export function createChestModel() {
   const g = new THREE.Group();
-  const wd = stdMat('#92400e', { rough: 0.68 });
-  const gd = stdMat('#fbbf24', { metal: 0.78, rough: 0.24 });
-  addMesh(g, getGeo('ch_b2', () => new THREE.BoxGeometry(1.05, 0.58, 0.74)), wd, 0, 0.29, 0);
-  addMesh(g, getGeo('ch_tr', () => new THREE.BoxGeometry(1.08, 0.1, 0.78)), gd, 0, 0.55, 0);
-  const lid = new THREE.Group(); lid.position.set(0, 0.58, -0.37);
-  const dome = addMesh(lid, getGeo('ch_dm', () => new THREE.CylinderGeometry(0.37, 0.37, 1.06, 10, 1, false, 0, Math.PI)), wd, 0, 0, 0.37);
+  const wd = stdMat('#92400e', { map: getWoodPlankTex('#92400e', '#522c10'), texKey: 'plk_ch', rough: 0.68 });
+  const gd = stdMat('#fbbf24', { metal: 0.8, rough: 0.22 });
+  addMesh(g, getGeo('ch_b2', () => new THREE.BoxGeometry(1.08, 0.58, 0.76)), wd, 0, 0.29, 0);
+  addMesh(g, getGeo('ch_tr', () => new THREE.BoxGeometry(1.12, 0.1, 0.8)), gd, 0, 0.55, 0);
+  const lid = new THREE.Group(); lid.position.set(0, 0.58, -0.38);
+  const dome = addMesh(lid, getGeo('ch_dm', () => new THREE.CylinderGeometry(0.38, 0.38, 1.08, 10, 1, false, 0, Math.PI)), wd, 0, 0, 0.38);
   dome.rotation.z = Math.PI / 2;
-  addMesh(lid, getGeo('ch_lk', () => new THREE.BoxGeometry(0.24, 0.22, 0.1)), gd, 0, -0.02, 0.76);
+  addMesh(lid, getGeo('ch_lk', () => new THREE.BoxGeometry(0.24, 0.24, 0.12)), gd, 0, -0.02, 0.78);
   g.add(lid);
   return { group: g, lid };
 }
@@ -865,27 +1165,28 @@ export function createAltarModel(altar) {
   const g = new THREE.Group();
   const col = altar.color || '#facc15';
   const st = stdMat('#475569', { map: getStoneTex('#475569', '#1e293b'), texKey: 'st_al' });
-  addMesh(g, getGeo('al_b1', () => new THREE.CylinderGeometry(2.0, 2.35, 0.35, 10)), st, 0, 0.18, 0);
-  addMesh(g, getGeo('al_b2', () => new THREE.CylinderGeometry(1.45, 1.72, 0.32, 10)), st, 0, 0.5, 0);
-  const beam = new THREE.Mesh(getGeo('al_bm2', () => new THREE.CylinderGeometry(0.34, 0.82, 8.2, 10, 1, true)), basicMat(col, { trans: true, op: 0.18, side: THREE.DoubleSide }));
+  addMesh(g, getGeo('al_b1', () => new THREE.CylinderGeometry(2.05, 2.4, 0.36, 10)), st, 0, 0.18, 0);
+  addMesh(g, getGeo('al_b2', () => new THREE.CylinderGeometry(1.48, 1.76, 0.34, 10)), st, 0, 0.52, 0);
+  const beam = new THREE.Mesh(getGeo('al_bm2', () => new THREE.CylinderGeometry(0.34, 0.82, 8.2, 10, 1, true)), basicMat(col, { trans: true, op: 0.2, side: THREE.DoubleSide }));
   beam.position.y = 4.5; g.add(beam);
-  const orb = addMesh(g, getGeo('al_orb2', () => new THREE.OctahedronGeometry(0.48, 0)), stdMat(col, { emissive: col, emInt: 1.3 }), 0, 1.65, 0, false);
+  const orb = addMesh(g, getGeo('al_orb2', () => new THREE.OctahedronGeometry(0.5, 0)), stdMat(col, { emissive: col, emInt: 1.35 }), 0, 1.68, 0, false);
   const label = makeLabelSprite(`💀 ${altar.name} (Lv.${altar.level})`, col, 'rgba(15,23,42,0.85)', 0.96);
-  label.position.set(0, 3.25, 0); g.add(label);
+  label.position.set(0, 3.3, 0); g.add(label);
   return { group: g, orb, beam };
 }
 
 export function createCampfireModel() {
   const g = new THREE.Group();
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2;
-    addMesh(g, getGeo('cf_st', () => new THREE.DodecahedronGeometry(0.18, 0)), stdMat('#64748b', { flat: true }), Math.cos(a) * 0.58, 0.12, Math.sin(a) * 0.58);
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2;
+    addMesh(g, getGeo('cf_st', () => new THREE.DodecahedronGeometry(0.2, 0)), stdMat('#64748b', { flat: true }), Math.cos(a) * 0.62, 0.14, Math.sin(a) * 0.62);
   }
   for (let i = 0; i < 4; i++) {
-    const log = addMesh(g, getGeo('cf_l2', () => new THREE.CylinderGeometry(0.08, 0.09, 0.92, 6)), stdMat('#5c2d16', { rough: 0.9 }), 0, 0.14, 0);
+    const log = addMesh(g, getGeo('cf_l2', () => new THREE.CylinderGeometry(0.085, 0.095, 0.96, 6)), stdMat('#5c2d16', { rough: 0.9 }), 0, 0.15, 0);
     log.rotation.z = Math.PI / 2; log.rotation.y = (i / 4) * Math.PI;
   }
-  const flame = addMesh(g, getGeo('cf_f2', () => new THREE.ConeGeometry(0.36, 0.96, 7)), stdMat('#f97316', { emissive: '#f97316', emInt: 1.65 }), 0, 0.56, 0, false);
+  const flame = addMesh(g, getGeo('cf_f2', () => new THREE.ConeGeometry(0.38, 1.02, 7)), stdMat('#f97316', { emissive: '#f97316', emInt: 1.65 }), 0, 0.58, 0, false);
+  addMesh(g, getGeo('cf_f3', () => new THREE.ConeGeometry(0.22, 0.68, 6)), stdMat('#fde047', { emissive: '#fde047', emInt: 1.8 }), 0, 0.48, 0, false);
   return { group: g, flame };
 }
 
@@ -895,14 +1196,13 @@ export function createStructModel(type) {
   if (type === 'floor') {
     addMesh(g, getGeo('st_fl2', () => new THREE.BoxGeometry(2.0, 0.18, 2.0)), stdMat('#e2e8f0', { rough: 0.55 }), 0, 0.09, 0, false);
   } else if (type === 'wall') {
-    // Crenellated stone wall (Sheet 5)
     addMesh(g, getGeo('st_wl2', () => new THREE.BoxGeometry(2.0, 2.2, 1.85)), stMat, 0, 1.1, 0);
     for (const cx of [-0.65, 0, 0.65]) addMesh(g, getGeo('st_crn', () => new THREE.BoxGeometry(0.45, 0.42, 0.45)), stMat, cx, 2.4, 0.68);
   } else if (type === 'gate') {
     addMesh(g, getGeo('st_gp2', () => new THREE.BoxGeometry(0.48, 2.5, 0.52)), stMat, -0.82, 1.25, 0);
     addMesh(g, getGeo('st_gp2', () => new THREE.BoxGeometry(0.48, 2.5, 0.52)), stMat, 0.82, 1.25, 0);
     addMesh(g, getGeo('st_gb2', () => new THREE.BoxGeometry(2.1, 0.56, 0.54)), stMat, 0, 2.5, 0);
-    addMesh(g, getGeo('st_gd2', () => new THREE.BoxGeometry(1.12, 1.9, 0.14)), stdMat('#78350f', { rough: 0.75 }), 0, 0.95, 0);
+    addMesh(g, getGeo('st_gd2', () => new THREE.BoxGeometry(1.12, 1.9, 0.14)), stdMat('#78350f', { map: getWoodPlankTex('#78350f', '#451a03'), texKey: 'plk_gt', rough: 0.75 }), 0, 0.95, 0);
   } else if (type === 'tower') {
     addMesh(g, getGeo('st_tw2', () => new THREE.BoxGeometry(1.65, 3.6, 1.65)), stMat, 0, 1.8, 0);
     addMesh(g, getGeo('st_tr2', () => new THREE.ConeGeometry(1.45, 1.45, 4)), stdMat('#1d4ed8', { map: getRoofTex('#1d4ed8', '#1e3a8a'), texKey: 'rf_tw' }), 0, 4.3, 0).rotation.y = Math.PI / 4;
@@ -916,7 +1216,6 @@ export function createStructModel(type) {
     addMesh(g, getGeo('st_lp2', () => new THREE.CylinderGeometry(0.07, 0.12, 2.3, 8)), stdMat('#334155', { metal: 0.6 }), 0, 1.15, 0);
     addMesh(g, getGeo('st_lg2', () => new THREE.BoxGeometry(0.36, 0.44, 0.36)), stdMat('#fde047', { emissive: '#f59e0b', emInt: 1.5 }), 0, 2.25, 0.32, false);
   } else {
-    // Stone Knight Guardian Statue (Sheet 5)
     addMesh(g, getGeo('st_sb2', () => new THREE.BoxGeometry(1.25, 0.6, 1.25)), stMat, 0, 0.3, 0);
     addMesh(g, getGeo('st_ss2', () => new THREE.CapsuleGeometry(0.34, 0.95, 4, 8)), stdMat('#cbd5e1', { metal: 0.25, rough: 0.55 }), 0, 1.42, 0);
     addMesh(g, getGeo('st_sh2', () => new THREE.SphereGeometry(0.28, 10, 8)), stdMat('#cbd5e1', { metal: 0.25, rough: 0.55 }), 0, 2.38, 0);
