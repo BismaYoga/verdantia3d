@@ -799,10 +799,9 @@ export function startVerdantia3D(ui) {
      ========================================================= */
 
   // O(1) Precomputed 3D Heightfield corner lookup (Highlands, Hills, Valleys, Dunes, Rivers & Flatten Pads!)
-  const HM_W = MAP_W + 1;
   function cornerHeight(vx, vy) {
     const cx = clamp(vx, 0, MAP_W), cy = clamp(vy, 0, MAP_H);
-    return world.heightMap[cy * HM_W + cx];
+    return world.heightMap[cy * (MAP_W + 1) + cx];
   }
 
   // Exact barycentric terrain height matching buildChunk's triangle split!
