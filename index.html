@@ -212,7 +212,7 @@
       <span id="h-wood">🪵 8</span>
       <span id="h-ore">⛏️ 8</span>
       <span id="h-online" style="cursor:pointer;color:#7dd3fc;font-weight:700" title="Lihat Pemain Online di Peta">👥 1</span>
-      <span id="h-fps" style="color:#5eead4">60 FPS</span>
+      <span id="h-fps" style="color:#5eead4;cursor:pointer;font-weight:700" title="Ketuk untuk ganti preset grafis cepat">60 FPS</span>
     </div>
   </div>
 
@@ -333,7 +333,9 @@ const ui = {
     $('h-wood').textContent = `🪵 ${s.wood ?? 0}`;
     $('h-ore').textContent = `⛏️ ${s.ore}`;
     $('h-online').textContent = `👥 ${s.online}`;
-    $('h-fps').textContent = `${s.fps} FPS`;
+    const gfxBadge = s.gfxKey === 'ultra' ? '⚡' : s.gfxKey === 'low' ? '🍃' : s.gfxKey === 'high' ? '✨' : '⚖️';
+    $('h-fps').textContent = `${gfxBadge} ${s.fps} FPS`;
+    $('h-fps').style.color = s.fps >= 45 ? '#5eead4' : s.fps >= 30 ? '#fde047' : '#fb7185';
     $('heal-count').textContent = s.potions;
     $('biome-pill').textContent = s.mount ? `${s.biome} · ${s.mount.icon}` : s.biome;
     $('d-dev').style.display = s.isDev ? 'inline-block' : 'none';
@@ -499,6 +501,15 @@ $('btn-magic-3').onpointerdown = fireIfNotEdit(() => game.castSkillSlot(2));
 
 $('minimap-box').onclick = () => openModal('map');
 $('h-online').onclick = () => { selectedMapTab = 'peers'; openModal('map'); };
+$('h-fps').onclick = () => {
+  const order = ['ultra', 'low', 'med', 'high'];
+  const cur = localStorage.getItem('verdantia3d_gfx_v1') || 'med';
+  const next = order[(order.indexOf(cur) + 1) % order.length];
+  const labels = { ultra: '⚡ Turbo 60 FPS', low: '🍃 Hemat', med: '⚖️ Seimbang', high: '✨ Tinggi' };
+  game.setGfxPreset(next);
+  $('inp-gfx').value = next;
+  toast(`Grafis: ${labels[next]}`);
+};
 $('btn-drawer').onclick = () => { const d = $('drawer'); d.style.display = d.style.display === 'flex' ? 'none' : 'flex'; };
 $('btn-bag').onclick = () => openModal('bag');
 $('btn-spells').onclick = () => openModal('spells');

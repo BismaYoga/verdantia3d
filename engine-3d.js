@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import * as D from './game-data.js';
 import {
-  stdMat, basicMat, getGeo,
+  stdMat, basicMat, getGeo, freezeStatic,
   createHeroModel, createNpcModel, createMountModel, createEnemyModel,
   createLandmarkModel, getInstancedPropDefs, getGroundFoliageDefs,
   createHouseModel, createVillageCenterModel, createVillageSupportProp,
@@ -33,9 +33,9 @@ const LAYOUT_KEY = 'verdantia3d_layout_v1';
 const BUILD_GRID = 48;
 
 const GFX_PRESETS = {
-  ultra: { label: '⚡ Turbo 60', chunkR: 1, chunkR2: 2, shadows: false, shadowSize: 256, maxDpr: 0.72, folDensity: 0.0,  ambCount: 0,   cullDist: 1200, maxPeers: 8,  far: 145, autoScale: true },
-  low:   { label: 'Hemat',      chunkR: 1, chunkR2: 2, shadows: false, shadowSize: 256, maxDpr: 0.90, folDensity: 0.25, ambCount: 36,  cullDist: 1450, maxPeers: 10, far: 170, autoScale: true },
-  med:   { label: 'Seimbang',   chunkR: 2, chunkR2: 4, shadows: false, shadowSize: 512, maxDpr: 1.05, folDensity: 0.45, ambCount: 60,  cullDist: 1850, maxPeers: 14, far: 215, autoScale: true },
+  ultra: { label: '⚡ Turbo 60', chunkR: 1, chunkR2: 1, shadows: false, shadowSize: 256, maxDpr: 0.72, folDensity: 0.0,  ambCount: 0,   cullDist: 1050, maxPeers: 8,  far: 128, autoScale: true },
+  low:   { label: 'Hemat',      chunkR: 1, chunkR2: 2, shadows: false, shadowSize: 256, maxDpr: 0.90, folDensity: 0.20, ambCount: 30,  cullDist: 1380, maxPeers: 10, far: 165, autoScale: true },
+  med:   { label: 'Seimbang',   chunkR: 2, chunkR2: 4, shadows: false, shadowSize: 512, maxDpr: 1.00, folDensity: 0.40, ambCount: 55,  cullDist: 1780, maxPeers: 14, far: 210, autoScale: true },
   high:  { label: 'Tinggi',     chunkR: 2, chunkR2: 5, shadows: true,  shadowSize: 768, maxDpr: 1.35, folDensity: 0.85, ambCount: 110, cullDist: 2350, maxPeers: 16, far: 270, autoScale: false },
 };
 
@@ -622,6 +622,13 @@ export function startVerdantia3D(ui) {
     }
 
     chunkGroup.add(group);
+    // Freeze matrices on static chunk geometry & InstancedMeshes (eliminates per-frame matrix updates!)
+    group.updateMatrixWorld(true);
+    group.matrixAutoUpdate = false;
+    for (let i = 0; i < group.children.length; i++) {
+      const ch = group.children[i];
+      if (!ch.userData || (!ch.userData.ring && !ch.userData.float)) freezeStatic(ch);
+    }
     return { group, animatedProps, terrainGeo, chunkPropIds };
   }
 
@@ -757,6 +764,7 @@ export function startVerdantia3D(ui) {
     const m = createHouseModel(h, UNIT_SCALE);
     m.position.set(toX3(cx), getTerrainHeight(cx, cy) - 0.04, toZ3(cy));
     if (h.rot) m.rotation.y = h.rot;
+    freezeStatic(m);
     staticGroup.add(m);
     houseVisuals.push({ x: cx, y: cy, obj: m });
     addStaticCollider({ kind: 'b', x0: h.x - 4, y0: h.y - 4, x1: h.x + h.w + 4, y1: h.y + h.h + 4 });
@@ -766,6 +774,7 @@ export function startVerdantia3D(ui) {
     const wx = 80.5 * TILE, wy = 80.5 * TILE;
     const well = createVillageCenterModel();
     well.position.set(toX3(wx), getTerrainHeight(wx, wy) - 0.03, toZ3(wy));
+    freezeStatic(well);
     staticGroup.add(well);
     houseVisuals.push({ x: wx, y: wy, obj: well });
     addStaticCollider({ kind: 'c', x: wx, y: wy, r: 40 });
@@ -779,6 +788,7 @@ export function startVerdantia3D(ui) {
       const m = createVillageSupportProp(kind);
       m.position.set(toX3(sx), getTerrainHeight(sx, sy) - 0.03, toZ3(sy));
       m.rotation.y = rot;
+      freezeStatic(m);
       staticGroup.add(m);
       houseVisuals.push({ x: sx, y: sy, obj: m });
       addStaticCollider({ kind: 'c', x: sx, y: sy, r: rad });
@@ -873,7 +883,10 @@ export function startVerdantia3D(ui) {
           const h = world.houses[i];
           const hcx = h.cx ?? (h.x + h.w / 2), hcy = h.cy ?? (h.y + h.h / 2);
           const minHR = (h.safeR || 340) + entR;
-          const dhx = ent.x - hcx, dhy = ent.y - hcy;
+          const dhx = ent.x - hcx;
+          if (dhx > minHR || dhx < -minHR) continue;
+          const dhy = ent.y - hcy;
+          if (dhy > minHR || dhy < -minHR) continue;
           const dh2 = dhx * dhx + dhy * dhy;
           if (dh2 < minHR * minHR) {
             const dh = Math.sqrt(dh2) || 0.001;
@@ -981,14 +994,31 @@ export function startVerdantia3D(ui) {
     f.active = true; f.x = x; f.y = y; f.h = getSurfaceY(x, y) + 2.4; f.text = text; f.color = color; f.life = 0.85; f.maxLife = 0.85;
   }
 
+  let overlayDirty = true;
   function renderOverlay2D(dt) {
+    // Advance float lifetimes smoothly even on skipped frames
+    let activeFloats = 0;
+    for (let i = 0; i < floatPool.length; i++) {
+      const f = floatPool[i];
+      if (!f.active) continue;
+      f.life -= dt;
+      f.h += dt * 1.9;
+      if (f.life <= 0) f.active = false;
+      else activeFloats++;
+    }
+    const hasContent = started && (activeFloats > 0 || enemies.length > 0 || peers.size > 0 || !!compassTarget);
+    if (!hasContent) {
+      if (overlayDirty) { fxCtx.clearRect(0, 0, fxOverlay.width, fxOverlay.height); overlayDirty = false; }
+      return;
+    }
+    overlayDirty = true;
     const w = fxOverlay.width, h = fxOverlay.height;
     fxCtx.clearRect(0, 0, w, h);
-    if (!started) return;
 
     // Enemy overhead HP bars & names (zero WebGL texture leaks!)
     fxCtx.textAlign = 'center';
-    for (const e of enemies) {
+    for (let i = 0; i < enemies.length; i++) {
+      const e = enemies[i];
       if (!e.visual.group.visible) continue;
       _v3.set(toX3(e.x), e.visual.group.position.y + e.visual.baseScale * 2.25 + 0.55, toZ3(e.y)).project(camera);
       if (_v3.z > 1 || _v3.z < -1) continue;
@@ -1022,35 +1052,33 @@ export function startVerdantia3D(ui) {
       fxCtx.fillRect(sx - boxW / 2, sy - 23, boxW, 15);
       fxCtx.fillStyle = '#93c5fd';
       fxCtx.fillText(label, sx, sy - 12);
-      // HP Bar
       const bw = 72, bh = 6;
       fxCtx.fillStyle = 'rgba(10,16,24,0.86)';
       fxCtx.fillRect(sx - bw / 2 - 1, sy - 6, bw + 2, bh + 2);
       fxCtx.fillStyle = hpCol;
       fxCtx.fillRect(sx - bw / 2, sy - 5, bw * pct, bh);
-      // Numeric HP
       fxCtx.font = '700 9px system-ui';
       fxCtx.fillStyle = '#e2e8f0';
       fxCtx.fillText(`${pHp}/${pMax}`, sx, sy + 9);
     }
 
-    // Floating damage texts (pooled)
-    fxCtx.font = '900 15px system-ui';
-    for (const f of floatPool) {
-      if (!f.active) continue;
-      f.life -= dt;
-      f.h += dt * 1.9;
-      if (f.life <= 0) { f.active = false; continue; }
-      _v3.set(toX3(f.x), f.h, toZ3(f.y)).project(camera);
-      if (_v3.z > 1 || _v3.z < -1) continue;
-      const sx = (_v3.x * 0.5 + 0.5) * w, sy = (-_v3.y * 0.5 + 0.5) * h;
-      fxCtx.globalAlpha = clamp(f.life / f.maxLife, 0, 1);
-      fxCtx.strokeStyle = 'rgba(0,0,0,0.8)'; fxCtx.lineWidth = 3;
-      fxCtx.strokeText(f.text, sx, sy);
-      fxCtx.fillStyle = f.color;
-      fxCtx.fillText(f.text, sx, sy);
+    // Floating damage texts (pooled; skips expensive strokeText on ultra/low!)
+    if (activeFloats > 0) {
+      fxCtx.font = '900 15px system-ui';
+      const doStroke = gfxKey !== 'ultra' && gfxKey !== 'low';
+      for (let i = 0; i < floatPool.length; i++) {
+        const f = floatPool[i];
+        if (!f.active) continue;
+        _v3.set(toX3(f.x), f.h, toZ3(f.y)).project(camera);
+        if (_v3.z > 1 || _v3.z < -1) continue;
+        const sx = (_v3.x * 0.5 + 0.5) * w, sy = (-_v3.y * 0.5 + 0.5) * h;
+        fxCtx.globalAlpha = clamp(f.life / f.maxLife, 0, 1);
+        if (doStroke) { fxCtx.strokeStyle = 'rgba(0,0,0,0.8)'; fxCtx.lineWidth = 3; fxCtx.strokeText(f.text, sx, sy); }
+        fxCtx.fillStyle = f.color;
+        fxCtx.fillText(f.text, sx, sy);
+      }
+      fxCtx.globalAlpha = 1;
     }
-    fxCtx.globalAlpha = 1;
 
     // Active compass pointer banner
     if (compassTarget) {
@@ -1101,11 +1129,36 @@ export function startVerdantia3D(ui) {
     }
   }
 
+  // Zero-GC FX Material Pool (reuses pre-compiled MeshBasicMaterial -> ZERO GC & shader churn in combat!)
+  const fxMatPoolDbl = [], fxMatPoolSingle = [];
+  function borrowFxMat(color, opacity = 0.8, doubleSide = true) {
+    const pool = doubleSide ? fxMatPoolDbl : fxMatPoolSingle;
+    let m = pool.pop();
+    if (!m) {
+      m = new THREE.MeshBasicMaterial({
+        color, transparent: true, opacity,
+        side: doubleSide ? THREE.DoubleSide : THREE.FrontSide,
+        depthWrite: false,
+      });
+      m.userData._dbl = doubleSide;
+    } else {
+      m.color.set(color);
+      m.opacity = opacity;
+    }
+    return m;
+  }
+  function releaseFxMat(m) {
+    if (!m) return;
+    const pool = m.userData && m.userData._dbl ? fxMatPoolDbl : fxMatPoolSingle;
+    if (pool.length < 140) pool.push(m);
+    else m.dispose();
+  }
+
   function spawnBossTelegraph(x, y, radiusPx, color, delay, dmg, poison = false, kind = 'pillar') {
     const r3 = Math.max(1.4, radiusPx * UNIT_SCALE);
     const mesh = new THREE.Mesh(
       getGeo('b_tel_ring', () => new THREE.RingGeometry(0.18, 1.0, 24)),
-      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false })
+      borrowFxMat(color, 0.45, true)
     );
     mesh.rotation.x = -Math.PI / 2;
     mesh.position.set(toX3(x), getSurfaceY(x, y) + 0.14, toZ3(y));
@@ -1118,7 +1171,7 @@ export function startVerdantia3D(ui) {
     const r3 = Math.max(1.6, radiusPx * UNIT_SCALE);
     const mesh = new THREE.Mesh(
       getGeo('b_zone_ring', () => new THREE.RingGeometry(0.1, 1.0, 24)),
-      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false })
+      borrowFxMat(color, 0.34, true)
     );
     mesh.rotation.x = -Math.PI / 2;
     mesh.position.set(toX3(x), getSurfaceY(x, y) + 0.12, toZ3(y));
@@ -1295,13 +1348,13 @@ export function startVerdantia3D(ui) {
 
   function spawnFxRing(x, y, radius3d, color, dur = 0.45) {
     if (fxList.length > 96) return;
-    const mesh = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false }));
+    const mesh = new THREE.Mesh(ringGeo, borrowFxMat(color, 0.78, true));
     mesh.rotation.x = -Math.PI / 2; mesh.position.set(toX3(x), getSurfaceY(x, y) + 0.16, toZ3(y)); mesh.scale.setScalar(radius3d * 0.4);
     fxGroup.add(mesh); fxList.push({ mesh, life: dur, maxLife: dur, kind: 'ring', baseS: radius3d });
   }
   function spawnFxSlash(x, y, yaw, radius3d, color, dir = 1, dur = 0.2) {
     if (fxList.length > 96) return;
-    const mesh = new THREE.Mesh(slashGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.88, side: THREE.DoubleSide, depthWrite: false }));
+    const mesh = new THREE.Mesh(slashGeo, borrowFxMat(color, 0.88, true));
     mesh.rotation.order = 'YXZ';
     mesh.rotation.set(-Math.PI / 2, yaw - Math.PI / 2 - dir * 0.65, 0);
     mesh.position.set(toX3(x), getSurfaceY(x, y) + 1.05, toZ3(y));
@@ -1311,7 +1364,7 @@ export function startVerdantia3D(ui) {
   }
   function spawnFxCone(x, y, yaw, radius3d, color, dur = 0.28) {
     if (fxList.length > 96) return;
-    const mesh = new THREE.Mesh(coneGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.56, side: THREE.DoubleSide, depthWrite: false }));
+    const mesh = new THREE.Mesh(coneGeo, borrowFxMat(color, 0.56, true));
     mesh.rotation.order = 'YXZ';
     mesh.rotation.set(-Math.PI / 2, yaw - Math.PI / 2, 0);
     mesh.position.set(toX3(x), getSurfaceY(x, y) + 0.45, toZ3(y));
@@ -1325,7 +1378,7 @@ export function startVerdantia3D(ui) {
     const len = Math.max(0.5, Math.hypot(x2_3 - x1_3, z2_3 - z1_3));
     const midY = getSurfaceY((x1 + x2) * 0.5, (y1 + y2) * 0.5) + 1.15;
     const w3 = Math.max(0.45, widthPx * UNIT_SCALE * 0.72);
-    const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false });
+    const mat = borrowFxMat(color, 0.85, true);
     const mesh = new THREE.Mesh(beamGeo, mat);
     mesh.position.set((x1_3 + x2_3) * 0.5, midY, (z1_3 + z2_3) * 0.5);
     mesh.rotation.y = Math.atan2(x2_3 - x1_3, z2_3 - z1_3);
@@ -1335,7 +1388,7 @@ export function startVerdantia3D(ui) {
   }
   function spawnFxBolt(x, y, color = '#fef08a', dur = 0.32) {
     if (fxList.length > 96) return;
-    const mesh = new THREE.Mesh(boltGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.92, depthWrite: false }));
+    const mesh = new THREE.Mesh(boltGeo, borrowFxMat(color, 0.92, false));
     mesh.position.set(toX3(x), getSurfaceY(x, y) + 6.0, toZ3(y));
     mesh.rotation.set(randRange(-0.12, 0.12), Math.random() * Math.PI, randRange(-0.12, 0.12));
     fxGroup.add(mesh);
@@ -1344,7 +1397,7 @@ export function startVerdantia3D(ui) {
   }
   function spawnAfterimage(x, y, yaw, color = '#38bdf8', dur = 0.28) {
     if (fxList.length > 96) return;
-    const mesh = new THREE.Mesh(ghostGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.52, depthWrite: false }));
+    const mesh = new THREE.Mesh(ghostGeo, borrowFxMat(color, 0.52, false));
     mesh.position.set(toX3(x), getSurfaceY(x, y) + 0.85, toZ3(y));
     mesh.rotation.y = yaw;
     fxGroup.add(mesh);
@@ -1352,7 +1405,7 @@ export function startVerdantia3D(ui) {
   }
   function spawnFxPillar(x, y, radius3d, color, dur = 0.65) {
     if (fxList.length > 96) return;
-    const mesh = new THREE.Mesh(pillarGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.58, side: THREE.DoubleSide, depthWrite: false }));
+    const mesh = new THREE.Mesh(pillarGeo, borrowFxMat(color, 0.58, true));
     mesh.position.set(toX3(x), getSurfaceY(x, y) + 4.75, toZ3(y)); mesh.scale.set(radius3d, 1, radius3d);
     fxGroup.add(mesh); fxList.push({ mesh, life: dur, maxLife: dur, kind: 'pillar', baseS: radius3d });
   }
@@ -1385,18 +1438,18 @@ export function startVerdantia3D(ui) {
   function spawnPlayerMeteor(x, y, radiusPx, color, dmg, delay = 0.5) {
     const r3 = Math.max(1.5, radiusPx * UNIT_SCALE);
     const groundY = getSurfaceY(x, y);
-    const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }));
+    const ring = new THREE.Mesh(ringGeo, borrowFxMat(color, 0.55, true));
     ring.rotation.x = -Math.PI / 2;
     ring.position.set(toX3(x), groundY + 0.14, toZ3(y));
     ring.scale.setScalar(r3);
-    const rock = new THREE.Mesh(meteorGeo, new THREE.MeshBasicMaterial({ color }));
+    const rock = new THREE.Mesh(meteorGeo, basicMat(color));
     rock.position.set(toX3(x) + 3.5, groundY + 13.5, toZ3(y) - 2.5);
     fxGroup.add(ring, rock);
     playerMeteors.push({ ring, rock, x, y, groundY, radiusPx, r3, color, dmg, life: delay, maxLife: delay });
   }
   function spawnPlayerZone(kind, x, y, radiusPx, color, dmg, dur = 3.0, tick = 0.35) {
     const r3 = Math.max(1.8, radiusPx * UNIT_SCALE);
-    const mesh = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.44, side: THREE.DoubleSide, depthWrite: false }));
+    const mesh = new THREE.Mesh(ringGeo, borrowFxMat(color, 0.44, true));
     mesh.rotation.x = -Math.PI / 2;
     mesh.position.set(toX3(x), getSurfaceY(x, y) + 0.14, toZ3(y));
     mesh.scale.setScalar(r3);
@@ -2532,7 +2585,7 @@ export function startVerdantia3D(ui) {
   /* =========================================================
      MAIN LOOP (Zero-GC, Budgeted Streaming, Smooth 60 FPS)
      ========================================================= */
-  let lastT = performance.now(), globalTime = 0, syncNetTimer = 0, spawnTimer = 0, minimapTimer = 0, hudTimer = 0, autoFpsTimer = 0;
+  let lastT = performance.now(), globalTime = 0, syncNetTimer = 0, spawnTimer = 0, minimapTimer = 0, hudTimer = 0, autoFpsTimer = 0, overlayTimer = 0;
   let fpsFrames = 0, fpsAccum = 0, fpsVal = 60;
 
   function frame(now) {
@@ -2546,10 +2599,10 @@ export function startVerdantia3D(ui) {
       // Smooth Adaptive Auto-FPS Resolution Scaler (keeps WebGL near 55-60 FPS while HUD stays razor sharp!)
       if (started && gfx.autoScale) {
         autoFpsTimer += 0.5;
-        if (autoFpsTimer >= 1.5) {
+        if (autoFpsTimer >= 1.2) {
           autoFpsTimer = 0;
-          if (fpsVal < 38 && dynDprScale > 0.62) {
-            dynDprScale = Math.max(0.62, dynDprScale - 0.12);
+          if (fpsVal < 40 && dynDprScale > 0.55) {
+            dynDprScale = Math.max(0.55, dynDprScale - 0.14);
             applyRendererDpr();
           } else if (fpsVal >= 56 && dynDprScale < 1.0) {
             dynDprScale = Math.min(1.0, dynDprScale + 0.06);
@@ -2565,10 +2618,11 @@ export function startVerdantia3D(ui) {
     processChunkBudget();
     updateVisuals(dt);
     renderer.render(scene, camera);
-    renderOverlay2D(dt);
 
+    overlayTimer += dt;
+    if (overlayTimer >= 0.032) { renderOverlay2D(overlayTimer); overlayTimer = 0; }
     minimapTimer += dt;
-    if (minimapTimer >= 0.08) { minimapTimer = 0; renderMinimap(); }
+    if (minimapTimer >= 0.085) { minimapTimer = 0; renderMinimap(); }
     hudTimer += dt;
     if (started && hudTimer >= 0.1) { hudTimer = 0; ui.updateHud(getHudSnapshot()); }
   }
@@ -2773,7 +2827,7 @@ export function startVerdantia3D(ui) {
       tg.mesh.material.opacity = 0.28 + Math.sin(prog * Math.PI * 6) * 0.2 + prog * 0.35;
       if (tg.life <= 0) {
         fxGroup.remove(tg.mesh);
-        if (tg.mesh.material) tg.mesh.material.dispose();
+        releaseFxMat(tg.mesh.material);
         bossTelegraphs.splice(i, 1);
         if (tg.kind === 'pillar') spawnFxPillar(tg.x, tg.y, Math.max(1.8, tg.r3 * 0.72), tg.color, 0.7);
         spawnFxRing(tg.x, tg.y, tg.r3, tg.color, 0.5);
@@ -2817,7 +2871,7 @@ export function startVerdantia3D(ui) {
       }
       if (zn.life <= 0) {
         fxGroup.remove(zn.mesh);
-        if (zn.mesh.material) zn.mesh.material.dispose();
+        releaseFxMat(zn.mesh.material);
         bossZones.splice(i, 1);
       }
     }
@@ -2868,8 +2922,7 @@ export function startVerdantia3D(ui) {
       mt.ring.material.opacity = 0.35 + t * 0.5;
       if (mt.life <= 0) {
         fxGroup.remove(mt.ring, mt.rock);
-        if (mt.ring.material) mt.ring.material.dispose();
-        if (mt.rock.material) mt.rock.material.dispose();
+        releaseFxMat(mt.ring.material);
         playerMeteors.splice(i, 1);
         spawnFxPillar(mt.x, mt.y, Math.max(1.8, mt.r3 * 0.65), mt.color, 0.55);
         spawnFxRing(mt.x, mt.y, mt.r3, mt.color, 0.45);
@@ -2899,7 +2952,7 @@ export function startVerdantia3D(ui) {
       }
       if (zn.life <= 0) {
         fxGroup.remove(zn.mesh);
-        if (zn.mesh.material) zn.mesh.material.dispose();
+        releaseFxMat(zn.mesh.material);
         playerZones.splice(i, 1);
       }
     }
@@ -3158,7 +3211,7 @@ export function startVerdantia3D(ui) {
       else if (fx.kind === 'pt') { fx.mesh.position.x += fx.vx * dt; fx.mesh.position.y += fx.vy * dt; fx.vy -= 14 * dt; fx.mesh.position.z += fx.vz * dt; }
       if (fx.life <= 0) {
         fxGroup.remove(fx.mesh);
-        if (!fx.sharedMat && fx.mesh.material) fx.mesh.material.dispose();
+        if (!fx.sharedMat && fx.mesh.material) releaseFxMat(fx.mesh.material);
         fxList.splice(i, 1);
       }
     }

@@ -5,8 +5,15 @@
 > **3D Reference Gallery:** `https://bisma1821.tail5d542c.ts.net/game3d/refs/`  
 > **Directory:** `/root/verdantia-3d/` *(100% terpisah dari `/root/openworld-game/` / `/game`)*  
 > **Port:** `127.0.0.1:8094` (`verdantia-3d.service`)  
-> **PWA Cache:** `verdantia3d-pwa-v17`  
+> **PWA Cache:** `verdantia3d-pwa-v18`  
 > **Last Updated:** `2026-12-25` (UTC)
+
+## Pembaruan v18 (`2026-12-25`, `fd431ff1-efda-406b-b5ac-584cbe4b3688`)
+- **Optimasi FPS Maksimal Menyeluruh (`models-3d.js`, `engine-3d.js`, `index.html`, `sw.js`):**
+  - **Geometry Merging Otomatis untuk 49 Tipe Prop & 12 Gaya Rumah (`optimizePropParts`, `compactStaticGroup`):** menggabungkan bagian-bagian multi-mesh bermaterial sama / vertex-colored menjadi 1–2 draw call per prop dan hanya **2–4 draw call per rumah** (turun drastis dari ~15–22 draw call!).
+  - **100% Shader `MeshLambertMaterial` Terpadu + Tekstur Prosedural `64×64`:** menghilangkan seluruh pergantian shader PBR (`MeshStandardMaterial`) dan memangkas pemakaian VRAM tekstur hingga 4× lebih hemat.
+  - **Zero-GC FX Material Pool (`borrowFxMat`/`releaseFxMat`):** seluruh ring/slash/beam/bolt/meteor/zona/telegraph menggunakan ulang material yang sudah terkompilasi — nol alokasi & nol GC stutter saat bertarung lawan boss.
+  - **Freeze Static Matrices (`freezeStatic`) + 30 FPS Smart-Skip 2D Overlay + Mode `⚡ Turbo 60 FPS` 5-Chunk:** mengunci matriks seluruh chunk, rumah, dan properti statis; overlay 2D berjalan 30 FPS (skip saat kosong & tanpa `strokeText` berat di mode hemat); ketuk langsung indikator **`FPS` di HUD** untuk ganti preset grafis 1-tap. Cache PWA: **`verdantia3d-pwa-v18`**.
 
 ## Pembaruan v17 (`2026-12-25`, `fd431ff1-efda-406b-b5ac-584cbe4b3688`)
 - **Upgrade Performa & FPS Besar-besaran (Target 50–60 FPS di HP & Laptop) (`models-3d.js`, `engine-3d.js`, `index.html`, `sw.js`):**

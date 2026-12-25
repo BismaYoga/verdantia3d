@@ -56,128 +56,111 @@ export function getHeroFaceTex(eyeColor = '#1e293b', beard = false) {
 }
 
 function getStoneTex(base = '#78716c', line = '#44403c') {
-  return makeTex(`stone_${base}_${line}`, 128, (ctx, s) => {
+  return makeTex(`stone_${base}_${line}`, 64, (ctx, s) => {
     ctx.fillStyle = base; ctx.fillRect(0, 0, s, s);
-    ctx.strokeStyle = line; ctx.lineWidth = 3;
-    for (let y = 0; y < s; y += 32) {
+    ctx.strokeStyle = line; ctx.lineWidth = 2;
+    for (let y = 0; y < s; y += 16) {
       ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(s, y); ctx.stroke();
-      const off = (y / 32) % 2 === 0 ? 0 : 32;
-      for (let x = off; x < s; x += 64) {
-        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 32); ctx.stroke();
+      const off = (y / 16) % 2 === 0 ? 0 : 16;
+      for (let x = off; x < s; x += 32) {
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 16); ctx.stroke();
       }
     }
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < 24; i++) {
       ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.08)';
-      ctx.fillRect((i * 37) % s, (i * 53) % s, 10, 6);
+      ctx.fillRect((i * 19) % s, (i * 27) % s, 6, 4);
     }
   });
 }
 
 function getRoofTex(base = '#b45309', dark = '#7c2d12') {
-  return makeTex(`roof_${base}_${dark}`, 128, (ctx, s) => {
+  return makeTex(`roof_${base}_${dark}`, 64, (ctx, s) => {
     ctx.fillStyle = base; ctx.fillRect(0, 0, s, s);
-    ctx.strokeStyle = dark; ctx.lineWidth = 3;
-    for (let y = 16; y <= s; y += 22) {
-      for (let x = -12; x <= s + 12; x += 24) {
-        const ox = ((y / 22) | 0) % 2 ? 12 : 0;
-        ctx.beginPath(); ctx.arc(x + ox, y, 12, 0, Math.PI); ctx.stroke();
+    ctx.strokeStyle = dark; ctx.lineWidth = 2;
+    for (let y = 8; y <= s; y += 11) {
+      for (let x = -6; x <= s + 6; x += 12) {
+        const ox = ((y / 11) | 0) % 2 ? 6 : 0;
+        ctx.beginPath(); ctx.arc(x + ox, y, 6, 0, Math.PI); ctx.stroke();
       }
     }
   });
 }
 
 function getScaleTex(base = '#ea580c', hi = '#fde047') {
-  return makeTex(`scale_${base}_${hi}`, 128, (ctx, s) => {
+  return makeTex(`scale_${base}_${hi}`, 64, (ctx, s) => {
     ctx.fillStyle = base; ctx.fillRect(0, 0, s, s);
-    ctx.strokeStyle = hi; ctx.globalAlpha = 0.32; ctx.lineWidth = 2.5;
-    for (let y = 8; y <= s + 16; y += 16) {
-      for (let x = 0; x <= s + 16; x += 18) {
-        const ox = ((y / 16) | 0) % 2 ? 9 : 0;
-        ctx.beginPath(); ctx.arc(x + ox, y, 9, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+    ctx.strokeStyle = hi; ctx.globalAlpha = 0.32; ctx.lineWidth = 1.5;
+    for (let y = 4; y <= s + 8; y += 8) {
+      for (let x = 0; x <= s + 8; x += 9) {
+        const ox = ((y / 8) | 0) % 2 ? 4.5 : 0;
+        ctx.beginPath(); ctx.arc(x + ox, y, 4.5, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
       }
     }
   });
 }
 
 function getBarkTex(base = '#6b3a1e', dark = '#3e1f0e') {
-  return makeTex(`bark_${base}_${dark}`, 128, (ctx, s) => {
+  return makeTex(`bark_${base}_${dark}`, 64, (ctx, s) => {
     ctx.fillStyle = base; ctx.fillRect(0, 0, s, s);
-    ctx.strokeStyle = dark; ctx.lineWidth = 3;
-    for (let x = 8; x < s; x += 14) {
+    ctx.strokeStyle = dark; ctx.lineWidth = 2;
+    for (let x = 4; x < s; x += 7) {
       ctx.beginPath(); ctx.moveTo(x, 0);
-      ctx.bezierCurveTo(x + 4, s * 0.33, x - 4, s * 0.66, x + 2, s);
+      ctx.bezierCurveTo(x + 2, s * 0.33, x - 2, s * 0.66, x + 1, s);
       ctx.stroke();
     }
     ctx.fillStyle = 'rgba(255,255,255,0.06)';
-    for (let i = 0; i < 24; i++) ctx.fillRect((i * 29) % s, (i * 41) % s, 4, 18);
+    for (let i = 0; i < 12; i++) ctx.fillRect((i * 15) % s, (i * 21) % s, 2, 10);
   });
 }
 
 function getWoodPlankTex(base = '#8c5327', dark = '#522c10') {
-  return makeTex(`plank_${base}_${dark}`, 128, (ctx, s) => {
+  return makeTex(`plank_${base}_${dark}`, 64, (ctx, s) => {
     ctx.fillStyle = base; ctx.fillRect(0, 0, s, s);
-    ctx.strokeStyle = dark; ctx.lineWidth = 3;
-    for (let y = 0; y < s; y += 24) {
+    ctx.strokeStyle = dark; ctx.lineWidth = 2;
+    for (let y = 0; y < s; y += 12) {
       ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(s, y); ctx.stroke();
     }
     ctx.fillStyle = 'rgba(0,0,0,0.08)';
-    for (let i = 0; i < 18; i++) ctx.fillRect((i * 37) % s, (i * 24) % s + 4, 24, 3);
+    for (let i = 0; i < 10; i++) ctx.fillRect((i * 19) % s, (i * 12) % s + 2, 12, 2);
   });
 }
 
 function getRuneTex(base = '#475569', glow = '#38bdf8') {
-  return makeTex(`rune_${base}_${glow}`, 128, (ctx, s) => {
+  return makeTex(`rune_${base}_${glow}`, 64, (ctx, s) => {
     ctx.fillStyle = base; ctx.fillRect(0, 0, s, s);
-    ctx.strokeStyle = glow; ctx.lineWidth = 4; ctx.lineCap = 'round';
-    ctx.strokeRect(22, 16, 84, 96);
+    ctx.strokeStyle = glow; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+    ctx.strokeRect(11, 8, 42, 48);
     ctx.beginPath();
-    ctx.moveTo(64, 28); ctx.lineTo(86, 56); ctx.lineTo(64, 100); ctx.lineTo(42, 56); ctx.closePath();
-    ctx.moveTo(64, 28); ctx.lineTo(64, 100);
+    ctx.moveTo(32, 14); ctx.lineTo(43, 28); ctx.lineTo(32, 50); ctx.lineTo(21, 28); ctx.closePath();
+    ctx.moveTo(32, 14); ctx.lineTo(32, 50);
     ctx.stroke();
   });
 }
 
 function getCraterTex(base = '#a78bfa') {
-  return makeTex(`crater_${base}`, 128, (ctx, s) => {
+  return makeTex(`crater_${base}`, 64, (ctx, s) => {
     ctx.fillStyle = base; ctx.fillRect(0, 0, s, s);
-    for (let i = 0; i < 12; i++) {
-      const cx = (i * 43 + 17) % s, cy = (i * 31 + 19) % s, r = 6 + (i % 4) * 4;
+    for (let i = 0; i < 8; i++) {
+      const cx = (i * 21 + 9) % s, cy = (i * 17 + 9) % s, r = 3 + (i % 3) * 2;
       ctx.fillStyle = 'rgba(0,0,0,0.22)';
       ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(cx - 1, cy - 1, r, 0.2, 2.2); ctx.stroke();
     }
   });
 }
 
 export function stdMat(color, opts = {}) {
-  const metal = opts.metal ?? 0.08;
-  const usePbr = metal >= 0.45;
-  const key = `${usePbr ? 's' : 'l'}|${color}|${opts.rough ?? 0.62}|${metal}|${opts.emissive ?? 0}|${opts.emInt ?? 0}|${opts.trans ? 1 : 0}|${opts.op ?? 1}|${opts.flat ? 1 : 0}|${opts.side ?? 0}|${opts.texKey ?? ''}`;
+  // Unified fast MeshLambertMaterial across all 3D models -> eliminates PBR cost & shader program switching!
+  const key = `l|${color}|${opts.emissive ?? 0}|${opts.emInt ?? 0}|${opts.trans ? 1 : 0}|${opts.op ?? 1}|${opts.flat ? 1 : 0}|${opts.side ?? 0}|${opts.texKey ?? ''}`;
   let m = matCache.get(key);
   if (!m) {
-    if (usePbr) {
-      m = new THREE.MeshStandardMaterial({
-        color,
-        roughness: opts.rough ?? 0.32,
-        metalness: metal,
-        flatShading: !!opts.flat,
-        transparent: !!opts.trans,
-        opacity: opts.op ?? 1,
-        side: opts.side ?? THREE.FrontSide,
-        map: opts.map || null,
-      });
-    } else {
-      // MeshLambertMaterial is 2-3x faster on mobile/integrated GPUs with identical vibrant RPG colors!
-      m = new THREE.MeshLambertMaterial({
-        color,
-        flatShading: !!opts.flat,
-        transparent: !!opts.trans,
-        opacity: opts.op ?? 1,
-        side: opts.side ?? THREE.FrontSide,
-        map: opts.map || null,
-      });
-    }
+    m = new THREE.MeshLambertMaterial({
+      color,
+      flatShading: !!opts.flat,
+      transparent: !!opts.trans,
+      opacity: opts.op ?? 1,
+      side: opts.side ?? THREE.FrontSide,
+      map: opts.map || null,
+    });
     if (opts.emissive) {
       m.emissive = new THREE.Color(opts.emissive);
       m.emissiveIntensity = opts.emInt ?? 0.55;
@@ -185,6 +168,143 @@ export function stdMat(color, opts = {}) {
     matCache.set(key, m);
   }
   return m;
+}
+
+export function freezeStatic(obj) {
+  obj.updateMatrixWorld(true);
+  obj.traverse((o) => {
+    o.matrixAutoUpdate = false;
+  });
+  return obj;
+}
+
+function mergeBakedGeos(items, withVertexColors, withUvs) {
+  let totalVerts = 0;
+  const prepared = [];
+  const mat4 = new THREE.Matrix4();
+  const posV = new THREE.Vector3();
+  const quat = new THREE.Quaternion();
+  const euler = new THREE.Euler();
+  const sclV = new THREE.Vector3(1, 1, 1);
+
+  for (const it of items) {
+    let g = it.geo.index ? it.geo.toNonIndexed() : it.geo.clone();
+    if (it.mat4) {
+      g.applyMatrix4(it.mat4);
+    } else {
+      posV.set(it.x || 0, it.y || 0, it.z || 0);
+      euler.set(it.rx || 0, it.ry || 0, it.rz || 0);
+      quat.setFromEuler(euler);
+      sclV.set(it.sx ?? 1, it.sy ?? 1, it.sz ?? 1);
+      mat4.compose(posV, quat, sclV);
+      g.applyMatrix4(mat4);
+    }
+    if (!g.attributes.normal) g.computeVertexNormals();
+    const count = g.attributes.position.count;
+    totalVerts += count;
+    prepared.push({ g, count, col: it.col });
+  }
+
+  const posArr = new Float32Array(totalVerts * 3);
+  const normArr = new Float32Array(totalVerts * 3);
+  const colArr = withVertexColors ? new Float32Array(totalVerts * 3) : null;
+  const uvArr = withUvs ? new Float32Array(totalVerts * 2) : null;
+  let off3 = 0, off2 = 0;
+
+  for (const p of prepared) {
+    const pos = p.g.attributes.position.array;
+    const norm = p.g.attributes.normal.array;
+    posArr.set(pos, off3);
+    normArr.set(norm, off3);
+    if (colArr) {
+      const r = p.col ? p.col.r : 1, g = p.col ? p.col.g : 1, b = p.col ? p.col.b : 1;
+      for (let i = 0; i < p.count; i++) {
+        colArr[off3 + i * 3] = r;
+        colArr[off3 + i * 3 + 1] = g;
+        colArr[off3 + i * 3 + 2] = b;
+      }
+    }
+    if (uvArr) {
+      const uv = p.g.attributes.uv;
+      if (uv) uvArr.set(uv.array, off2);
+    }
+    off3 += p.count * 3;
+    off2 += p.count * 2;
+    p.g.dispose();
+  }
+
+  const merged = new THREE.BufferGeometry();
+  merged.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+  merged.setAttribute('normal', new THREE.BufferAttribute(normArr, 3));
+  if (colArr) merged.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
+  if (uvArr) merged.setAttribute('uv', new THREE.BufferAttribute(uvArr, 2));
+  merged.userData.shared = true;
+  return merged;
+}
+
+const vcolOpaqueMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+const vcolDblMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+
+function optimizePropParts(parts) {
+  if (!parts || parts.length <= 1) return parts;
+  const buckets = new Map();
+  for (const p of parts) {
+    const m = p.mat;
+    const hasEm = !!(m.emissive && m.emissive.getHex() !== 0 && (m.emissiveIntensity ?? 1) > 0);
+    const canVcol = !m.map && !m.transparent && !hasEm;
+    let bKey, targetMat, isVcol = false;
+    if (canVcol && m.side === THREE.DoubleSide) {
+      bKey = '__vcol_dbl'; targetMat = vcolDblMat; isVcol = true;
+    } else if (canVcol) {
+      bKey = '__vcol_opq'; targetMat = vcolOpaqueMat; isVcol = true;
+    } else {
+      bKey = m; targetMat = m;
+    }
+    let b = buckets.get(bKey);
+    if (!b) { b = { mat: targetMat, isVcol, items: [] }; buckets.set(bKey, b); }
+    b.items.push({ geo: p.geo, x: p.x, y: p.y, z: p.z, rx: p.rx, ry: p.ry, rz: p.rz, col: m.color });
+  }
+  const out = [];
+  for (const b of buckets.values()) {
+    if (b.items.length === 1 && !b.isVcol) {
+      const it = b.items[0];
+      out.push({ geo: it.geo, mat: b.mat, x: it.x, y: it.y, z: it.z, rx: it.rx, ry: it.ry, rz: it.rz });
+    } else {
+      const mergedGeo = mergeBakedGeos(b.items, b.isVcol, !!b.mat.map);
+      out.push({ geo: mergedGeo, mat: b.mat, x: 0, y: 0, z: 0 });
+    }
+  }
+  return out;
+}
+
+function compactStaticGroup(g) {
+  // Merges static child meshes of a house/building by material -> cuts 18 draw calls to ~2-4!
+  g.updateMatrixWorld(true);
+  const buckets = new Map();
+  const toRemove = [];
+  g.traverse((o) => {
+    if (o.isMesh && o.geometry && o.material && !Array.isArray(o.material)) {
+      const m = o.material;
+      const hasEm = !!(m.emissive && m.emissive.getHex() !== 0 && (m.emissiveIntensity ?? 1) > 0);
+      const canVcol = !m.map && !m.transparent && !hasEm && m.side === THREE.FrontSide;
+      const bKey = canVcol ? '__vcol_opq' : m;
+      const targetMat = canVcol ? vcolOpaqueMat : m;
+      let b = buckets.get(bKey);
+      if (!b) { b = { mat: targetMat, isVcol: canVcol, shadow: o.castShadow, items: [] }; buckets.set(bKey, b); }
+      b.items.push({ geo: o.geometry, mat4: o.matrixWorld.clone(), col: m.color });
+      toRemove.push(o);
+    }
+  });
+  for (const o of toRemove) if (o.parent) o.parent.remove(o);
+  for (const b of buckets.values()) {
+    const mergedGeo = mergeBakedGeos(b.items, b.isVcol, !!b.mat.map);
+    const mesh = new THREE.Mesh(mergedGeo, b.mat);
+    mesh.castShadow = b.shadow;
+    mesh.receiveShadow = b.shadow;
+    mesh.matrixAutoUpdate = false;
+    g.add(mesh);
+  }
+  return g;
 }
 
 export function basicMat(color, opts = {}) {
@@ -1096,7 +1216,7 @@ export function getInstancedPropDefs() {
     });
   }
 
-  return {
+  const rawDefs = {
     oak: [
       { geo: makeFlaredTrunkGeo('in_oak_tr2', 1.85, 0.34, 0.2), mat: barkMat, y: 0 },
       { geo: getGeo('in_oc_a', () => new THREE.DodecahedronGeometry(1.18, 1)), mat: stdMat('#1e9c46', { flat: true, rough: 0.78 }), y: 2.48 },
@@ -1374,6 +1494,9 @@ export function getInstancedPropDefs() {
       { geo: getGeo('in_ebf2', () => new THREE.ConeGeometry(0.34, 0.76, 5)), mat: stdMat('#f97316', { flat: true, emissive: '#fb923c', emInt: 0.85 }), y: 0.46 },
     ],
   };
+  const optimized = {};
+  for (const [k, parts] of Object.entries(rawDefs)) optimized[k] = optimizePropParts(parts);
+  return optimized;
 }
 
 /* =========================================================
@@ -1664,7 +1787,7 @@ export function createHouseModel(h, unitScale) {
       addMesh(g, new THREE.BoxGeometry(0.56, 0.56, 0.16), glowMat, sx, 1.72, d / 2 + 0.05, false);
     }
   }
-  return g;
+  return compactStaticGroup(g);
 }
 
 export function createVillageCenterModel() {
