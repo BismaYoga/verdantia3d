@@ -196,6 +196,8 @@
           <select id="inp-gfx"><option value="ultra">⚡ Turbo 60 FPS (Super Ringan)</option><option value="low">Hemat (HP)</option><option value="med" selected>Seimbang (60 FPS)</option><option value="high">Tinggi</option></select>
         </div>
       </div>
+      <label class="fld">🎵 Musik Latar Default (Bisa diganti kapan saja)</label>
+      <select id="inp-bgm"></select>
     </div>
     <div id="auth-form" style="display:none">
       <label class="fld">Username (3–16, huruf kecil/angka/_)</label>
@@ -254,6 +256,7 @@
 
   <div id="drawer" class="hud-box">
     <button class="btn btn-dark btn-sm" id="d-costume">👗 Kostum</button>
+    <button class="btn btn-dark btn-sm" id="d-music">🎵 Musik</button>
     <button class="btn btn-dark btn-sm" id="d-shop">🏪 Toko</button>
     <button class="btn btn-dark btn-sm" id="d-forge">🔨 Tempa</button>
     <button class="btn btn-dark btn-sm" id="d-mount">🐉 Mount</button>
@@ -390,6 +393,18 @@ const D = game.D;
 let pickedCloak = D.CLOAK_COLORS[0], authTab = 'play';
 $('inp-gfx').value = localStorage.getItem('verdantia3d_gfx_v1') || 'med';
 $('inp-gfx').onchange = (e) => game.setGfxPreset(e.target.value);
+
+const bgmSel = $('inp-bgm');
+if (bgmSel) {
+  game.BGM_CATALOG.forEach(t => {
+    const opt = document.createElement('option');
+    opt.value = t.id;
+    opt.textContent = `${t.name} — ${t.vibe}`;
+    bgmSel.appendChild(opt);
+  });
+  bgmSel.value = game.getBgmState().defaultBgm;
+  bgmSel.onchange = (e) => { game.setDefaultBgm(e.target.value); game.previewBgm(e.target.value); };
+}
 
 D.CLOAK_COLORS.forEach((c, i) => {
   const sw = document.createElement('div');
@@ -590,6 +605,7 @@ $('btn-bag').onclick = () => openModal('bag');
 $('btn-spells').onclick = () => openModal('spells');
 $('btn-pause').onclick = () => openModal('pause');
 $('d-costume').onclick = () => { $('drawer').style.display = 'none'; openModal('costume'); };
+$('d-music').onclick = () => { $('drawer').style.display = 'none'; openModal('music'); };
 $('d-shop').onclick = () => { $('drawer').style.display = 'none'; openModal('shop'); };
 $('d-forge').onclick = () => { $('drawer').style.display = 'none'; openModal('forge'); };
 $('d-mount').onclick = () => { $('drawer').style.display = 'none'; openModal('mount'); };
@@ -1182,33 +1198,113 @@ function openModal(name) {
     Object.values(D.ITEMS).forEach(it => { list.innerHTML += `<div class="item-card"><div class="name">${it.icon} ${it.name}</div><div class="sub">${D.itemStatText(it)}</div></div>`; });
     body.appendChild(list);
   }
+  else if (name === 'music') {
+    const bs = game.getBgmState();
+    $('m-title').textContent = '🎵 Pilihan Musik & BGM (12 Lagu)';
+    const topBox = document.createElement('div');
+    topBox.className = 'item-card';
+    topBox.style.marginBottom = '12px';
+    const curMeta = game.BGM_CATALOG.find(x => x.id === bs.current) || game.BGM_CATALOG[0];
+    const defMeta = game.BGM_CATALOG.find(x => x.id === bs.defaultBgm) || game.BGM_CATALOG[0];
+    topBox.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <div>
+          <div class="name" style="color:#5eead4;">Sedang Diputar: ${curMeta.name}</div>
+          <div class="sub">Musik Default: <strong>${defMeta.name}</strong> · Mode: <strong>${bs.mode === 'auto' ? '🔀 Otomatis (+Boss)' : '🔒 Kunci 1 Lagu'}</strong></div>
+        </div>
+        <div class="row">
+          <button class="btn btn-sm ${bs.mode === 'auto' ? 'btn-gold' : 'btn-dark'}" id="mu-auto">🔀 Mode Otomatis</button>
+          <button class="btn btn-dark btn-sm" id="mu-mute">${bs.muted ? '🔇 Unmute' : '🔊 Mute'}</button>
+        </div>
+      </div>
+      <label class="fld" style="margin-top:6px;">Volume Musik (${Math.round(bs.vol * 100)}%)</label>
+      <input type="range" id="mu-vol" min="0" max="1" step="0.05" value="${bs.vol}" />`;
+    body.appendChild(topBox);
+
+    $('mu-auto').onclick = () => { game.setBgmMode('auto'); toast('🔀 Mode Otomatis aktif (pakai Musik Default + ganti saat Boss)'); openModal('music'); };
+    $('mu-mute').onclick = () => { game.setMuted(!bs.muted); toast(!bs.muted ? '🔇 Suara Dimatikan' : '🔊 Suara Aktif'); openModal('music'); };
+    $('mu-vol').oninput = (e) => { game.setBgmVolume(parseFloat(e.target.value)); };
+
+    const renderGroup = (title, items) => {
+      const h = document.createElement('div');
+      h.style.cssText = 'font-weight:800;font-size:12.5px;color:#fde047;margin:10px 0 6px;';
+      h.textContent = title;
+      body.appendChild(h);
+      const list = document.createElement('div'); list.className = 'grid-list';
+      items.forEach(t => {
+        const isDef = bs.defaultBgm === t.id;
+        const isLocked = bs.mode === t.id;
+        const isPlaying = bs.current === t.id;
+        const card = document.createElement('div'); card.className = 'item-card';
+        if (isPlaying) card.style.borderColor = '#5eead4';
+        card.innerHTML = `<div class="name">${t.name}${isPlaying ? ' 🔊' : ''}</div><div class="sub">${t.vibe}</div>`;
+        const row = document.createElement('div'); row.className = 'row';
+        const bDef = document.createElement('button');
+        bDef.className = 'btn btn-sm ' + (isDef ? 'btn-gold' : 'btn-dark');
+        bDef.style.flex = '1';
+        bDef.textContent = isDef ? '⭐ Default' : 'Set Default';
+        bDef.onclick = () => {
+          game.setDefaultBgm(t.id);
+          game.setBgmMode('auto');
+          if ($('inp-bgm')) $('inp-bgm').value = t.id;
+          toast(`⭐ Default: ${t.name}`);
+          openModal('music');
+        };
+        const bPlay = document.createElement('button');
+        bPlay.className = 'btn btn-sm ' + (isLocked ? '' : 'btn-dark');
+        bPlay.style.flex = '1';
+        bPlay.textContent = isLocked ? '🔒 Diputar' : '▶️ Putar';
+        bPlay.onclick = () => {
+          game.setBgmMode(t.id);
+          toast(`🎵 Memutar terus: ${t.name}`);
+          openModal('music');
+        };
+        row.appendChild(bDef); row.appendChild(bPlay);
+        card.appendChild(row); list.appendChild(card);
+      });
+      body.appendChild(list);
+    };
+    renderGroup('⚡ Lagu Semangat, Ceria & Epik (Baru)', game.BGM_CATALOG.filter(t => t.group === 'energetic'));
+    renderGroup('🎼 Lagu Suasana, Boss & Klasik', game.BGM_CATALOG.filter(t => t.group === 'classic'));
+  }
   else if (name === 'pause') {
+    const bs = game.getBgmState();
     $('m-title').textContent = '⏸️ Pengaturan & Grafis';
+    const defOpts = game.BGM_CATALOG.map(t => `<option value="${t.id}">${t.name}</option>`).join('');
+    const modeOpts = `<option value="auto">🔀 Otomatis (Musik Default + Boss/Bioma)</option>` + defOpts;
     body.innerHTML = `
       <label class="fld">Kualitas Grafis (Smooth & Hemat RAM)</label>
       <select id="p-gfx"><option value="ultra">⚡ Turbo 60 FPS (Super Ringan · Auto-Scale)</option><option value="low">Hemat (HP Kentang · Auto-Scale)</option><option value="med">Seimbang (Direkomendasikan · 60 FPS)</option><option value="high">Tinggi (Detail & Bayangan)</option></select>
       <label class="fld">Zoom Kamera 3D</label>
       <input type="range" id="p-zoom" min="0.65" max="1.55" step="0.05" value="${localStorage.getItem('verdantia3d_zoom_v1') || 1}" />
-      <label class="fld">Musik Latar (BGM)</label>
-      <select id="p-bgm"><option value="auto">Otomatis per Bioma & Boss</option><option value="adventure">Adventure</option><option value="battle">Battle</option><option value="night">Night</option><option value="desert">Desert</option><option value="boss">Boss</option></select>
+      <label class="fld">⭐ Musik Default (Saat Jelajah Normal)</label>
+      <select id="p-defbgm">${defOpts}</select>
+      <label class="fld">🎵 Mode Pemutaran Musik (BGM)</label>
+      <select id="p-bgm">${modeOpts}</select>
+      <label class="fld">Volume Musik (${Math.round(bs.vol * 100)}%)</label>
+      <input type="range" id="p-vol" min="0" max="1" step="0.05" value="${bs.vol}" />
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
         <button class="btn" id="p-save">💾 Simpan</button>
+        <button class="btn btn-gold" id="p-music">🎵 Daftar 12 Lagu</button>
         <button class="btn btn-pwa" id="p-install" style="${isRunningStandalone() ? 'display:none' : ''}">📲 Download App (PWA)</button>
         <button class="btn btn-dark" id="p-layout">🎛️ Atur Tombol</button>
-        <button class="btn btn-dark" id="p-mute">🔊 Mute / Unmute</button>
+        <button class="btn btn-dark" id="p-mute">${bs.muted ? '🔇 Unmute' : '🔊 Mute'}</button>
         <a class="btn btn-dark" style="text-decoration:none" href="/game3d/refs/" target="_blank">🖼️ Referensi 3D</a>
         <a class="btn btn-gold" style="text-decoration:none" href="/game/">↩ Versi 2D</a>
       </div>`;
     $('p-gfx').value = localStorage.getItem('verdantia3d_gfx_v1') || 'med';
-    $('p-bgm').value = localStorage.getItem('verdantia3d_bgm_v1') || 'auto';
+    $('p-defbgm').value = bs.defaultBgm;
+    $('p-bgm').value = bs.mode;
     $('p-gfx').onchange = (e) => { game.setGfxPreset(e.target.value); toast('Grafis diperbarui!'); };
     $('p-zoom').oninput = (e) => game.setZoom(parseFloat(e.target.value));
-    $('p-bgm').onchange = (e) => game.setBgmMode(e.target.value);
+    $('p-defbgm').onchange = (e) => { game.setDefaultBgm(e.target.value); if ($('inp-bgm')) $('inp-bgm').value = e.target.value; toast('⭐ Musik Default diperbarui!'); };
+    $('p-bgm').onchange = (e) => { game.setBgmMode(e.target.value); toast('🎵 Musik diperbarui!'); };
+    $('p-vol').oninput = (e) => game.setBgmVolume(parseFloat(e.target.value));
     $('p-save').onclick = () => { game.saveProgress(true); toast('💾 Disimpan!'); };
+    $('p-music').onclick = () => openModal('music');
     $('p-install').onclick = () => triggerPwaInstall();
     $('p-layout').onclick = () => { closeAllModals(); toggleLayoutEditor(true); };
-    let muted = false;
-    $('p-mute').onclick = () => { muted = !muted; game.setMuted(muted); toast(muted ? '🔇 Mute' : '🔊 Suara Aktif'); };
+    $('p-mute').onclick = () => { const nxt = !game.getBgmState().muted; game.setMuted(nxt); toast(nxt ? '🔇 Mute' : '🔊 Suara Aktif'); openModal('pause'); };
   }
   else if (name === 'pwa_help') {
     $('m-title').textContent = '📲 Install Verdantia 3D (PWA)';

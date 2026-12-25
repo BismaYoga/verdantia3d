@@ -28,6 +28,8 @@ const CHUNK_TILES = 16;
 const SAVE_KEY = 'verdantia3d_save_v1';
 const TOKEN_KEY = 'verdantia3d_token_v1';
 const BGM_KEY = 'verdantia3d_bgm_v1';
+const DEFAULT_BGM_KEY = 'verdantia3d_defbgm_v1';
+const BGM_VOL_KEY = 'verdantia3d_bgmvol_v1';
 const ZOOM_KEY = 'verdantia3d_zoom_v1';
 const GFX_KEY = 'verdantia3d_gfx_v1';
 const LAYOUT_KEY = 'verdantia3d_layout_v1';
@@ -78,13 +80,21 @@ const bgmBase = () => (location.pathname.startsWith('/game3d') ? '/game3d/bgm/' 
 /* =========================================================
    REAL RECORDED CC0 AUDIO ENGINE + EPIC ORCHESTRAL MP3 BGM
    ========================================================= */
-const BGM_FILE_MAP = {
-  adventure: 'adventure.mp3',
-  battle:    'battle.mp3',
-  boss:      'boss.mp3',
-  desert:    'desert.mp3',
-  night:     'night.mp3',
-};
+const BGM_CATALOG = [
+  { id: 'heroic_quest',   file: 'heroic_quest.mp3',   name: '⚔️ Petualangan Semangat',   vibe: 'Upbeat & Heroik (Rekomendasi Default)', group: 'energetic' },
+  { id: 'overworld_jrpg', file: 'overworld_jrpg.mp3', name: '🌍 JRPG Overworld Klasik',  vibe: 'Ceria, Megah & Penuh Energi',           group: 'energetic' },
+  { id: 'festival_dance', file: 'festival_dance.mp3', name: '🎪 Festival Desa Ceria',    vibe: 'Rancak, Meriah & Ritmis',               group: 'energetic' },
+  { id: 'epic_rock',      file: 'epic_rock.mp3',      name: '🎸 JRPG Rock Epik',         vibe: 'Gitar Rock Kencang & Memacu Adrenalin', group: 'energetic' },
+  { id: 'hero_battle',    file: 'hero_battle.mp3',    name: '🔥 Semangat Tempur A',      vibe: 'Klasik JRPG Cepat & Heroik',            group: 'energetic' },
+  { id: 'fast_quest',     file: 'fast_quest.mp3',     name: '⚡ Aksi Cepat Fantasi',     vibe: 'Tempo Cepat & Penuh Aksi',              group: 'energetic' },
+  { id: 'choco_run',      file: 'choco_run.mp3',      name: '🏃 Lari Ceria Upbeat',      vibe: 'Ringan, Cepat & Bikin Semangat',        group: 'energetic' },
+  { id: 'battle',         file: 'battle.mp3',         name: '🛡️ Orkestra Pertempuran',  vibe: 'Orkestra Tempur Dramatis',              group: 'classic' },
+  { id: 'boss',           file: 'boss.mp3',           name: '👑 Boss Epik Orkestra',     vibe: 'Megah & Menegangkan (Boss Fight)',      group: 'classic' },
+  { id: 'desert',         file: 'desert.mp3',         name: '🏜️ Gurun Eksotis',         vibe: 'Nuansa Padang Pasir & Timur Tengah',    group: 'classic' },
+  { id: 'night',          file: 'night.mp3',          name: '🌌 Malam & Galaksi',        vibe: 'Misterius & Kosmik',                    group: 'classic' },
+  { id: 'adventure',      file: 'adventure.mp3',      name: '🍃 Santai / Melow',         vibe: 'Tenang & Santai (BGM Lama)',            group: 'classic' },
+];
+const BGM_FILE_MAP = Object.fromEntries(BGM_CATALOG.map(t => [t.id, t.file]));
 const SFX_MANIFEST = {
   sword1:    ['sword1.wav'],
   sword2:    ['sword2.wav'],
@@ -115,38 +125,43 @@ const SFX_MANIFEST = {
 class AudioEngine {
   constructor() {
     this.ctx = null; this.sfxGain = null;
-    this.track = 'adventure'; this.muted = false; this.unlocked = false;
+    this.track = 'heroic_quest'; this.muted = false; this.unlocked = false;
     this.buffers = new Map();
     this.loading = new Set();
     this.lastPlayed = new Map();
     this.preloaded = false;
     this.bgmAudios = new Map();
     this.activeBgm = null;
-    this.bgmTargetVol = 0.34;
+    this.bgmTargetVol = clamp(parseFloat(localStorage.getItem(BGM_VOL_KEY) || '0.38') || 0.38, 0, 1);
     this.canOgg = (() => {
       try { return !!document.createElement('audio').canPlayType('audio/ogg; codecs="vorbis"'); } catch (_) { return false; }
     })();
   }
   resolveBgmKey(name) {
     if (BGM_FILE_MAP[name]) return name;
-    if (!name) return 'adventure';
+    if (!name) return 'heroic_quest';
     const s = String(name).toLowerCase();
     if (s.includes('boss') || s.includes('dragon') || s.includes('omega') || s.includes('coloss')) return 'boss';
     if (s.includes('battle') || s.includes('combat')) return 'battle';
     if (s.includes('desert') || s.includes('volcan') || s.includes('sun')) return 'desert';
     if (s.includes('night') || s.includes('void') || s.includes('astral') || s.includes('galaxy') || s.includes('shadow')) return 'night';
-    return 'adventure';
+    return 'heroic_quest';
   }
   getOrCreateBgm(key) {
     let a = this.bgmAudios.get(key);
     if (!a) {
-      a = new Audio(bgmBase() + (BGM_FILE_MAP[key] || 'adventure.mp3'));
+      a = new Audio(bgmBase() + (BGM_FILE_MAP[key] || 'heroic_quest.mp3'));
       a.loop = true;
       a.preload = 'auto';
       a.volume = this.muted ? 0 : this.bgmTargetVol;
       this.bgmAudios.set(key, a);
     }
     return a;
+  }
+  setBgmVolume(v) {
+    this.bgmTargetVol = clamp(Number(v) || 0, 0, 1);
+    localStorage.setItem(BGM_VOL_KEY, String(this.bgmTargetVol));
+    if (this.activeBgm && !this.muted) this.activeBgm.volume = this.bgmTargetVol;
   }
   startActiveBgm() {
     if (!this.unlocked || this.muted) return;
@@ -249,6 +264,7 @@ export function startVerdantia3D(ui) {
   let authToken = localStorage.getItem(TOKEN_KEY) || '';
   let authUser = null;
   let bgmMode = localStorage.getItem(BGM_KEY) || 'auto';
+  let defaultBgm = BGM_FILE_MAP[localStorage.getItem(DEFAULT_BGM_KEY)] ? localStorage.getItem(DEFAULT_BGM_KEY) : 'heroic_quest';
   let viewZoom = clamp(parseFloat(localStorage.getItem(ZOOM_KEY) || '1') || 1, 0.65, 1.55);
   let gfxKey = GFX_PRESETS[localStorage.getItem(GFX_KEY)] ? localStorage.getItem(GFX_KEY) : 'med';
   let gfx = GFX_PRESETS[gfxKey];
@@ -327,7 +343,7 @@ export function startVerdantia3D(ui) {
     x: gs.x || 80.5 * TILE, y: gs.y || 82.6 * TILE, yaw: 0,
     hp: gs.hp || 160, maxHp: 160, stamina: 100, maxStamina: 100, oxygen: 100,
     atkCd: 0, dashCd: 0, dashTimer: 0, healCd: 0, skillCds: [0, 0, 0],
-    swingTimer: 0, skillAnimTimer: 0, combo: 0, comboReset: 0,
+    swingTimer: 0, skillAnimTimer: 0, combo: 0, comboReset: 0, celebrateTimer: 0,
     hurtTimer: 0, poisonTimer: 0, slowTimer: 0,
     shieldHp: 0, shieldTimer: 0, orbitTimer: 0, orbitTick: 0, walkPhase: 0, walking: false,
   };
@@ -1740,7 +1756,7 @@ export function startVerdantia3D(ui) {
 
     let needed = calcStats().xpNeed;
     while (gs.xp >= needed && gs.level < 9999) {
-      gs.xp -= needed; gs.level++; player.hp = calcStats().maxHp;
+      gs.xp -= needed; gs.level++; player.hp = calcStats().maxHp; player.celebrateTimer = 0.85;
       ui.toast(`⬆️ NAIK LEVEL ${gs.level}!`); spawnFxPillar(player.x, player.y, 2.2, '#fde047', 0.8);
       audio.playSfx('levelup', 0.62, 0.03); needed = calcStats().xpNeed;
     }
@@ -2739,7 +2755,7 @@ export function startVerdantia3D(ui) {
       fetch(`${apiBase()}/save`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
-        body: JSON.stringify({ displayName: gs.name, cloak: gs.cloak, save: gs, layout, bgm: bgmMode, zoom: viewZoom }),
+        body: JSON.stringify({ displayName: gs.name, cloak: gs.cloak, save: gs, layout, bgm: bgmMode, defaultBgm, zoom: viewZoom }),
       }).catch(() => {});
     }
   }
@@ -2755,6 +2771,7 @@ export function startVerdantia3D(ui) {
         if (d.user.save) { gs = normalizeSave(d.user.save); player.x = gs.x || 80.5 * TILE; player.y = gs.y || 82.6 * TILE; player.hp = gs.hp || calcStats().maxHp; resolveCollisions(player, PLAYER_R, false); }
         if (d.user.layout) { try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(d.user.layout)); } catch (_) {} }
         if (d.user.bgm) bgmMode = d.user.bgm;
+        if (d.user.defaultBgm && BGM_FILE_MAP[d.user.defaultBgm]) defaultBgm = d.user.defaultBgm;
         if (Number.isFinite(d.user.zoom)) viewZoom = clamp(d.user.zoom, 0.65, 1.55);
         rebuildHeroVisual();
         return authUser;
@@ -3541,7 +3558,7 @@ export function startVerdantia3D(ui) {
     else if (nearBoss) audio.setTrack(BOSS_BGM_MAP[nearBoss.type] || 'boss');
     else if (currentBiome === 'desert') audio.setTrack('desert');
     else if (currentBiome === 'galaxy' || currentBiome === 'astral' || currentBiome === 'dragon_palace') audio.setTrack('night');
-    else audio.setTrack('adventure');
+    else audio.setTrack(defaultBgm || 'heroic_quest');
   }
 
   function updateHeroAura(model, dt, lvl, weapon, cloakCol, skillTimer, skillCol, phaseOff = 0) {
@@ -3584,12 +3601,26 @@ export function startVerdantia3D(ui) {
     }
   }
 
-  function applyCharacterPose(m, rideY, isMoving, isSwimming, walkPhase, swingTimer, skillAnimTimer, skillPose, dt) {
+  function applyCharacterPose(m, rideY, isMoving, isSwimming, walkPhase, swingTimer, skillAnimTimer, skillPose, dt, extra = {}) {
     const wp = isMoving ? Math.sin(walkPhase) : 0;
+    const isDashing = (extra.dashTimer || 0) > 0;
+    const hurtT = extra.hurtTimer || 0;
+    const celebT = extra.celebrateTimer || 0;
+    const combo = extra.combo || 0;
+    const ph = extra.phaseOff || 0;
+    const tNow = globalTime + ph;
+
     // Reset default tilts cleanly
     m.body.rotation.x = 0; m.body.rotation.y = 0; m.body.rotation.z = 0;
     m.armL.rotation.z = 0; m.armR.rotation.z = 0;
-    if (m.head) m.head.rotation.x = 0;
+    m.armL.rotation.y = 0; m.armR.rotation.y = 0;
+    if (m.head) { m.head.rotation.x = 0; m.head.rotation.y = 0; m.head.rotation.z = 0; }
+
+    // Subtle living torso breathing animation!
+    if (m.torso) {
+      const br = Math.sin(tNow * (isMoving ? 6.5 : 2.6)) * (isMoving ? 0.032 : 0.022);
+      m.torso.scale.set(1 + br * 0.7, 1 + br, 1 + br * 0.7);
+    }
 
     if (skillAnimTimer > 0) {
       const p = Math.sin(clamp(skillAnimTimer / 0.48, 0, 1) * Math.PI);
@@ -3597,37 +3628,33 @@ export function startVerdantia3D(ui) {
       m.legL.rotation.x = rideY > 0 ? 0.35 : -0.25 * p;
       m.legR.rotation.x = rideY > 0 ? 0.35 : 0.25 * p;
       if (skillPose === 'sky') {
-        // Sky Summon (Meteor / Lightning / Pillar / Vortex): levitate + arms flung high & wide!
         m.body.position.y = rideY + 0.38 * p;
         m.body.rotation.x = -0.18 * p;
         m.armL.rotation.x = -2.75 * p; m.armR.rotation.x = -2.75 * p;
         m.armL.rotation.z = -0.55 * p; m.armR.rotation.z = 0.55 * p;
         if (m.head) m.head.rotation.x = -0.35 * p;
       } else if (skillPose === 'thrust') {
-        // Forward Energy Thrust (Beam / Fireball / Cone / Arcane): lean forward + thrust arms out!
         m.body.position.y = rideY + 0.08 * p;
         m.body.rotation.x = 0.28 * p;
         m.armL.rotation.x = -1.45 * p; m.armR.rotation.x = -1.68 * p;
         m.armL.rotation.z = 0.22 * p; m.armR.rotation.z = -0.22 * p;
       } else if (skillPose === 'dash') {
-        // Dash Slash (Shadow Step / Flame Stampede / Star Valkyrie): low forward lunge + sweeping blade!
         m.body.position.y = rideY + 0.05;
         m.body.rotation.x = 0.52 * p;
         m.armR.rotation.x = -2.1 + prog * 3.0;
         m.armL.rotation.x = 0.65 * p;
         m.armR.rotation.z = 0.45 * p;
       } else {
-        // Radiant Burst / Nova / Ultimate / Heal / Shield: rise up, spread arms wide & heroic spin!
         m.body.position.y = rideY + 0.48 * p;
         m.body.rotation.y = prog * Math.PI * 2;
         m.armL.rotation.x = -1.45 * p; m.armR.rotation.x = -1.45 * p;
         m.armL.rotation.z = -1.15 * p; m.armR.rotation.z = 1.15 * p;
       }
-      m.capePivot.rotation.x = 0.55 + p * 0.45;
+      m.capePivot.rotation.x = 0.42 + p * 0.45;
     } else if (isSwimming && rideY === 0) {
       // Freestyle 3D Swimming Animation!
-      const st = isMoving ? walkPhase * 1.15 : globalTime * 3.2;
-      m.body.position.y = -0.18 + Math.sin(globalTime * 3.8) * 0.07;
+      const st = isMoving ? walkPhase * 1.15 : tNow * 3.2;
+      m.body.position.y = -0.18 + Math.sin(tNow * 3.8) * 0.07;
       m.body.rotation.x = isMoving ? 1.12 : 0.62;
       m.body.rotation.z = isMoving ? Math.sin(st) * 0.22 : 0;
       if (m.head) m.head.rotation.x = isMoving ? -0.78 : -0.35;
@@ -3639,13 +3666,201 @@ export function startVerdantia3D(ui) {
       m.legL.rotation.x = kick;
       m.legR.rotation.x = -kick;
       m.capePivot.rotation.x = 0.08 + Math.sin(st) * 0.12;
+    } else if (isDashing) {
+      // Aerodynamic Dash Sprint Crouch!
+      m.body.position.y = rideY + 0.14;
+      m.body.rotation.x = 0.46;
+      m.legL.rotation.x = 0.72; m.legR.rotation.x = -0.58;
+      m.armL.rotation.x = 0.95; m.armR.rotation.x = 0.95;
+      m.armL.rotation.z = -0.38; m.armR.rotation.z = 0.38;
+      if (m.head) m.head.rotation.x = -0.34;
+      m.capePivot.rotation.x = 0.85;
+    } else if (celebT > 0) {
+      // Joyful Level-Up / Victory Hop!
+      const hop = Math.abs(Math.sin(celebT * Math.PI * 3.5));
+      m.body.position.y = rideY + hop * 0.55;
+      m.armL.rotation.x = -2.45; m.armR.rotation.x = -2.45;
+      m.armL.rotation.z = -0.42 - hop * 0.22; m.armR.rotation.z = 0.42 + hop * 0.22;
+      m.legL.rotation.x = -hop * 0.38; m.legR.rotation.x = hop * 0.38;
+      if (m.head) m.head.rotation.x = -0.2;
+      m.capePivot.rotation.x = 0.32 + hop * 0.35;
     } else {
-      m.body.position.y = rideY + (isMoving ? Math.abs(wp) * 0.09 : Math.sin(globalTime * 2.6 + walkPhase * 0.1) * 0.03);
-      m.legL.rotation.x = rideY > 0 ? 0.35 : wp * 0.62;
-      m.legR.rotation.x = rideY > 0 ? 0.35 : -wp * 0.62;
-      m.armL.rotation.x = -wp * 0.45;
-      m.armR.rotation.x = swingTimer > 0 ? -1.55 + (0.26 - swingTimer) * 8.2 : wp * 0.45;
-      m.capePivot.rotation.x = 0.18 + Math.abs(wp) * 0.26 + Math.sin(globalTime * 3) * 0.04;
+      m.body.position.y = rideY + (isMoving ? Math.abs(wp) * 0.105 : Math.sin(tNow * 2.6) * 0.035);
+      // Forward sprint lean & playful stride roll when moving
+      m.body.rotation.x = isMoving ? 0.11 : 0;
+      m.body.rotation.z = isMoving ? wp * 0.055 : Math.sin(tNow * 1.6) * 0.018;
+      m.legL.rotation.x = rideY > 0 ? 0.35 : wp * 0.68;
+      m.legR.rotation.x = rideY > 0 ? 0.35 : -wp * 0.68;
+      // Shield-guard subtle poise on left arm & idle gentle arm sway
+      m.armL.rotation.x = isMoving ? (-wp * 0.48 - 0.12) : (-0.18 + Math.sin(tNow * 2.2) * 0.06);
+      m.armL.rotation.z = isMoving ? -0.06 : -0.1;
+
+      // 3-Hit Distinct Combo Melee Choreography!
+      if (swingTimer > 0) {
+        const prog = clamp(1 - swingTimer / 0.26, 0, 1);
+        const arc = Math.sin(prog * Math.PI);
+        if (combo === 1) {
+          // Hit 2: Backhand sweeping slash + torso twist!
+          m.body.rotation.y = (0.5 - prog) * 0.85;
+          m.armR.rotation.x = -1.35 + prog * 2.05;
+          m.armR.rotation.z = 0.72 - prog * 1.15;
+          m.armL.rotation.x = -0.65 * arc;
+        } else if (combo === 2) {
+          // Hit 3: Heroic jump-overhead heavy cleave!
+          m.body.position.y += arc * 0.26;
+          m.body.rotation.x = -0.22 + prog * 0.52;
+          m.armR.rotation.x = -2.75 + prog * 3.55;
+          m.armR.rotation.z = 0.18;
+          m.armL.rotation.x = -0.95 * arc;
+        } else {
+          // Hit 1: Crisp right-to-left heroic slash!
+          m.body.rotation.y = (prog - 0.5) * 0.75;
+          m.armR.rotation.x = -1.85 + prog * 2.65;
+          m.armR.rotation.z = -0.45 + prog * 0.9;
+        }
+      } else {
+        m.armR.rotation.x = isMoving ? (wp * 0.48 - 0.08) : (-0.12 - Math.sin(tNow * 2.2) * 0.06);
+        m.armR.rotation.z = isMoving ? 0.06 : 0.1;
+      }
+
+      // Hero hit recoil flinch + shield raise!
+      if (hurtT > 0) {
+        const fl = Math.sin(clamp(hurtT / 0.25, 0, 1) * Math.PI);
+        m.body.rotation.x -= fl * 0.34;
+        m.armL.rotation.x = -1.15 * fl;
+        if (m.head) m.head.rotation.x = -0.25 * fl;
+      } else if (m.head && !isMoving && swingTimer <= 0) {
+        // Alive idle head glance & gentle nod!
+        m.head.rotation.y = Math.sin(tNow * 0.95) * 0.16;
+        m.head.rotation.x = Math.sin(tNow * 1.7) * 0.04;
+      }
+      m.capePivot.rotation.x = 0.14 + Math.abs(wp) * 0.26 + Math.sin(tNow * 3.1) * 0.04;
+    }
+
+    // === REALISTIC WING, CAPE, SCARF, HALO, HAT, SKIRT & WINGED-SHOE ANIMATIONS! ===
+    const ca = m.capeAnim;
+    if (ca) {
+      const intense = (skillAnimTimer > 0 || isDashing || celebT > 0) ? 1 : 0;
+      const moveFactor = isDashing ? 1.85 : intense ? 1.55 : isMoving ? 1.0 : 0.38;
+      if (ca.style === 'angel_wings' && ca.wingL && ca.wingR) {
+        // Majestic dual-joint feathered angel wing flap (root + trailing primary feather tip!)
+        const freq = isDashing ? 11.5 : intense ? 9.5 : isMoving ? 6.2 : 2.7;
+        const amp = isDashing ? 0.56 : intense ? 0.62 : isMoving ? 0.42 : 0.22;
+        const flap = Math.sin(tNow * freq) * amp;
+        const tipLag = Math.sin(tNow * freq - 0.72) * (amp * 0.68);
+        const sweepBack = isDashing ? 0.45 : isMoving ? 0.22 : 0.08;
+        ca.wingL.rotation.y = 0.28 + sweepBack + flap;
+        ca.wingR.rotation.y = -(0.28 + sweepBack + flap);
+        ca.wingL.rotation.z = flap * 0.36;
+        ca.wingR.rotation.z = -flap * 0.36;
+        if (ca.tipL && ca.tipR) {
+          ca.tipL.rotation.y = tipLag * 0.85;
+          ca.tipR.rotation.y = -tipLag * 0.85;
+          ca.tipL.rotation.z = tipLag * 0.42;
+          ca.tipR.rotation.z = -tipLag * 0.42;
+        }
+        m.capePivot.rotation.x = isDashing ? 0.22 : 0.04;
+      } else if (ca.style === 'dragon_wings' && ca.wingL && ca.wingR) {
+        // Powerful leathery dragon wingbeats with wrist-claw fold/unfold follow-through!
+        const freq = isDashing ? 10.5 : intense ? 8.8 : isMoving ? 5.6 : 2.4;
+        const amp = isDashing ? 0.58 : intense ? 0.68 : isMoving ? 0.46 : 0.24;
+        const flap = Math.sin(tNow * freq) * amp;
+        const tipLag = Math.sin(tNow * freq - 0.8) * (amp * 0.72);
+        const flare = (swingTimer > 0 || intense) ? 0.26 : 0;
+        ca.wingL.rotation.y = 0.24 + flare + flap;
+        ca.wingR.rotation.y = -(0.24 + flare + flap);
+        ca.wingL.rotation.z = -0.06 + flap * 0.44;
+        ca.wingR.rotation.z = 0.06 - flap * 0.44;
+        if (ca.tipL && ca.tipR) {
+          ca.tipL.rotation.y = tipLag * 0.9;
+          ca.tipR.rotation.y = -tipLag * 0.9;
+          ca.tipL.rotation.z = tipLag * 0.36;
+          ca.tipR.rotation.z = -tipLag * 0.36;
+        }
+        m.capePivot.rotation.x = isDashing ? 0.2 : 0.04;
+      } else if (ca.style === 'fairy_wings' && ca.wingL && ca.wingR) {
+        // Rapid luminous butterfly/fairy flutter!
+        const freq = isDashing ? 22 : intense ? 19 : isMoving ? 15 : 8.5;
+        const amp = isDashing ? 0.65 : intense ? 0.72 : isMoving ? 0.52 : 0.32;
+        const flutter = Math.sin(tNow * freq) * amp;
+        ca.wingL.rotation.y = 0.38 + flutter;
+        ca.wingR.rotation.y = -(0.38 + flutter);
+        ca.wingL.rotation.z = flutter * 0.22;
+        ca.wingR.rotation.z = -flutter * 0.22;
+        m.capePivot.rotation.x = 0.05;
+      } else if (ca.style === 'halo_ring' && ca.haloRing) {
+        // Rotating divine back halo ring + counter-rotating inner rune + pulsing orbs!
+        const spin = (intense ? 3.4 : isMoving ? 1.45 : 0.75) * dt;
+        ca.haloRing.rotation.z += spin;
+        ca.haloRing.position.y = -0.02 + Math.sin(tNow * 3.2) * 0.07;
+        if (ca.haloInner) ca.haloInner.rotation.z -= spin * 1.65;
+        if (ca.haloOrbs) {
+          for (let i = 0; i < ca.haloOrbs.length; i++) {
+            ca.haloOrbs[i].rotation.y += dt * 3.5;
+            ca.haloOrbs[i].scale.setScalar(0.88 + Math.sin(tNow * 5 + i) * 0.2);
+          }
+        }
+        m.capePivot.rotation.x = 0;
+      } else if (ca.style === 'scarf' && ca.scarfL && ca.scarfR) {
+        // Flowing asynchronous twin silk scarf tails!
+        const wSpd = isDashing ? 16 : isMoving ? 10 : 3.6;
+        const lift = isDashing ? 0.95 : isMoving ? 0.52 : 0.14;
+        ca.scarfL.upper.rotation.x = lift + Math.sin(tNow * wSpd) * 0.16 * moveFactor;
+        ca.scarfL.lower.rotation.x = 0.14 + Math.sin(tNow * wSpd - 0.9) * 0.26 * moveFactor;
+        ca.scarfL.upper.rotation.z = -0.08 + Math.cos(tNow * wSpd * 0.7) * 0.1;
+        ca.scarfR.upper.rotation.x = lift + 0.08 + Math.sin(tNow * wSpd + 1.3) * 0.16 * moveFactor;
+        ca.scarfR.lower.rotation.x = 0.18 + Math.sin(tNow * wSpd + 0.4) * 0.26 * moveFactor;
+        ca.scarfR.upper.rotation.z = 0.08 + Math.cos(tNow * wSpd * 0.7 + 1.1) * 0.1;
+        m.capePivot.rotation.x = 0.06;
+      } else if (ca.capeUpper && ca.capeLower) {
+        // 2-Segment Articulated Flowing Cape Cloth Physics!
+        const wSpd = isDashing ? 14 : isMoving ? 9.5 : 3.2;
+        const lift = isDashing ? 0.78 : isMoving ? 0.34 : 0.08;
+        ca.capeUpper.rotation.x = lift + Math.sin(tNow * wSpd) * 0.08 * moveFactor;
+        ca.capeLower.rotation.x = 0.12 + Math.sin(tNow * wSpd - 0.85) * 0.18 * moveFactor;
+        ca.capeLower.rotation.z = Math.cos(tNow * wSpd * 0.6) * 0.05 * moveFactor;
+      }
+    }
+
+    // Animated Hats & Headwear!
+    const ha = m.hatAnim;
+    if (ha) {
+      if (ha.halo) {
+        ha.halo.position.y = 0.66 + Math.sin(tNow * 3.4) * 0.055;
+        ha.halo.rotation.y += dt * (skillAnimTimer > 0 ? 4.5 : 1.4);
+      }
+      if (ha.earL && ha.earR) {
+        const twitch = Math.sin(tNow * (isMoving ? 11 : 2.8)) * (isMoving ? 0.16 : 0.06);
+        const earTwitchR = Math.pow(Math.max(0, Math.sin(tNow * 1.9)), 12) * 0.28;
+        ha.earL.rotation.z = twitch;
+        ha.earR.rotation.z = -twitch - earTwitchR;
+        ha.earL.rotation.x = isMoving ? -0.14 : 0;
+        ha.earR.rotation.x = isMoving ? -0.14 : 0;
+      }
+      if (ha.feather) {
+        ha.feather.rotation.x = (isDashing ? -0.35 : isMoving ? -0.15 : 0) + Math.sin(tNow * (isMoving ? 10 : 3.5)) * 0.12;
+      }
+      if (ha.pom) {
+        ha.pom.position.y = 0.54 + Math.abs(wp) * 0.06 + Math.sin(tNow * 4) * 0.015;
+      }
+      if (ha.gem) {
+        const gp = 1 + Math.sin(tNow * 4.5) * 0.12;
+        ha.gem.scale.setScalar(gp);
+      }
+    }
+    if (m.bandTail) {
+      m.bandTail.rotation.x = -1.1 - (isDashing ? 0.45 : isMoving ? 0.25 : 0) + Math.sin(tNow * (isMoving ? 12 : 4)) * 0.18;
+    }
+    // Animated Winged Boots mini-wings!
+    if (m.shoeWingL && m.shoeWingR) {
+      const sf = Math.sin(tNow * (isDashing ? 24 : isMoving ? 16 : 6)) * (isDashing ? 0.6 : isMoving ? 0.42 : 0.16);
+      m.shoeWingL.rotation.y = sf;
+      m.shoeWingR.rotation.y = -sf;
+    }
+    // Animated Sarong / Robe Skirt Cloth Sway!
+    if (m.skirtPivot) {
+      m.skirtPivot.rotation.z = isMoving ? wp * 0.14 : Math.sin(tNow * 2.4) * 0.03;
+      m.skirtPivot.rotation.x = isDashing ? 0.28 : isMoving ? Math.abs(wp) * 0.12 : 0;
     }
   }
 
@@ -3658,7 +3873,10 @@ export function startVerdantia3D(ui) {
       const rideY = activeMountVisual ? 1.15 : 0;
       heroModel.root.position.set(toX3(player.x), heroBaseH + (activeMountVisual ? Math.sin(globalTime * 4) * 0.16 + 0.42 : 0), toZ3(player.y));
       heroModel.root.rotation.y = player.yaw;
-      applyCharacterPose(heroModel, rideY, player.walking, !!player.swimming, player.walkPhase, player.swingTimer, player.skillAnimTimer, player.skillPose, dt);
+      if (player.celebrateTimer > 0) player.celebrateTimer = Math.max(0, player.celebrateTimer - dt);
+      applyCharacterPose(heroModel, rideY, player.walking, !!player.swimming, player.walkPhase, player.swingTimer, player.skillAnimTimer, player.skillPose, dt, {
+        dashTimer: player.dashTimer, hurtTimer: player.hurtTimer, combo: player.combo, celebrateTimer: player.celebrateTimer, phaseOff: 0,
+      });
       updateHeroAura(heroModel, dt, gs.level || 1, getItem(gs.weaponId, gs.customItems), gs.cloak, player.skillAnimTimer, player.skillColor, 0);
       if (orbitBladesMesh && orbitBladesMesh.visible) orbitBladesMesh.rotation.y += dt * 4.5;
       if (activeMountVisual) {
@@ -3813,7 +4031,9 @@ export function startVerdantia3D(ui) {
       }
       const pTile = world.getTile(Math.floor(pr.curX / TILE), Math.floor(pr.curY / TILE));
       const peerSwim = world.isWaterTile(pTile) && !pr.mountVisual;
-      applyCharacterPose(m, rideY, isMoving, peerSwim, pr.walkPhase, pr.swingTimer, pr.skillAnimTimer, pr.skillPose, dt);
+      applyCharacterPose(m, rideY, isMoving, peerSwim, pr.walkPhase, pr.swingTimer, pr.skillAnimTimer, pr.skillPose, dt, {
+        phaseOff: (pr.data.id || 1) * 1.37,
+      });
       updateHeroAura(m, dt, d.lvl || 1, getItem(pr.weaponId), d.color, pr.skillAnimTimer, pr.skillColor, pr.walkPhase * 0.5);
       if (pr.mountVisual) {
         if (pr.mountVisual.wingL) { const fl = Math.sin(globalTime * 7.5) * 0.52; pr.mountVisual.wingL.rotation.z = fl; pr.mountVisual.wingR.rotation.z = -fl; }
@@ -3825,7 +4045,19 @@ export function startVerdantia3D(ui) {
     for (const sv of shrineVisuals) if (sv.visual.group.visible) { sv.visual.crystal.rotation.y += dt * 1.2; sv.visual.ring.rotation.z += dt * 0.8; }
     for (const av of altarVisuals) if (av.visual.group.visible) { av.visual.orb.rotation.y += dt * 1.8; }
     for (const cv of campVisuals) if (cv.visual.group.visible) { cv.visual.flame.scale.setScalar(0.9 + Math.sin(globalTime * 14 + cv.data.x) * 0.14); }
-    for (const nv of npcVisuals) if (nv.visual.root.visible) { nv.visual.marker.rotation.y += dt * 2.2; }
+    for (const nv of npcVisuals) if (nv.visual.root.visible) {
+      const v = nv.visual;
+      v.marker.rotation.y += dt * 2.2;
+      v.marker.position.y = 2.08 + Math.sin(globalTime * 3.5 + nv.data.x) * 0.08;
+      if (v.body) v.body.position.y = Math.sin(globalTime * 2.4 + nv.data.x) * 0.03;
+      if (v.head) v.head.rotation.y = Math.sin(globalTime * 1.1 + nv.data.x) * 0.28;
+      if (v.armR) {
+        if (v.id === 'smith') v.armR.rotation.x = -0.65 + Math.abs(Math.sin(globalTime * 5.2)) * -0.95;
+        else if (v.id === 'elder') v.armR.rotation.x = -0.25 + Math.sin(globalTime * 2.0) * 0.14;
+        else v.armR.rotation.x = Math.sin(globalTime * 2.5 + nv.data.y) * 0.15;
+      }
+      if (v.capeAnim && v.capeAnim.capeLower) v.capeAnim.capeLower.rotation.x = 0.08 + Math.sin(globalTime * 2.8 + nv.data.x) * 0.08;
+    }
     for (const ch of loadedChunks.values()) for (const mp of ch.animatedProps) if (mp.userData.ring) mp.userData.ring.rotation.y += dt * 0.8;
 
     // Animate chopping shake on hit trees/rocks
@@ -3933,7 +4165,24 @@ export function startVerdantia3D(ui) {
     setJoy: (active, dx, dy) => { joy.active = active; joy.dx = dx; joy.dy = dy; },
     doAttack, doDash, doPotion, doInteract, castSkillSlot, setSkillAim, releaseSkillAim, clearSkillAim, summonAlly, toggleBuildMode,
     setBuildType: (t) => { buildType = t; },
-    setBgmMode: (m) => { bgmMode = m; localStorage.setItem(BGM_KEY, m); },
+    BGM_CATALOG,
+    getBgmState: () => ({ mode: bgmMode, defaultBgm, vol: audio.bgmTargetVol, muted: audio.muted, current: audio.track }),
+    setBgmMode: (m) => {
+      bgmMode = m; localStorage.setItem(BGM_KEY, m);
+      audio.unlock();
+      if (m === 'auto') audio.setTrack(defaultBgm || 'heroic_quest');
+      else audio.setTrack(m);
+      saveProgress(!!authToken);
+    },
+    setDefaultBgm: (id) => {
+      if (!BGM_FILE_MAP[id]) return;
+      defaultBgm = id; localStorage.setItem(DEFAULT_BGM_KEY, id);
+      audio.unlock();
+      if (bgmMode === 'auto') audio.setTrack(id);
+      saveProgress(!!authToken);
+    },
+    setBgmVolume: (v) => { audio.unlock(); audio.setBgmVolume(v); },
+    previewBgm: (id) => { audio.unlock(); audio.setTrack(id); },
     setZoom: (z) => { viewZoom = clamp(z, 0.65, 1.55); localStorage.setItem(ZOOM_KEY, String(viewZoom)); },
     setMuted: (m) => audio.setMuted(m),
     equipItem: (id) => {

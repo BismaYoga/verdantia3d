@@ -564,76 +564,82 @@ export function createShieldMesh(color = '#a16207', id = '') {
    ========================================================= */
 export function createHatMesh(cos) {
   const g = new THREE.Group();
-  if (!cos) return g;
+  const anim = { style: cos?.style || null, halo: null, earL: null, earR: null, feather: null, gem: null, pom: null };
+  if (!cos) return { group: g, anim };
   const st = cos.style || 'adventurer';
   const m1 = stdMat(cos.color || '#16a34a');
-  const m2 = stdMat(cos.accent || '#facc15', { emissive: cos.accent || '#facc15', emInt: 0.35 });
+  const m2 = stdMat(cos.accent || '#facc15', { emissive: cos.accent || '#facc15', emInt: 0.38 });
   if (st === 'crown') {
     addMesh(g, getGeo('ch_crb', () => new THREE.CylinderGeometry(0.32, 0.3, 0.16, 10)), m2, 0, 0.38, 0);
     for (let i = 0; i < 5; i++) {
       const a = (i / 5) * Math.PI * 2;
       addMesh(g, getGeo('ch_crp', () => new THREE.ConeGeometry(0.075, 0.22, 4)), m2, Math.cos(a) * 0.28, 0.54, Math.sin(a) * 0.28);
     }
-    addMesh(g, getGeo('ch_crg', () => new THREE.OctahedronGeometry(0.075, 0)), stdMat(cos.color, { emissive: cos.color, emInt: 0.9 }), 0, 0.44, 0.32, false);
+    anim.gem = addMesh(g, getGeo('ch_crg', () => new THREE.OctahedronGeometry(0.08, 0)), stdMat(cos.color, { emissive: cos.color, emInt: 1.0 }), 0, 0.44, 0.32, false);
   } else if (st === 'udeng') {
-    // Traditional Balinese Udeng / Desert Turban headband with folded front peak!
     addMesh(g, getGeo('ch_udr', () => new THREE.TorusGeometry(0.37, 0.09, 6, 16)), m1, 0, 0.22, 0).rotation.x = Math.PI / 2;
-    addMesh(g, getGeo('ch_udp', () => new THREE.ConeGeometry(0.14, 0.34, 4)), m2, 0.12, 0.44, 0.28).rotation.z = -0.35;
+    anim.feather = addMesh(g, getGeo('ch_udp', () => new THREE.ConeGeometry(0.14, 0.34, 4)), m2, 0.12, 0.44, 0.28);
+    anim.feather.rotation.z = -0.35;
     addMesh(g, getGeo('ch_udk', () => new THREE.SphereGeometry(0.1, 8, 6)), m2, 0, 0.26, 0.38);
   } else if (st === 'kabuto') {
-    // Japanese Samurai Kabuto helmet with golden crescent maedate!
     addMesh(g, getGeo('ch_kbd', () => new THREE.SphereGeometry(0.41, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.56)), m1, 0, 0.08, 0);
     addMesh(g, getGeo('ch_kbs', () => new THREE.CylinderGeometry(0.44, 0.52, 0.2, 10, 1, true, Math.PI * 0.65, Math.PI * 1.7)), m1, 0, 0.02, -0.04);
-    for (const sx of [-1, 1]) addMesh(g, getGeo('ch_kbh', () => new THREE.ConeGeometry(0.06, 0.42, 4)), m2, sx * 0.16, 0.52, 0.32).rotation.z = sx * -0.55;
+    for (const sx of [-1, 1]) addMesh(g, getGeo('ch_kbh', () => new THREE.ConeGeometry(0.06, 0.44, 4)), m2, sx * 0.16, 0.52, 0.32).rotation.z = sx * -0.55;
   } else if (st === 'wizard') {
-    // Tall Pointed Mage Hat with wide brim & glowing ribbon!
     addMesh(g, getGeo('ch_wzb', () => new THREE.CylinderGeometry(0.62, 0.65, 0.06, 14)), m1, 0, 0.28, 0);
-    addMesh(g, getGeo('ch_wzc', () => new THREE.ConeGeometry(0.36, 0.88, 10)), m1, 0, 0.72, -0.06).rotation.x = -0.18;
+    const tip = new THREE.Group(); tip.position.set(0, 0.32, 0);
+    addMesh(tip, getGeo('ch_wzc', () => new THREE.ConeGeometry(0.36, 0.88, 10)), m1, 0, 0.4, -0.06).rotation.x = -0.18;
+    g.add(tip); anim.feather = tip;
     addMesh(g, getGeo('ch_wzr', () => new THREE.TorusGeometry(0.35, 0.045, 6, 14)), m2, 0, 0.33, 0).rotation.x = Math.PI / 2;
   } else if (st === 'horns') {
-    // Fierce Curved Dragon / Demon / Boss Horns!
     for (const sx of [-1, 1]) {
-      const h1 = addMesh(g, getGeo('ch_hrn', () => new THREE.ConeGeometry(0.095, 0.54, 7)), m2, sx * 0.26, 0.46, 0.02);
+      const h1 = addMesh(g, getGeo('ch_hrn', () => new THREE.ConeGeometry(0.095, 0.56, 7)), m2, sx * 0.26, 0.46, 0.02);
       h1.rotation.set(-0.25, 0, sx * -0.52);
     }
-    addMesh(g, getGeo('ch_hrc', () => new THREE.OctahedronGeometry(0.11, 0)), m2, 0, 0.36, 0.34, false);
+    anim.gem = addMesh(g, getGeo('ch_hrc', () => new THREE.OctahedronGeometry(0.11, 0)), m2, 0, 0.36, 0.34, false);
   } else if (st === 'halo') {
-    // Floating Radiant Seraph / Galaxy Halo Ring!
-    const hl = addMesh(g, getGeo('ch_hlo', () => new THREE.TorusGeometry(0.38, 0.048, 6, 20)), stdMat(cos.accent || '#fde047', { emissive: cos.accent || '#fde047', emInt: 1.5 }), 0, 0.64, 0, false);
+    const hlGrp = new THREE.Group(); hlGrp.position.set(0, 0.66, 0);
+    const hl = addMesh(hlGrp, getGeo('ch_hlo', () => new THREE.TorusGeometry(0.38, 0.05, 6, 20)), stdMat(cos.accent || '#fde047', { emissive: cos.accent || '#fde047', emInt: 1.5 }), 0, 0, 0, false);
     hl.rotation.x = Math.PI / 2;
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      addMesh(hlGrp, getGeo('ch_hsp', () => new THREE.OctahedronGeometry(0.055, 0)), m2, Math.cos(a) * 0.45, 0, Math.sin(a) * 0.45, false);
+    }
+    g.add(hlGrp); anim.halo = hlGrp;
   } else if (st === 'pirate') {
-    // Captain Tricorne Pirate Hat with skull/gold emblem!
     addMesh(g, getGeo('ch_prb', () => new THREE.CylinderGeometry(0.54, 0.58, 0.1, 3)), m1, 0, 0.32, 0);
     addMesh(g, getGeo('ch_prc', () => new THREE.CylinderGeometry(0.32, 0.36, 0.28, 10)), m1, 0, 0.44, 0);
-    addMesh(g, getGeo('ch_pre', () => new THREE.OctahedronGeometry(0.09, 0)), m2, 0, 0.42, 0.36, false);
+    anim.gem = addMesh(g, getGeo('ch_pre', () => new THREE.OctahedronGeometry(0.09, 0)), m2, 0, 0.42, 0.36, false);
+    anim.feather = addMesh(g, getGeo('ch_adf', () => new THREE.ConeGeometry(0.06, 0.38, 5)), m2, 0.34, 0.52, -0.06, false);
+    anim.feather.rotation.z = -0.5;
   } else if (st === 'kitsune') {
-    // Cute Glowing Nine-Tail Kitsune Fox Ears!
+    // Articulated cute twitching fox ears!
     for (const sx of [-1, 1]) {
-      const e = addMesh(g, getGeo('ch_kte', () => new THREE.ConeGeometry(0.13, 0.42, 5)), m1, sx * 0.24, 0.46, 0.06);
-      e.rotation.z = sx * -0.22;
-      const ei = addMesh(g, getGeo('ch_kti', () => new THREE.ConeGeometry(0.075, 0.28, 5)), m2, sx * 0.24, 0.44, 0.12);
-      ei.rotation.z = sx * -0.22;
+      const eg = new THREE.Group(); eg.position.set(sx * 0.22, 0.3, 0.06);
+      const e = addMesh(eg, getGeo('ch_kte', () => new THREE.ConeGeometry(0.13, 0.44, 5)), m1, 0, 0.18, 0);
+      e.rotation.z = sx * -0.2;
+      const ei = addMesh(eg, getGeo('ch_kti', () => new THREE.ConeGeometry(0.075, 0.3, 5)), m2, 0, 0.16, 0.06);
+      ei.rotation.z = sx * -0.2;
+      g.add(eg);
+      if (sx < 0) anim.earL = eg; else anim.earR = eg;
     }
   } else if (st === 'helmet') {
-    // Knight / Cosmic / Miner Helmet with glowing visor/lamp!
     addMesh(g, getGeo('ch_hmd', () => new THREE.SphereGeometry(0.42, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.62)), m1, 0, 0.08, 0);
-    addMesh(g, getGeo('ch_hmv', () => new THREE.BoxGeometry(0.46, 0.13, 0.14)), m2, 0, 0.18, 0.36, false);
+    anim.gem = addMesh(g, getGeo('ch_hmv', () => new THREE.BoxGeometry(0.46, 0.13, 0.14)), m2, 0, 0.18, 0.36, false);
   } else if (st === 'beanie') {
-    // Cozy Fur/Snow Knit Beanie with pom-pom!
     addMesh(g, getGeo('ch_bnb', () => new THREE.SphereGeometry(0.4, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55)), m1, 0, 0.1, 0);
     addMesh(g, getGeo('ch_bnr', () => new THREE.TorusGeometry(0.39, 0.075, 6, 16)), m2, 0, 0.14, 0).rotation.x = Math.PI / 2;
-    addMesh(g, getGeo('ch_bnp', () => new THREE.SphereGeometry(0.12, 8, 6)), m2, 0, 0.54, -0.02);
+    anim.pom = addMesh(g, getGeo('ch_bnp', () => new THREE.SphereGeometry(0.125, 8, 6)), m2, 0, 0.54, -0.02);
   } else if (st === 'tiara') {
-    // Elegant Crystal / Lotus / Ocean Tiara Diadem!
     addMesh(g, getGeo('ch_tbd', () => new THREE.TorusGeometry(0.36, 0.036, 6, 16, Math.PI)), m2, 0, 0.26, 0).rotation.set(Math.PI / 2, 0, 0);
-    addMesh(g, getGeo('ch_tgm', () => new THREE.OctahedronGeometry(0.12, 0)), m2, 0, 0.4, 0.35, false);
+    anim.gem = addMesh(g, getGeo('ch_tgm', () => new THREE.OctahedronGeometry(0.12, 0)), m2, 0, 0.4, 0.35, false);
   } else {
-    // Classic Adventurer Hat with brim & feather!
     addMesh(g, getGeo('ch_adb', () => new THREE.CylinderGeometry(0.56, 0.58, 0.06, 14)), m1, 0, 0.28, 0);
     addMesh(g, getGeo('ch_adc', () => new THREE.CylinderGeometry(0.28, 0.35, 0.32, 12)), m1, 0, 0.44, 0);
-    addMesh(g, getGeo('ch_adf', () => new THREE.ConeGeometry(0.06, 0.38, 5)), m2, 0.32, 0.54, 0.06).rotation.z = -0.45;
+    anim.feather = addMesh(g, getGeo('ch_adf', () => new THREE.ConeGeometry(0.06, 0.38, 5)), m2, 0.32, 0.54, 0.06, false);
+    anim.feather.rotation.z = -0.45;
   }
-  return g;
+  return { group: g, anim };
 }
 
 export function createCapeMesh(cos, fallbackCol) {
@@ -643,43 +649,186 @@ export function createCapeMesh(cos, fallbackCol) {
   const acc = (cos && cos.accent) || '#fde047';
   const m1 = stdMat(col, { side: THREE.DoubleSide });
   const m2 = stdMat(acc, { emissive: acc, emInt: 0.45, side: THREE.DoubleSide });
+  const anim = {
+    style: st,
+    wingL: null, wingR: null, tipL: null, tipR: null,
+    capeUpper: null, capeLower: null, scarfL: null, scarfR: null,
+    haloRing: null, haloInner: null, haloOrbs: null,
+  };
 
   if (st === 'angel_wings') {
-    const wGeo = makeExtrudeBlade('cp_ang', [[0, 0], [0.45, 0.58], [1.18, 0.55], [1.05, 0.08], [0.78, -0.35], [0.22, -0.48], [0, -0.18]], 0.045);
-    const wl = addMesh(g, wGeo, stdMat('#ffffff', { emissive: acc, emInt: 0.4 }), -0.14, 0.02, -0.08, false);
-    wl.rotation.set(0.1, Math.PI + 0.35, 0);
-    const wr = addMesh(g, wGeo, stdMat('#ffffff', { emissive: acc, emInt: 0.4 }), 0.14, 0.02, -0.08, false);
-    wr.rotation.set(0.1, -0.35, 0);
+    // SCULPTED REALISTIC FEATHERED ANGEL WINGS (multi-feather fan + articulated inner/outer wing joints!)
+    const fWhite = stdMat('#f8fafc', { emissive: acc, emInt: 0.22, side: THREE.DoubleSide });
+    const fGold = stdMat(acc, { emissive: acc, emInt: 0.55, side: THREE.DoubleSide });
+    const fBase = stdMat(col === '#fef3c7' ? '#fffbeb' : col, { emissive: acc, emInt: 0.16, side: THREE.DoubleSide });
+    const featherGeo = makeExtrudeBlade('aw_fth', [[0, 0], [0.095, 0.14], [0.11, 0.58], [0.055, 0.92], [0, 1.02], [-0.055, 0.92], [-0.1, 0.54], [-0.08, 0.12]], 0.022);
+    const armBoneGeo = getGeo('aw_arm', () => new THREE.CapsuleGeometry(0.055, 0.52, 4, 6));
+    const coverGeo = getGeo('aw_cov', () => new THREE.SphereGeometry(0.16, 8, 6));
+
+    const buildAngelWing = (sx) => {
+      const root = new THREE.Group();
+      root.position.set(sx * 0.14, 0.04, -0.06);
+      // Inner shoulder-to-elbow wing bone
+      const bone1 = addMesh(root, armBoneGeo, fWhite, sx * 0.24, 0.24, -0.05, false);
+      bone1.rotation.z = sx * -0.78;
+      // Plump shoulder covert plumage
+      const cov = addMesh(root, coverGeo, fGold, sx * 0.14, 0.14, -0.03, false);
+      cov.scale.set(1.25, 0.85, 0.55);
+      // 5 Secondary inner feathers fanning downward & outward
+      const secSpecs = [
+        [0.14, 0.10, -0.18, 0.52, 0.72],
+        [0.24, 0.18, -0.34, 0.62, 0.82],
+        [0.34, 0.26, -0.50, 0.70, 0.90],
+        [0.44, 0.32, -0.66, 0.76, 0.96],
+        [0.52, 0.36, -0.82, 0.82, 1.00],
+      ];
+      secSpecs.forEach(([fx, fy, rz, sc, len], idx) => {
+        const fm = addMesh(root, featherGeo, idx % 2 === 0 ? fWhite : fBase, sx * fx, fy, -0.06 - idx * 0.012, false);
+        fm.rotation.set(0.18, sx * -0.22, sx * (Math.PI + rz));
+        fm.scale.set(0.85 * sc, len, 1);
+      });
+      // Outer hinged wingtip (wrist-to-tip primary feathers!)
+      const tip = new THREE.Group();
+      tip.position.set(sx * 0.46, 0.44, -0.08);
+      const bone2 = addMesh(tip, armBoneGeo, fGold, sx * 0.34, 0.10, 0, false);
+      bone2.rotation.z = sx * -1.32;
+      // 7 Long primary flight feathers sweeping majestically outward & back!
+      const primSpecs = [
+        [0.06, 0.06, -0.92, 1.05],
+        [0.18, 0.12, -1.06, 1.20],
+        [0.30, 0.16, -1.18, 1.34],
+        [0.42, 0.18, -1.30, 1.44],
+        [0.54, 0.19, -1.42, 1.48],
+        [0.64, 0.17, -1.56, 1.38],
+        [0.72, 0.13, -1.72, 1.22],
+      ];
+      primSpecs.forEach(([fx, fy, rz, len], idx) => {
+        const fm = addMesh(tip, featherGeo, idx === 4 ? fGold : fWhite, sx * fx, fy, -idx * 0.014, false);
+        fm.rotation.set(0.12 + idx * 0.02, sx * -0.18, sx * (Math.PI + rz));
+        fm.scale.set(0.88, len, 1);
+      });
+      root.add(tip);
+      g.add(root);
+      return { root, tip };
+    };
+    const L = buildAngelWing(-1), R = buildAngelWing(1);
+    anim.wingL = L.root; anim.tipL = L.tip;
+    anim.wingR = R.root; anim.tipR = R.tip;
   } else if (st === 'dragon_wings') {
-    const wGeo = makeExtrudeBlade('cp_drg', [[0, 0], [0.52, 0.62], [1.32, 0.68], [1.12, 0.05], [0.72, -0.32], [0, -0.25]], 0.045);
-    const wl = addMesh(g, wGeo, m1, -0.14, 0.04, -0.08, false);
-    wl.rotation.set(0.12, Math.PI + 0.38, 0);
-    const wr = addMesh(g, wGeo, m1, 0.14, 0.04, -0.08, false);
-    wr.rotation.set(0.12, -0.38, 0);
+    // SCULPTED REALISTIC DRAGON / DEMON BAT WINGS (articulated arm bone, thumb claw, 4 fingers & scalloped membranes!)
+    const boneMat = stdMat(acc, { emissive: acc, emInt: 0.32 });
+    const memMat = stdMat(col, { trans: true, op: 0.9, emissive: col, emInt: 0.25, side: THREE.DoubleSide });
+    const boneGeo = getGeo('dw_bn', () => new THREE.CylinderGeometry(0.036, 0.052, 0.62, 6));
+    const fingerGeo = getGeo('dw_fg', () => new THREE.CylinderGeometry(0.016, 0.034, 1.0, 5));
+    const clawGeo = getGeo('dw_clw', () => new THREE.ConeGeometry(0.048, 0.26, 5));
+    // Scalloped bat-wing membrane shapes (3 webbed panels!)
+    const mem1Geo = makeExtrudeBlade('dw_m1', [[0, 0], [0.52, 0.44], [0.44, -0.34], [0.22, -0.22], [0.02, -0.44]], 0.018);
+    const mem2Geo = makeExtrudeBlade('dw_m2', [[0, 0], [0.92, 0.28], [0.74, -0.24], [0.46, -0.18], [0.18, -0.48], [0, -0.62]], 0.018);
+    const mem3Geo = makeExtrudeBlade('dw_m3', [[0, 0], [0.76, -0.06], [0.54, -0.58], [0.28, -0.44], [0, -0.78]], 0.018);
+
+    const buildDragonWing = (sx) => {
+      const root = new THREE.Group();
+      root.position.set(sx * 0.14, 0.06, -0.08);
+      // Inner armored humerus bone
+      const b1 = addMesh(root, boneGeo, boneMat, sx * 0.26, 0.22, -0.04, false);
+      b1.rotation.z = sx * -0.84;
+      // Inner webbed membrane
+      const m1 = addMesh(root, mem1Geo, memMat, 0, 0, -0.04, false);
+      if (sx < 0) m1.scale.x = -1;
+      // Outer hinged wing wrist + claw + 4 bony ribs + scalloped membranes!
+      const tip = new THREE.Group();
+      tip.position.set(sx * 0.50, 0.44, -0.06);
+      // Sharp wing-thumb claw pointing up
+      const claw = addMesh(tip, clawGeo, boneMat, sx * 0.02, 0.16, 0.04, false);
+      claw.rotation.set(0.35, 0, sx * -0.25);
+      // 4 radiating wing-finger ribs
+      const fingers = [
+        [0.46, 0.14, -1.26, 0.98],
+        [0.40, -0.10, -1.78, 0.94],
+        [0.24, -0.32, -2.26, 0.84],
+        [0.06, -0.42, -2.72, 0.72],
+      ];
+      fingers.forEach(([fx, fy, rz, sc]) => {
+        const fg = addMesh(tip, fingerGeo, boneMat, sx * fx, fy, 0, false);
+        fg.rotation.z = sx * rz;
+        fg.scale.set(1, sc, 1);
+      });
+      const m2 = addMesh(tip, mem2Geo, memMat, 0, 0, -0.01, false);
+      const m3 = addMesh(tip, mem3Geo, memMat, 0, 0, -0.01, false);
+      if (sx < 0) { m2.scale.x = -1; m3.scale.x = -1; }
+      root.add(tip);
+      g.add(root);
+      return { root, tip };
+    };
+    const L = buildDragonWing(-1), R = buildDragonWing(1);
+    anim.wingL = L.root; anim.tipL = L.tip;
+    anim.wingR = R.root; anim.tipR = R.tip;
   } else if (st === 'fairy_wings') {
-    const wGeo = makeExtrudeBlade('cp_fry', [[0, 0], [0.42, 0.52], [0.95, 0.38], [0.78, -0.1], [0.85, -0.45], [0.35, -0.52], [0, -0.15]], 0.03);
-    const fMat = stdMat(acc, { trans: true, op: 0.78, emissive: acc, emInt: 0.75, side: THREE.DoubleSide });
-    const wl = addMesh(g, wGeo, fMat, -0.12, 0.02, -0.06, false); wl.rotation.set(0.1, Math.PI + 0.42, 0);
-    const wr = addMesh(g, wGeo, fMat, 0.12, 0.02, -0.06, false); wr.rotation.set(0.1, -0.42, 0);
+    // SCULPTED REALISTIC BUTTERFLY / FAIRY WINGS (iridescent upper & lower lobes + glowing veins!)
+    const fMat = stdMat(acc, { trans: true, op: 0.72, emissive: acc, emInt: 0.78, side: THREE.DoubleSide });
+    const fCore = stdMat(col, { trans: true, op: 0.82, emissive: col, emInt: 0.45, side: THREE.DoubleSide });
+    const upperGeo = makeExtrudeBlade('fw_up', [[0, 0], [0.28, 0.46], [0.76, 0.72], [1.14, 0.62], [1.18, 0.26], [0.92, -0.04], [0.46, -0.12]], 0.016);
+    const lowerGeo = makeExtrudeBlade('fw_lo', [[0, -0.04], [0.48, -0.06], [0.84, -0.32], [0.76, -0.68], [0.42, -0.76], [0.16, -0.46]], 0.016);
+    const veinGeo = getGeo('fw_vn', () => new THREE.CylinderGeometry(0.012, 0.018, 0.92, 4));
+    const spotGeo = getGeo('fw_sp', () => new THREE.SphereGeometry(0.085, 7, 5));
+
+    const buildFairyWing = (sx) => {
+      const root = new THREE.Group();
+      root.position.set(sx * 0.12, 0.06, -0.06);
+      const up = addMesh(root, upperGeo, fMat, 0, 0, 0, false);
+      const lo = addMesh(root, lowerGeo, fCore, 0, -0.02, -0.01, false);
+      if (sx < 0) { up.scale.x = -1; lo.scale.x = -1; }
+      // Glowing wing ribs & fairy shimmer spots
+      const v1 = addMesh(root, veinGeo, fCore, sx * 0.48, 0.28, 0.015, false); v1.rotation.z = sx * -1.04;
+      const v2 = addMesh(root, veinGeo, fMat, sx * 0.38, -0.26, 0.015, false); v2.rotation.z = sx * -2.2; v2.scale.y = 0.72;
+      addMesh(root, spotGeo, m2, sx * 0.84, 0.44, 0.02, false).scale.set(1.2, 0.8, 0.25);
+      addMesh(root, spotGeo, m2, sx * 0.56, -0.44, 0.02, false).scale.set(0.9, 0.9, 0.25);
+      g.add(root);
+      return root;
+    };
+    anim.wingL = buildFairyWing(-1);
+    anim.wingR = buildFairyWing(1);
   } else if (st === 'halo_ring') {
-    // Glowing Divine Back Halo Ring + 6 Floating Orbs!
-    const rg = addMesh(g, getGeo('cp_hrg', () => new THREE.TorusGeometry(0.68, 0.055, 6, 22)), m2, 0, -0.05, -0.22, false);
+    // Rotating Divine Back Halo Ring + Counter-Rotating Inner Rune + 6 Floating Orbs!
+    const outer = new THREE.Group(); outer.position.set(0, -0.02, -0.24);
+    addMesh(outer, getGeo('cp_hrg', () => new THREE.TorusGeometry(0.72, 0.052, 6, 24)), m2, 0, 0, 0, false);
+    const orbs = [];
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2;
-      addMesh(g, getGeo('cp_hor', () => new THREE.OctahedronGeometry(0.085, 0)), m2, Math.cos(a) * 0.68, -0.05 + Math.sin(a) * 0.68, -0.22, false);
+      const ob = addMesh(outer, getGeo('cp_hor', () => new THREE.OctahedronGeometry(0.095, 0)), m2, Math.cos(a) * 0.72, Math.sin(a) * 0.72, 0, false);
+      orbs.push(ob);
     }
-    rg.position.z = -0.22;
+    const inner = addMesh(g, getGeo('cp_hri', () => new THREE.TorusGeometry(0.46, 0.032, 6, 18)), m1, 0, -0.02, -0.22, false);
+    g.add(outer);
+    anim.haloRing = outer; anim.haloInner = inner; anim.haloOrbs = orbs;
   } else if (st === 'scarf') {
-    // Flowing Long Silk Scarf / Sash!
-    addMesh(g, getGeo('cp_scf1', () => new THREE.BoxGeometry(0.24, 0.82, 0.05)), m2, -0.1, -0.34, -0.06).rotation.x = 0.24;
-    addMesh(g, getGeo('cp_scf2', () => new THREE.BoxGeometry(0.18, 0.68, 0.05)), m1, 0.12, -0.28, -0.08).rotation.x = 0.34;
+    // Articulated Twin Flowing Silk Scarf / Ribbon Tails!
+    addMesh(g, getGeo('cp_scnk', () => new THREE.TorusGeometry(0.24, 0.065, 6, 14)), m2, 0, 0.06, 0.14).rotation.x = Math.PI / 2;
+    const sL = new THREE.Group(); sL.position.set(-0.11, 0.0, -0.04);
+    addMesh(sL, getGeo('cp_scf1', () => new THREE.BoxGeometry(0.22, 0.48, 0.04)), m2, 0, -0.24, 0);
+    const sL2 = new THREE.Group(); sL2.position.set(0, -0.46, 0);
+    addMesh(sL2, getGeo('cp_scf1b', () => new THREE.BoxGeometry(0.20, 0.44, 0.036)), m1, 0, -0.22, 0);
+    sL.add(sL2); g.add(sL);
+    const sR = new THREE.Group(); sR.position.set(0.11, 0.0, -0.06);
+    addMesh(sR, getGeo('cp_scf2', () => new THREE.BoxGeometry(0.18, 0.42, 0.04)), m1, 0, -0.21, 0);
+    const sR2 = new THREE.Group(); sR2.position.set(0, -0.40, 0);
+    addMesh(sR2, getGeo('cp_scf2b', () => new THREE.BoxGeometry(0.16, 0.38, 0.036)), m2, 0, -0.19, 0);
+    sR.add(sR2); g.add(sR);
+    anim.scarfL = { upper: sL, lower: sL2 };
+    anim.scarfR = { upper: sR, lower: sR2 };
   } else {
-    const capeGeo = getGeo('h_ccape', () => new THREE.CylinderGeometry(0.22, 0.38, 0.74, 8, 1, true, Math.PI * 0.62, Math.PI * 0.76));
-    const cp = addMesh(g, capeGeo, m1, 0, -0.34, 0.02);
-    cp.rotation.x = 0.22;
-    if (cos) addMesh(g, getGeo('cp_trm', () => new THREE.BoxGeometry(0.46, 0.08, 0.06)), m2, 0, -0.66, -0.14, false);
+    // Articulated 2-Segment Flowing Hero Cape!
+    const up = new THREE.Group();
+    const capeUpGeo = getGeo('h_ccape_u', () => new THREE.CylinderGeometry(0.23, 0.34, 0.42, 8, 1, true, Math.PI * 0.62, Math.PI * 0.76));
+    addMesh(up, capeUpGeo, m1, 0, -0.2, 0.02);
+    const lo = new THREE.Group(); lo.position.set(0, -0.40, -0.10);
+    const capeLoGeo = getGeo('h_ccape_l', () => new THREE.CylinderGeometry(0.34, 0.44, 0.40, 8, 1, true, Math.PI * 0.62, Math.PI * 0.76));
+    addMesh(lo, capeLoGeo, m1, 0, -0.19, 0.12);
+    if (cos) addMesh(lo, getGeo('cp_trm', () => new THREE.BoxGeometry(0.50, 0.08, 0.05)), m2, 0, -0.36, -0.16, false);
+    up.add(lo); g.add(up);
+    anim.capeUpper = up; anim.capeLower = lo;
   }
-  return g;
+  return { group: g, anim };
 }
 
 /* =========================================================
@@ -721,6 +870,7 @@ export function createHeroModel(cloakColor = '#059669', weaponSpec = null, shiel
   const pStyle = pantsCos && pantsCos.style;
   const sStyle = shoesCos && shoesCos.style;
 
+  let shoeWingL = null, shoeWingR = null, skirtPivot = null;
   const buildLeg = (sx) => {
     const leg = new THREE.Group(); leg.position.set(sx * 0.15, 0.44, 0);
     addMesh(leg, pStyle === 'hakama' ? wideLegGeo : legGeo, pantsMat, 0, -0.14, 0);
@@ -731,7 +881,13 @@ export function createHeroModel(cloakColor = '#059669', weaponSpec = null, shiel
     } else {
       addMesh(leg, bootGeo, bootMat, 0, -0.32, 0.04).scale.set(sStyle === 'heavy' ? 1.18 : 1, sStyle === 'heavy' ? 0.95 : 0.8, 1.32);
       if (sStyle === 'winged') {
-        addMesh(leg, getGeo('h_shw', () => new THREE.ConeGeometry(0.06, 0.22, 4)), shoeAccMat, sx * 0.14, -0.28, -0.06, false).rotation.set(-0.6, 0, sx * -0.5);
+        const sw = new THREE.Group(); sw.position.set(sx * 0.12, -0.28, -0.04);
+        const f1 = addMesh(sw, getGeo('h_shw1', () => new THREE.ConeGeometry(0.05, 0.24, 4)), shoeAccMat, sx * 0.05, 0.04, -0.05, false);
+        f1.rotation.set(-0.72, 0, sx * -0.58);
+        const f2 = addMesh(sw, getGeo('h_shw2', () => new THREE.ConeGeometry(0.04, 0.18, 4)), stdMat('#ffffff', { emissive: shoesAcc, emInt: 0.4 }), sx * 0.04, -0.03, -0.06, false);
+        f2.rotation.set(-0.92, 0, sx * -0.45);
+        leg.add(sw);
+        if (sx < 0) shoeWingL = sw; else shoeWingR = sw;
       } else if (sStyle === 'heavy') {
         addMesh(leg, getGeo('h_shc', () => new THREE.TorusGeometry(0.115, 0.03, 5, 10)), shoeAccMat, 0, -0.24, 0.02).rotation.x = Math.PI / 2;
       }
@@ -742,10 +898,16 @@ export function createHeroModel(cloakColor = '#059669', weaponSpec = null, shiel
   const legL = buildLeg(-1);
   const legR = buildLeg(1);
 
-  // Sarong / Balinese Poleng Skirt Wrap if pants style === 'sarong'
-  if (pStyle === 'sarong') {
-    addMesh(body, getGeo('h_srg', () => new THREE.CylinderGeometry(0.31, 0.37, 0.34, 10)), pantsMat, 0, 0.42, 0);
-    addMesh(body, getGeo('h_srgt', () => new THREE.CylinderGeometry(0.375, 0.38, 0.07, 10)), pantsAccMat, 0, 0.28, 0);
+  // Articulated Sarong / Robe Skirt pivot for flowing cloth sway!
+  if (pStyle === 'sarong' || (topCos && topCos.style === 'robe')) {
+    skirtPivot = new THREE.Group(); skirtPivot.position.set(0, 0.56, 0);
+    if (pStyle === 'sarong') {
+      addMesh(skirtPivot, getGeo('h_srg', () => new THREE.CylinderGeometry(0.31, 0.37, 0.34, 10)), pantsMat, 0, -0.14, 0);
+      addMesh(skirtPivot, getGeo('h_srgt', () => new THREE.CylinderGeometry(0.375, 0.38, 0.07, 10)), pantsAccMat, 0, -0.28, 0);
+    } else {
+      addMesh(skirtPivot, getGeo('h_rskt', () => new THREE.CylinderGeometry(0.32, 0.42, 0.32, 10)), tunicMat, 0, -0.10, 0);
+    }
+    body.add(skirtPivot);
   }
 
   // Tapered heroic tunic torso + independent Top costume style!
@@ -762,18 +924,17 @@ export function createHeroModel(cloakColor = '#059669', weaponSpec = null, shiel
     addMesh(body, getGeo('h_rsash', () => new THREE.BoxGeometry(0.14, 0.56, 0.12)), topAccMat, 0, 0.8, 0.25);
   } else if (tStyle === 'armor_coat') {
     addMesh(body, getGeo('h_achst', () => new THREE.BoxGeometry(0.42, 0.34, 0.38)), topAccMat, 0, 0.86, 0.04);
-  } else if (tStyle === 'robe') {
-    addMesh(body, getGeo('h_rskt', () => new THREE.CylinderGeometry(0.32, 0.42, 0.32, 10)), tunicMat, 0, 0.46, 0);
   }
   // Shoulder pauldrons
   const paulMat = topCos ? topAccMat : stdMat('#92400e');
   addMesh(body, getGeo('h_paul', () => new THREE.SphereGeometry(tStyle === 'armor_coat' ? 0.17 : 0.14, 8, 6)), paulMat, -0.32, 1.0, 0);
   addMesh(body, getGeo('h_paul', () => new THREE.SphereGeometry(tStyle === 'armor_coat' ? 0.17 : 0.14, 8, 6)), paulMat, 0.32, 1.0, 0);
 
-  // Independent Cape / Wings Slot on back (-Z)
+  // Independent Cape / Wings Slot on back (-Z) with full animation rig!
   const capePivot = new THREE.Group();
   capePivot.position.set(0, 1.02, -0.18);
-  capePivot.add(createCapeMesh(capeCos, cloakColor));
+  const capeBuilt = createCapeMesh(capeCos, cloakColor);
+  capePivot.add(capeBuilt.group);
   body.add(capePivot);
 
   // Chibi-heroic rounded head with painted expressive face + Independent Hat Slot!
@@ -797,12 +958,16 @@ export function createHeroModel(cloakColor = '#059669', weaponSpec = null, shiel
       t.rotation.set(rx, 0, rz);
     });
   }
+  let hatAnim = null, bandTail = null;
   if (hatCos) {
-    head.add(createHatMesh(hatCos));
+    const hatBuilt = createHatMesh(hatCos);
+    head.add(hatBuilt.group);
+    hatAnim = hatBuilt.anim;
   } else if (!opts.noBand) {
     addMesh(head, getGeo('h_hband', () => new THREE.TorusGeometry(0.36, 0.048, 6, 16)), tunicMat, 0, 0.14, 0, false).rotation.x = Math.PI / 2;
     const tail1 = addMesh(head, getGeo('h_htail', () => new THREE.ConeGeometry(0.05, 0.36, 4)), tunicMat, 0.18, 0.08, -0.38, false);
     tail1.rotation.set(-1.1, 0, -0.4);
+    bandTail = tail1;
   }
   body.add(head);
 
@@ -873,7 +1038,10 @@ export function createHeroModel(cloakColor = '#059669', weaponSpec = null, shiel
   root.add(auraGroup);
   const aura = { group: auraGroup, outer: auraOuter, inner: auraInner, veil: auraVeil, wisps: auraWisps, mat: auraMat, veilMat: auraVeilMat };
 
-  return { root, body, head, legL, legR, armL, armR, capePivot, weaponSlot, shieldSlot, mountSlot, shieldDome, torso, aura };
+  return {
+    root, body, head, legL, legR, armL, armR, capePivot, weaponSlot, shieldSlot, mountSlot, shieldDome, torso, aura,
+    capeAnim: capeBuilt.anim, hatAnim, bandTail, shoeWingL, shoeWingR, skirtPivot,
+  };
 }
 
 export function createNpcModel(npc) {
@@ -906,7 +1074,7 @@ export function createNpcModel(npc) {
   label.position.set(0, 2.42, 0);
   m.root.add(label);
   const marker = addMesh(m.root, getGeo('npc_mk', () => new THREE.OctahedronGeometry(0.15, 0)), stdMat('#facc15', { emissive: '#facc15', emInt: 1.0 }), 0, 2.08, 0, false);
-  return { root: m.root, marker, body: m.body };
+  return { root: m.root, marker, body: m.body, head: m.head, armL: m.armL, armR: m.armR, torso: m.torso, capeAnim: m.capeAnim, id };
 }
 
 /* =========================================================

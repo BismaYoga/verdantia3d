@@ -163,6 +163,7 @@ function publicUser(u) {
     save: u.save || null,
     layout: u.layout || null,
     bgm: u.bgm || 'auto',
+    defaultBgm: u.defaultBgm || 'heroic_quest',
     zoom: Number.isFinite(u.zoom) ? Math.max(0.7, Math.min(1.45, Number(u.zoom))) : 1,
     updatedAt: u.updatedAt || u.createdAt,
   };
@@ -1469,7 +1470,8 @@ const server = http.createServer(async (req, res) => {
     if (typeof body.cloak === 'string') u.cloak = sanitizeColor(body.cloak);
     if (body.save && typeof body.save === 'object') u.save = body.save;
     if (body.layout && typeof body.layout === 'object') u.layout = body.layout;
-    if (typeof body.bgm === 'string') u.bgm = body.bgm.slice(0, 20);
+    if (typeof body.bgm === 'string') u.bgm = body.bgm.slice(0, 24);
+    if (typeof body.defaultBgm === 'string') u.defaultBgm = body.defaultBgm.slice(0, 24);
     if (Number.isFinite(body.zoom)) u.zoom = Math.max(0.7, Math.min(1.45, Number(body.zoom)));
     u.updatedAt = Date.now();
     persistUsers();

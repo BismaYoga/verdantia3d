@@ -5,8 +5,23 @@
 > **3D Reference Gallery:** `https://bisma1821.tail5d542c.ts.net/game3d/refs/`  
 > **Directory:** `/root/verdantia-3d/` *(100% terpisah dari `/root/openworld-game/` / `/game`)*  
 > **Port:** `127.0.0.1:8094` (`verdantia-3d.service`)  
-> **PWA Cache:** `verdantia3d-pwa-v22`  
+> **PWA Cache:** `verdantia3d-pwa-v23`  
 > **Last Updated:** `2026-12-25` (UTC)
+
+## Pembaruan v23 (`2026-12-25`, `fd431ff1-efda-406b-b5ac-584cbe4b3688`)
+1. **7 Lagu BGM RPG CC0 Semangat Baru + Pemutar & Pengatur Musik Default (Total 12 Lagu) (`bgm/*.mp3`, `engine-3d.js`, `index.html`, `server.js`):**
+   - Mengganti musik default yang sebelumnya melow menjadi **`⚔️ Petualangan Semangat (heroic_quest.mp3)`** dan menambahkan **7 lagu CC0 baru yang upbeat, ceria, cepat, & rock epik**: `heroic_quest.mp3`, `overworld_jrpg.mp3`, `festival_dance.mp3`, `epic_rock.mp3`, `hero_battle.mp3`, `fast_quest.mp3`, & `choco_run.mp3` (total **12 lagu** bersama `battle`, `boss`, `desert`, `night`, & `adventure`).
+   - Menambahkan **Pemilih Musik Default** langsung di **Lobby**, tombol **`🎵 Musik`** di **Drawer**, serta modal **`🎵 Pilihan Musik & BGM (12 Lagu)`** + **slider Volume Musik (`0–100%`)** di **Pengaturan (`⏸️`)** — pemain bisa memilih lagu apa pun sebagai **Musik Default** (otomatis tetap ganti saat Boss) atau mengunci lagu tertentu secara instan dengan live preview, tersimpan ke LocalStorage & Cloud Save (`defaultBgm`).
+2. **Sculpt Ulang Sayap 3D Realistis + Animasi Penuh Semua Pakaian, Topi, & Karakter (`models-3d.js`, `engine-3d.js`):**
+   - **Sayap 3D Realistis Berengsel Ganda (`createCapeMesh`):**
+     - **Sayap Malaikat (`angel_wings`):** tulang sayap melengkung 2 sendi (`wingL/R` + `tipL/R`) dengan **12 helai bulu primer & sekunder** meruncing yang mengepak lembut dengan efek lag ujung sayap (*follow-through*) saat diam, berlari, dash, & jurus!
+     - **Sayap Naga (`dragon_wings`):** tulang lengan sayap + cakar jempol sayap + **4 tulang jari memancar** + **3 membran berlekuk (scalloped bat/dragon wing)** yang mengepak kuat dan membentang saat menyerang/dash/skill.
+     - **Sayap Peri / Kupu-Kupu (`fairy_wings`):** bentuk kupu-kupu 2 lobus atas-bawah + urat sayap bercahaya yang berkepak cepat (*rapid flutter*).
+     - **Jubah 2 Segmen (`cape`) & Syal Kembar (`scarf`) & Cincin Halo (`halo_ring`):** kain berkibar bergelombang mengikuti kecepatan lari/dash; cincin suci berputar berlawanan arah dengan 6 orb berdenyut.
+   - **Animasi Topi, Pakaian & Pose Tambahan (Hero, Pemain Lain, & NPC):**
+     - **Topi:** Halo melayang & berputar, kuping **Kitsune berkedut (*twitch*)**, bulu/ujung topi penyihir/petualang/bajak laut/pom-pom bergoyang, permata mahkota/tiara/tanduk berdenyut, & ekor ikat kepala berkibar.
+     - **Pakaian & Sepatu:** sayap mini pada **Sepatu Bersayap** ikut mengepak saat lari/dash; kain **Sarung/Jubah** melambai mengikuti langkah kaki.
+     - **Animasi Karakter Tambahan:** **napas dada (*torso breathing*)**, lirikan kepala saat diam (*idle look-around*), **koreografi kombo 3-hit berbeda** (tebasan kanan-kiri, backhand putar pinggang, lompat-tebas overhead), **pose dash aerodinamis membungkuk**, **recoil/angkat perisai saat kena pukul**, **lompatan selebrasi saat Naik Level**, & **animasi NPC hidup** (Pandai Besi menempa palu, Tetua mengayun tongkat, Pedagang/Pramuka menoleh). Cache PWA: **`verdantia3d-pwa-v23`**.
 
 ## Pembaruan v22 (`2026-12-25`, `fd431ff1-efda-406b-b5ac-584cbe4b3688`)
 1. **Sistem Kostum & Pakaian Modular 160 Item — 5 Slot Terpisah (`game-data.js`, `models-3d.js`, `engine-3d.js`, `server.js`, `index.html`):**
