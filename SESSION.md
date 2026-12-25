@@ -5,8 +5,11 @@
 > **3D Reference Gallery:** `https://bisma1821.tail5d542c.ts.net/game3d/refs/`  
 > **Directory:** `/root/verdantia-3d/` *(100% terpisah dari `/root/openworld-game/` / `/game`)*  
 > **Port:** `127.0.0.1:8094` (`verdantia-3d.service`)  
-> **PWA Cache:** `verdantia3d-pwa-v9`  
+> **PWA Cache:** `verdantia3d-pwa-v10`  
 > **Last Updated:** `2026-12-25` (UTC)
+
+## Pembaruan v10 (`2026-12-25`, `fd431ff1-efda-406b-b5ac-584cbe4b3688`)
+- **UI HUD Lebih Bersih (`index.html`, `sw.js`):** menghapus panel `#peer-hud` permanen di layar agar tidak mengganggu pandangan; bar HP pemain lain tetap tampil jelas **di atas kepala tiap pemain di dunia 3D** dan di dalam **Peta (`M`) / Tab `👥 Pemain Online`**. Cache PWA: **`verdantia3d-pwa-v10`**.
 
 ## Pembaruan v9 (`2026-12-25`, `fd431ff1-efda-406b-b5ac-584cbe4b3688`)
 - **Rebalance Anti-Ngumpul & Anti-Keroyokan Musuh Liar (`server.js`, `engine-3d.js`):**
