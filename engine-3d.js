@@ -33,9 +33,10 @@ const LAYOUT_KEY = 'verdantia3d_layout_v1';
 const BUILD_GRID = 48;
 
 const GFX_PRESETS = {
-  low:  { label: 'Hemat',    chunkR: 1, shadows: false, shadowSize: 256,  maxDpr: 1.0,  cullDist: 1450, maxPeers: 8,  far: 170 },
-  med:  { label: 'Seimbang', chunkR: 2, shadows: true,  shadowSize: 512,  maxDpr: 1.35, cullDist: 2100, maxPeers: 14, far: 250 },
-  high: { label: 'Tinggi',   chunkR: 2, shadows: true,  shadowSize: 1024, maxDpr: 1.75, cullDist: 2650, maxPeers: 16, far: 320 },
+  ultra: { label: '⚡ Turbo 60', chunkR: 1, chunkR2: 2, shadows: false, shadowSize: 256, maxDpr: 0.72, folDensity: 0.0,  ambCount: 0,   cullDist: 1200, maxPeers: 8,  far: 145, autoScale: true },
+  low:   { label: 'Hemat',      chunkR: 1, chunkR2: 2, shadows: false, shadowSize: 256, maxDpr: 0.90, folDensity: 0.25, ambCount: 36,  cullDist: 1450, maxPeers: 10, far: 170, autoScale: true },
+  med:   { label: 'Seimbang',   chunkR: 2, chunkR2: 4, shadows: false, shadowSize: 512, maxDpr: 1.05, folDensity: 0.45, ambCount: 60,  cullDist: 1850, maxPeers: 14, far: 215, autoScale: true },
+  high:  { label: 'Tinggi',     chunkR: 2, chunkR2: 5, shadows: true,  shadowSize: 768, maxDpr: 1.35, folDensity: 0.85, ambCount: 110, cullDist: 2350, maxPeers: 16, far: 270, autoScale: false },
 };
 
 const toX3 = (wx) => (wx - WORLD_W / 2) * UNIT_SCALE;
@@ -209,9 +210,9 @@ export function startVerdantia3D(ui) {
   const minimapCanvas = document.getElementById('minimap-canvas');
   const mmCtx = minimapCanvas ? minimapCanvas.getContext('2d') : null;
 
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: gfxKey !== 'low', powerPreference: 'high-performance' });
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.06;
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: gfxKey === 'high', stencil: false, powerPreference: 'high-performance' });
+  renderer.toneMapping = THREE.NoToneMapping;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(BIOME_SKY.village.sky);
@@ -233,14 +234,22 @@ export function startVerdantia3D(ui) {
   scene.add(sunLight, sunLight.target);
 
   let lastChunkKey = '';
+  let dynDprScale = 1.0;
+  function applyRendererDpr() {
+    const baseDpr = Math.min(window.devicePixelRatio || 1, gfx.maxDpr);
+    const effDpr = Math.max(0.55, baseDpr * dynDprScale);
+    renderer.setPixelRatio(effDpr);
+    renderer.setSize(window.innerWidth, window.innerHeight, false);
+  }
   function applyGfxPreset(key) {
+    const prevKey = gfxKey;
     gfxKey = GFX_PRESETS[key] ? key : 'med';
     gfx = GFX_PRESETS[gfxKey];
     localStorage.setItem(GFX_KEY, gfxKey);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, gfx.maxDpr));
-    renderer.setSize(window.innerWidth, window.innerHeight);
+    dynDprScale = 1.0;
+    applyRendererDpr();
     renderer.shadowMap.enabled = gfx.shadows;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.BasicShadowMap;
     sunLight.castShadow = gfx.shadows;
     if (sunLight.shadow.mapSize.width !== gfx.shadowSize) {
       sunLight.shadow.mapSize.set(gfx.shadowSize, gfx.shadowSize);
@@ -250,6 +259,20 @@ export function startVerdantia3D(ui) {
     camera.updateProjectionMatrix();
     fxOverlay.width = window.innerWidth;
     fxOverlay.height = window.innerHeight;
+    if (typeof ambGeo !== 'undefined' && ambGeo) {
+      ambGeo.setDrawRange(0, gfx.ambCount || 0);
+      ambPoints.visible = (gfx.ambCount || 0) > 0;
+    }
+    if (prevKey !== gfxKey && typeof loadedChunks !== 'undefined' && loadedChunks.size > 0) {
+      for (const [k, ch] of loadedChunks) {
+        chunkGroup.remove(ch.group);
+        if (ch.terrainGeo) ch.terrainGeo.dispose();
+        if (ch.chunkPropIds) for (const pid of ch.chunkPropIds) propInstanceMap.delete(pid);
+        loadedChunks.delete(k);
+      }
+      chunkQueue.length = 0;
+      queuedKeys.clear();
+    }
     lastChunkKey = '';
   }
   applyGfxPreset(gfxKey);
@@ -303,6 +326,8 @@ export function startVerdantia3D(ui) {
   ambGeo.setAttribute('position', new THREE.BufferAttribute(ambPos, 3));
   const ambMat = new THREE.PointsMaterial({ color: 0xfef08a, size: 0.34, transparent: true, opacity: 0.78, depthWrite: false });
   const ambPoints = new THREE.Points(ambGeo, ambMat);
+  ambGeo.setDrawRange(0, gfx.ambCount || 0);
+  ambPoints.visible = (gfx.ambCount || 0) > 0;
   scene.add(ambPoints);
 
   /* =========================================================
@@ -435,7 +460,7 @@ export function startVerdantia3D(ui) {
     }
   }
 
-  const terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0.04, flatShading: true });
+  const terrainMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   const chunkWaterGeo = getGeo('chunk_water_shared', () => new THREE.PlaneGeometry(CHUNK_TILES * TILE_3D, CHUNK_TILES * TILE_3D));
   const chunkWaterMat = stdMat('#0ea5e9', { trans: true, op: 0.58, rough: 0.14, metal: 0.25 });
 
@@ -514,8 +539,9 @@ export function startVerdantia3D(ui) {
       const ims = [];
       for (const part of parts) {
         const im = new THREE.InstancedMesh(part.geo, part.mat, count);
-        im.castShadow = gfx.shadows && !NO_SHADOW_TYPES.has(type);
-        im.receiveShadow = true;
+        // Never double-render hundreds of instanced props in shadow map pass (massive FPS win!)
+        im.castShadow = false;
+        im.receiveShadow = gfx.shadows;
         ims.push(im);
         group.add(im);
       }
@@ -547,14 +573,14 @@ export function startVerdantia3D(ui) {
       }
     }
 
-    // Instanced Ground Micro-Foliage (lush grass tufts, ferns, rice stalks, petals, shells, lily pads, pebbles)
-    const folDensity = gfxKey === 'low' ? 0.5 : 1.0;
+    // Instanced Ground Micro-Foliage (scaled cleanly by graphics preset; 0 in Turbo 60!)
+    const folDensity = gfx.folDensity ?? 0.45;
     const folBuckets = new Map();
     const pushFol = (fk, wx, wy, baseY, sc, rot) => {
       if (!folBuckets.has(fk)) folBuckets.set(fk, []);
       folBuckets.get(fk).push([wx, baseY, wy, sc, rot]);
     };
-    for (let ly = 0; ly < CHUNK_TILES; ly++) {
+    if (folDensity > 0.01) for (let ly = 0; ly < CHUNK_TILES; ly++) {
       const ty = y0 + ly; if (ty < 2 || ty >= MAP_H - 2) continue;
       for (let lx = 0; lx < CHUNK_TILES; lx++) {
         const tx = x0 + lx; if (tx < 2 || tx >= MAP_W - 2) continue;
@@ -581,7 +607,7 @@ export function startVerdantia3D(ui) {
       const def = foliageDefs[fk]; if (!def || !arr.length) continue;
       const im = new THREE.InstancedMesh(def.geo, def.mat, arr.length);
       im.castShadow = false;
-      im.receiveShadow = true;
+      im.receiveShadow = false;
       for (let i = 0; i < arr.length; i++) {
         const [wx, baseY, wz, sc, rot] = arr[i];
         _dummy.position.set(wx, baseY + (def.y || 0) * sc, wz);
@@ -609,14 +635,17 @@ export function startVerdantia3D(ui) {
     const needed = new Set();
     const toBuild = [];
     const r = gfx.chunkR;
+    const maxD2 = gfx.chunkR2 ?? (r * r);
     for (let dy = -r; dy <= r; dy++) {
       for (let dx = -r; dx <= r; dx++) {
+        const d2 = dx * dx + dy * dy;
+        if (d2 > maxD2) continue; // Circular chunk radius skips fog-hidden corner chunks (~48% fewer draw calls!)
         const cx = ccx + dx, cy = ccy + dy;
         if (cx < 0 || cy < 0 || cx >= Math.ceil(MAP_W / CHUNK_TILES) || cy >= Math.ceil(MAP_H / CHUNK_TILES)) continue;
         const key = `${cx},${cy}`;
         needed.add(key);
         if (!loadedChunks.has(key) && !queuedKeys.has(key)) {
-          toBuild.push({ cx, cy, key, d2: dx * dx + dy * dy });
+          toBuild.push({ cx, cy, key, d2 });
         }
       }
     }
@@ -2503,7 +2532,7 @@ export function startVerdantia3D(ui) {
   /* =========================================================
      MAIN LOOP (Zero-GC, Budgeted Streaming, Smooth 60 FPS)
      ========================================================= */
-  let lastT = performance.now(), globalTime = 0, syncNetTimer = 0, spawnTimer = 0, minimapTimer = 0;
+  let lastT = performance.now(), globalTime = 0, syncNetTimer = 0, spawnTimer = 0, minimapTimer = 0, hudTimer = 0, autoFpsTimer = 0;
   let fpsFrames = 0, fpsAccum = 0, fpsVal = 60;
 
   function frame(now) {
@@ -2511,7 +2540,24 @@ export function startVerdantia3D(ui) {
     const dt = Math.min(0.05, (now - lastT) / 1000);
     lastT = now; globalTime += dt;
     fpsFrames++; fpsAccum += dt;
-    if (fpsAccum >= 0.5) { fpsVal = Math.round(fpsFrames / fpsAccum); fpsFrames = 0; fpsAccum = 0; }
+    if (fpsAccum >= 0.5) {
+      fpsVal = Math.round(fpsFrames / fpsAccum);
+      fpsFrames = 0; fpsAccum = 0;
+      // Smooth Adaptive Auto-FPS Resolution Scaler (keeps WebGL near 55-60 FPS while HUD stays razor sharp!)
+      if (started && gfx.autoScale) {
+        autoFpsTimer += 0.5;
+        if (autoFpsTimer >= 1.5) {
+          autoFpsTimer = 0;
+          if (fpsVal < 38 && dynDprScale > 0.62) {
+            dynDprScale = Math.max(0.62, dynDprScale - 0.12);
+            applyRendererDpr();
+          } else if (fpsVal >= 56 && dynDprScale < 1.0) {
+            dynDprScale = Math.min(1.0, dynDprScale + 0.06);
+            applyRendererDpr();
+          }
+        }
+      }
+    }
 
     if (started && !paused) updateSimulation(dt);
     else if (!started) { camYaw += dt * 0.12; scheduleChunks(true); }
@@ -2522,8 +2568,9 @@ export function startVerdantia3D(ui) {
     renderOverlay2D(dt);
 
     minimapTimer += dt;
-    if (minimapTimer >= 0.04) { minimapTimer = 0; renderMinimap(); }
-    if (started) ui.updateHud(getHudSnapshot());
+    if (minimapTimer >= 0.08) { minimapTimer = 0; renderMinimap(); }
+    hudTimer += dt;
+    if (started && hudTimer >= 0.1) { hudTimer = 0; ui.updateHud(getHudSnapshot()); }
   }
 
   function updateSimulation(dt) {
@@ -2904,19 +2951,22 @@ export function startVerdantia3D(ui) {
       sakura: 0xfbcfe8, tundra: 0xf0f9ff, undersea: 0x67e8f9, volcano: 0xf97316, dragon_palace: 0xfb923c,
       galaxy: 0xe879f9, astral: 0xc084fc, crystal: 0x7dd3fc, swamp: 0xa3e635, bali: 0xfef08a,
     };
-    ambMat.color.lerp(_cSky.setHex(ambColors[currentBiome] || 0xfef08a), f);
-    ambPoints.position.set(toX3(player.x), 0, toZ3(player.y));
-    const arr = ambGeo.attributes.position.array;
-    const isFalling = currentBiome === 'sakura' || currentBiome === 'tundra';
-    const isRising = currentBiome === 'undersea' || currentBiome === 'volcano' || currentBiome === 'dragon_palace';
-    for (let i = 0; i < AMB_COUNT; i++) {
-      const i3 = i * 3;
-      arr[i3] += Math.sin(globalTime * 0.9 + ambSeed[i]) * dt * (isFalling ? 1.4 : 0.45);
-      arr[i3 + 1] += dt * (isFalling ? -1.45 : isRising ? 1.5 : Math.sin(globalTime * 1.8 + ambSeed[i]) * 0.45);
-      if (arr[i3 + 1] < 0.3) arr[i3 + 1] = 11.5;
-      else if (arr[i3 + 1] > 12.0) arr[i3 + 1] = 0.5;
+    const activeAmb = gfx.ambCount || 0;
+    if (activeAmb > 0) {
+      ambMat.color.lerp(_cSky.setHex(ambColors[currentBiome] || 0xfef08a), f);
+      ambPoints.position.set(toX3(player.x), 0, toZ3(player.y));
+      const arr = ambGeo.attributes.position.array;
+      const isFalling = currentBiome === 'sakura' || currentBiome === 'tundra';
+      const isRising = currentBiome === 'undersea' || currentBiome === 'volcano' || currentBiome === 'dragon_palace';
+      for (let i = 0; i < activeAmb; i++) {
+        const i3 = i * 3;
+        arr[i3] += Math.sin(globalTime * 0.9 + ambSeed[i]) * dt * (isFalling ? 1.4 : 0.45);
+        arr[i3 + 1] += dt * (isFalling ? -1.45 : isRising ? 1.5 : Math.sin(globalTime * 1.8 + ambSeed[i]) * 0.45);
+        if (arr[i3 + 1] < 0.3) arr[i3 + 1] = 11.5;
+        else if (arr[i3 + 1] > 12.0) arr[i3 + 1] = 0.5;
+      }
+      ambGeo.attributes.position.needsUpdate = true;
     }
-    ambGeo.attributes.position.needsUpdate = true;
     const nearBoss = enemies.find(e => e.spec.isBoss && dist(player.x, player.y, e.x, e.y) < 920);
     if (bgmMode !== 'auto') audio.setTrack(bgmMode);
     else if (nearBoss) audio.setTrack(BOSS_BGM_MAP[nearBoss.type] || 'boss');
@@ -3167,7 +3217,7 @@ export function startVerdantia3D(ui) {
   window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
-    renderer.setSize(window.innerWidth, window.innerHeight);
+    applyRendererDpr();
     fxOverlay.width = window.innerWidth; fxOverlay.height = window.innerHeight;
   });
 

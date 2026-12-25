@@ -5,8 +5,15 @@
 > **3D Reference Gallery:** `https://bisma1821.tail5d542c.ts.net/game3d/refs/`  
 > **Directory:** `/root/verdantia-3d/` *(100% terpisah dari `/root/openworld-game/` / `/game`)*  
 > **Port:** `127.0.0.1:8094` (`verdantia-3d.service`)  
-> **PWA Cache:** `verdantia3d-pwa-v16`  
+> **PWA Cache:** `verdantia3d-pwa-v17`  
 > **Last Updated:** `2026-12-25` (UTC)
+
+## Pembaruan v17 (`2026-12-25`, `fd431ff1-efda-406b-b5ac-584cbe4b3688`)
+- **Upgrade Performa & FPS Besar-besaran (Target 50–60 FPS di HP & Laptop) (`models-3d.js`, `engine-3d.js`, `index.html`, `sw.js`):**
+  - **Shader Lambert Super Ringan + Contact Blob Shadow (`models-3d.js`, `engine-3d.js`):** mengganti shader PBR berat (`MeshStandardMaterial`) pada terrain & seluruh material matte/alam (~90% objek dunia) ke `MeshLambertMaterial` (~2–3× lebih cepat di GPU mobile/integrated), menonaktifkan tone-mapping ACES & shadow map pass pada `Seimbang`/`Hemat`/`Turbo`, serta menambahkan *contact blob shadow* nol-beban di bawah Hero, Pemain Lain, Musuh, & Boss agar tetap tampak solid.
+  - **Pangkas Draw Call ~50–70% (`engine-3d.js`):** radius chunk kini **melingkar** (mengurangi `5×5 = 25` chunk menjadi `13` chunk di `Seimbang` tanpa memangkas jarak pandang depan), seluruh prop instanced tidak lagi di-render ganda di shadow pass, dan `BasicShadowMap` menggantikan `PCFSoftShadowMap` di preset `Tinggi`.
+  - **Throttle HUD & Minimap + Adaptive Auto-FPS Scaler (`engine-3d.js`):** `ui.updateHud()` diturunkan dari `60 Hz → 10 Hz` (`100ms`), minimap ke `12.5 Hz` (`80ms`), partikel ambien menyesuaikan preset via `setDrawRange`, serta **Adaptive Auto-FPS Scaler** otomatis menurunkan skala resolusi WebGL (`dynDprScale` hingga `0.62×`) saat FPS `< 38` dan memulihkannya saat `≥ 56` (teks HUD & overlay 2D tetap tajam!).
+  - **Preset Baru `⚡ Turbo 60 FPS` (`index.html`):** tersedia di Lobby & Pengaturan (`ultra`), mematikan rumput mikro & partikel ambien serta mengoptimalkan DPR untuk perangkat spek rendah. Cache PWA: **`verdantia3d-pwa-v17`**.
 
 ## Pembaruan v16 (`2026-12-25`, `fd431ff1-efda-406b-b5ac-584cbe4b3688`)
 - **Perbaikan Boss Tidak Lagi Diam/Kaku + AI Tempur Aktif & Animasi Penuh (`server.js`, `models-3d.js`, `engine-3d.js`, `sw.js`):**

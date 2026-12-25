@@ -178,7 +178,7 @@
       <div class="row" style="margin-top:8px;">
         <div style="flex:1"><label class="fld" style="margin-top:0">Room</label><input type="text" id="inp-room" value="PUBLIK" maxlength="10" /></div>
         <div style="flex:1"><label class="fld" style="margin-top:0">Grafis</label>
-          <select id="inp-gfx"><option value="low">Hemat (HP)</option><option value="med" selected>Seimbang</option><option value="high">Tinggi</option></select>
+          <select id="inp-gfx"><option value="ultra">⚡ Turbo 60 FPS (Super Ringan)</option><option value="low">Hemat (HP)</option><option value="med" selected>Seimbang (60 FPS)</option><option value="high">Tinggi</option></select>
         </div>
       </div>
     </div>
@@ -736,7 +736,7 @@ function openModal(name) {
     $('m-title').textContent = '⏸️ Pengaturan & Grafis';
     body.innerHTML = `
       <label class="fld">Kualitas Grafis (Smooth & Hemat RAM)</label>
-      <select id="p-gfx"><option value="low">Hemat (HP Kentang · Tanpa Bayangan)</option><option value="med">Seimbang (Direkomendasikan · 60 FPS)</option><option value="high">Tinggi (Detail & Bayangan Tajam)</option></select>
+      <select id="p-gfx"><option value="ultra">⚡ Turbo 60 FPS (Super Ringan · Auto-Scale)</option><option value="low">Hemat (HP Kentang · Auto-Scale)</option><option value="med">Seimbang (Direkomendasikan · 60 FPS)</option><option value="high">Tinggi (Detail & Bayangan)</option></select>
       <label class="fld">Zoom Kamera 3D</label>
       <input type="range" id="p-zoom" min="0.65" max="1.55" step="0.05" value="${localStorage.getItem('verdantia3d_zoom_v1') || 1}" />
       <label class="fld">Musik Latar (BGM)</label>

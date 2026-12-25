@@ -151,19 +151,33 @@ function getCraterTex(base = '#a78bfa') {
 }
 
 export function stdMat(color, opts = {}) {
-  const key = `s|${color}|${opts.rough ?? 0.62}|${opts.metal ?? 0.08}|${opts.emissive ?? 0}|${opts.emInt ?? 0}|${opts.trans ? 1 : 0}|${opts.op ?? 1}|${opts.flat ? 1 : 0}|${opts.side ?? 0}|${opts.texKey ?? ''}`;
+  const metal = opts.metal ?? 0.08;
+  const usePbr = metal >= 0.45;
+  const key = `${usePbr ? 's' : 'l'}|${color}|${opts.rough ?? 0.62}|${metal}|${opts.emissive ?? 0}|${opts.emInt ?? 0}|${opts.trans ? 1 : 0}|${opts.op ?? 1}|${opts.flat ? 1 : 0}|${opts.side ?? 0}|${opts.texKey ?? ''}`;
   let m = matCache.get(key);
   if (!m) {
-    m = new THREE.MeshStandardMaterial({
-      color,
-      roughness: opts.rough ?? 0.62,
-      metalness: opts.metal ?? 0.08,
-      flatShading: !!opts.flat,
-      transparent: !!opts.trans,
-      opacity: opts.op ?? 1,
-      side: opts.side ?? THREE.FrontSide,
-      map: opts.map || null,
-    });
+    if (usePbr) {
+      m = new THREE.MeshStandardMaterial({
+        color,
+        roughness: opts.rough ?? 0.32,
+        metalness: metal,
+        flatShading: !!opts.flat,
+        transparent: !!opts.trans,
+        opacity: opts.op ?? 1,
+        side: opts.side ?? THREE.FrontSide,
+        map: opts.map || null,
+      });
+    } else {
+      // MeshLambertMaterial is 2-3x faster on mobile/integrated GPUs with identical vibrant RPG colors!
+      m = new THREE.MeshLambertMaterial({
+        color,
+        flatShading: !!opts.flat,
+        transparent: !!opts.trans,
+        opacity: opts.op ?? 1,
+        side: opts.side ?? THREE.FrontSide,
+        map: opts.map || null,
+      });
+    }
     if (opts.emissive) {
       m.emissive = new THREE.Color(opts.emissive);
       m.emissiveIntensity = opts.emInt ?? 0.55;
@@ -437,6 +451,14 @@ export function createHeroModel(cloakColor = '#059669', weaponSpec = null, shiel
 
   if (weaponSpec) weaponSlot.add(createWeaponMesh(weaponSpec));
   if (shieldSpec) shieldSlot.add(createShieldMesh(shieldSpec.color || shieldSpec, shieldSpec.id || ''));
+
+  const blob = new THREE.Mesh(
+    getGeo('blob_sh', () => new THREE.CircleGeometry(0.62, 12)),
+    basicMat('#090d16', { trans: true, op: 0.34, depthWrite: false })
+  );
+  blob.rotation.x = -Math.PI / 2;
+  blob.position.y = 0.04;
+  root.add(blob);
 
   return { root, body, head, legL, legR, armL, armR, capePivot, weaponSlot, shieldSlot, mountSlot, shieldDome, torso };
 }
@@ -746,6 +768,15 @@ export function createEnemyModel(type, spec) {
       body.add(halo); extraSpin = halo;
     }
   }
+
+  const eBlob = new THREE.Mesh(
+    getGeo('blob_sh', () => new THREE.CircleGeometry(0.62, 12)),
+    basicMat('#090d16', { trans: true, op: 0.34, depthWrite: false })
+  );
+  eBlob.rotation.x = -Math.PI / 2;
+  eBlob.position.y = 0.04;
+  eBlob.scale.setScalar(Math.max(0.85, baseScale * 1.15));
+  g.add(eBlob);
 
   body.scale.setScalar(baseScale);
   if (ring) ring.scale.setScalar(Math.max(1, baseScale * 0.68));
