@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three.module.min.js';
 import * as D from './game-data.js';
 import {
-  stdMat, basicMat, getGeo, freezeStatic, getWaterTex, getTerrainTex, createGlowSprite,
-  createHeroModel, disposeHeroModel, createNpcModel, createMountModel, createEnemyModel,
+  stdMat, basicMat, getGeo, freezeStatic, getWaterTex, getTerrainTex, getGlowTex, createGlowSprite,
+  createHeroModel, disposeHeroModel, createNpcModel, createMountModel, createEnemyModel, createPetModel,
   createLandmarkModel, getInstancedPropDefs, getGroundFoliageDefs,
   createHouseModel, createVillageCenterModel, createVillageSupportProp,
   createShrineModel, createChestModel, createAltarModel, createCampfireModel,
@@ -14,7 +14,7 @@ const {
   T_WATER, T_GRASS, T_FOREST, T_SAND, T_STONE, T_BASALT, T_LAVA, T_ROAD, T_BRIDGE, T_PLAZA, T_SHALLOW,
   T_SNOW, T_SWAMP, T_ASTRAL, T_WHITE_SAND, T_TROPICAL, T_RICE, T_TROPICAL_WATER,
   T_SAKURA, T_PETAL_PATH, T_CRYSTAL, T_UNDERSEA, T_GALAXY, T_DRAGON_FLOOR,
-  BIOME_NAMES, REALM_TRANSITIONS, MOUNTS, MOUNT_ORDER, CLOAK_COLORS,
+  BIOME_NAMES, REALM_TRANSITIONS, MOUNTS, MOUNT_ORDER, PETS, PET_ORDER, CLOAK_COLORS,
   SPELLS, SPELL_ORDER, BOSS_SKILL_BY_TYPE,
   PARTS, ITEMS, ENEMY_TYPES, ENEMY_WEAPON_DROP, BOSS_WEAPON_DROP,
   COSTUMES, COSTUME_SLOTS, COSTUME_ORDER, rollCostumeDrop,
@@ -37,10 +37,10 @@ const LAYOUT_KEY = 'verdantia3d_layout_v1';
 const BUILD_GRID = 48;
 
 const GFX_PRESETS = {
-  ultra: { label: '⚡ Turbo 60', chunkR: 1, chunkR2: 1, shadows: false, shadowSize: 256, maxDpr: 0.72, folDensity: 0.0,  ambCount: 0,   cullDist: 1050, maxPeers: 8,  far: 128, autoScale: true },
-  low:   { label: 'Hemat',      chunkR: 1, chunkR2: 2, shadows: false, shadowSize: 256, maxDpr: 0.90, folDensity: 0.20, ambCount: 30,  cullDist: 1380, maxPeers: 10, far: 165, autoScale: true },
-  med:   { label: 'Seimbang',   chunkR: 2, chunkR2: 4, shadows: false, shadowSize: 512, maxDpr: 1.00, folDensity: 0.40, ambCount: 55,  cullDist: 1780, maxPeers: 14, far: 210, autoScale: true },
-  high:  { label: 'Tinggi',     chunkR: 2, chunkR2: 5, shadows: true,  shadowSize: 768, maxDpr: 1.35, folDensity: 0.85, ambCount: 110, cullDist: 2350, maxPeers: 16, far: 270, autoScale: false },
+  ultra: { label: '⚡ Turbo 60', chunkR: 1, chunkR2: 1, shadows: false, shadowSize: 256,  maxDpr: 0.72, folDensity: 0.0,  ambCount: 0,   cullDist: 1050, maxPeers: 8,  far: 128, autoScale: true },
+  low:   { label: 'Hemat',      chunkR: 1, chunkR2: 2, shadows: false, shadowSize: 256,  maxDpr: 0.90, folDensity: 0.20, ambCount: 30,  cullDist: 1380, maxPeers: 10, far: 165, autoScale: true },
+  med:   { label: 'Seimbang',   chunkR: 2, chunkR2: 4, shadows: true,  shadowSize: 512,  maxDpr: 1.00, folDensity: 0.40, ambCount: 55,  cullDist: 1780, maxPeers: 14, far: 210, autoScale: true },
+  high:  { label: 'Tinggi',     chunkR: 2, chunkR2: 5, shadows: true,  shadowSize: 1024, maxDpr: 1.35, folDensity: 0.85, ambCount: 110, cullDist: 2350, maxPeers: 16, far: 270, autoScale: false },
 };
 
 const toX3 = (wx) => (wx - WORLD_W / 2) * UNIT_SCALE;
@@ -339,7 +339,9 @@ export function startVerdantia3D(ui) {
       upgrades: { sword: 1, armor: 1, boots: 1, magic: 1, crit: 1, luck: 1 },
       shrines: [false, false, false, false],
       bossDefeated: false,
+      bossKills: 0,
       unlockedSpells: [], unlockedMounts: [], activeMount: null,
+      ownedPets: [], activePet: null,
       ownedCostumes: [],
       outfit: { hat: null, top: null, pants: null, shoes: null, cape: null },
       spellSlots: ['arcane', 'fireball', 'heal_aura'],
@@ -351,6 +353,11 @@ export function startVerdantia3D(ui) {
   function normalizeSave(raw) {
     const merged = Object.assign(defaultSave(), raw && typeof raw === 'object' ? raw : {});
     if (!Array.isArray(merged.ownedCostumes)) merged.ownedCostumes = [];
+    if (!Array.isArray(merged.ownedPets)) merged.ownedPets = [];
+    merged.ownedPets = merged.ownedPets.filter(id => !!PETS[id]);
+    merged.activePet = (merged.activePet && PETS[merged.activePet]) ? merged.activePet : null;
+    const minKills = (Array.isArray(merged.unlockedSpells) ? merged.unlockedSpells.length : 0) + (merged.bossDefeated ? 1 : 0);
+    merged.bossKills = Math.max(Math.round(Number(merged.bossKills) || 0), minKills);
     const baseOut = { hat: null, top: null, pants: null, shoes: null, cape: null };
     if (merged.outfit && typeof merged.outfit === 'object') {
       for (const k of ['hat', 'top', 'pants', 'shoes', 'cape']) {
@@ -379,6 +386,19 @@ export function startVerdantia3D(ui) {
     if (!outfitIds || typeof outfitIds !== 'object') return '||||';
     return `${outfitIds.hat || ''}|${outfitIds.top || ''}|${outfitIds.pants || ''}|${outfitIds.shoes || ''}|${outfitIds.cape || ''}`;
   }
+  function grantPetUnlock(petId, reason = '') {
+    const spec = PETS[petId];
+    if (!spec) return false;
+    gs.ownedPets = Array.isArray(gs.ownedPets) ? gs.ownedPets : [];
+    if (gs.ownedPets.includes(petId)) return false;
+    gs.ownedPets.push(petId);
+    if (!gs.activePet) { gs.activePet = petId; syncHeroPetVisual(); }
+    ui.toast(`Pet Baru Terbuka: ${spec.name}!${reason ? ' (' + reason + ')' : ''}`);
+    spawnFloatText(player.x, player.y, `Pet: ${spec.name}!`, spec.accent || '#fde047');
+    audio.playSfx('victory', 0.55, 0.05);
+    return true;
+  }
+
   function grantCostumeDrop(source, biome, chance = 1.0) {
     if (chance < 1 && Math.random() > chance) return null;
     gs.ownedCostumes = Array.isArray(gs.ownedCostumes) ? gs.ownedCostumes : [];
@@ -386,8 +406,11 @@ export function startVerdantia3D(ui) {
     const item = COSTUMES[id];
     if (!item) return null;
     const isNew = !gs.ownedCostumes.includes(id);
-    if (isNew) gs.ownedCostumes.push(id);
-    else gs.coins = (gs.coins || 0) + 15;
+    if (isNew) {
+      gs.ownedCostumes.push(id);
+      if (gs.ownedCostumes.length >= 15) grantPetUnlock('light_fairy', '15 Kostum');
+      if (gs.ownedCostumes.length >= 35) grantPetUnlock('astro_cat', '35 Kostum');
+    } else gs.coins = (gs.coins || 0) + 15;
     return { item, isNew };
   }
 
@@ -408,22 +431,26 @@ export function startVerdantia3D(ui) {
     const a = getItem(gs.armorId, gs.customItems) || ITEMS.traveler_tunic;
     const s = gs.shieldId ? getItem(gs.shieldId, gs.customItems) : null;
     const ac = gs.accessoryId ? getItem(gs.accessoryId, gs.customItems) : null;
+    const pet = (gs.activePet && PETS[gs.activePet]) ? PETS[gs.activePet] : null;
+    const pb = pet?.bonus || {};
     const u = gs.upgrades || {};
     const maxHp = Math.round(140 + (gs.level - 1) * 42 + ((u.armor || 1) - 1) * 35 + (a.hp || 0) + (s?.hp || 0) + (ac?.hp || 0));
-    const atk = Math.round((14 + (gs.level - 1) * 8 + ((u.sword || 1) - 1) * 9 + (w.atk || 0) + (ac?.atk || 0)) * (isDevAccount() ? dev.dmgMult : 1));
-    const def = Math.round((gs.level - 1) * 1.6 + ((u.armor || 1) - 1) * 3 + (a.def || 0) + (s?.def || 0) + (ac?.def || 0));
-    const spdBase = 235 + ((u.boots || 1) - 1) * 14 + (a.spd || 0) + (ac?.spd || 0);
+    const atk = Math.round((14 + (gs.level - 1) * 8 + ((u.sword || 1) - 1) * 9 + (w.atk || 0) + (ac?.atk || 0)) * (1 + (pb.atkPct || 0)) * (isDevAccount() ? dev.dmgMult : 1));
+    const def = Math.round(((gs.level - 1) * 1.6 + ((u.armor || 1) - 1) * 3 + (a.def || 0) + (s?.def || 0) + (ac?.def || 0)) * (1 + (pb.defPct || 0)));
+    const spdBase = (235 + ((u.boots || 1) - 1) * 14 + (a.spd || 0) + (ac?.spd || 0)) * (1 + (pb.spdPct || 0));
     const mount = gs.activeMount ? MOUNTS[gs.activeMount] : null;
     const spd = spdBase * (mount ? mount.speedMult : 1) * (player.slowTimer > 0 ? 0.62 : 1) * (isDevAccount() ? dev.speedMult : 1);
-    const crit = clamp(0.08 + ((u.crit || 1) - 1) * 0.03 + (w.crit || 0) + (ac?.crit || 0), 0, 0.85);
+    const crit = clamp(0.08 + ((u.crit || 1) - 1) * 0.03 + (w.crit || 0) + (ac?.crit || 0) + (pb.crit || 0), 0, 0.85);
     const lifesteal = (w.lifesteal || 0) + (ac?.lifesteal || 0);
-    const regen = (a.regen || 0) + (s?.regen || 0) + (ac?.regen || 0);
-    const magicMult = 1 + ((u.magic || 1) - 1) * 0.10 + (w.magicBonus || 0) + (a.magicBonus || 0) + (s?.magicBonus || 0) + (ac?.magicBonus || 0);
+    const regen = (a.regen || 0) + (s?.regen || 0) + (ac?.regen || 0) + (pb.regen || 0);
+    const magicMult = 1 + ((u.magic || 1) - 1) * 0.10 + (w.magicBonus || 0) + (a.magicBonus || 0) + (s?.magicBonus || 0) + (ac?.magicBonus || 0) + (pb.magicBonus || 0);
+    const coinMult = 1 + (pb.coinMult || 0);
+    const petLuck = pb.luck || 0;
     const block = s?.block || 0;
     const range = 115 + (w.range || 0) * 1.8;
     const atkCd = Math.max(0.14, (w.atkCd || 0.24) * 0.95);
     const xpNeed = Math.round(90 * Math.pow(1.16, Math.min(80, gs.level - 1)) + gs.level * 120);
-    return { maxHp, atk, def, spd, crit, lifesteal, regen, magicMult, block, range, atkCd, xpNeed, weapon: w, armor: a, shield: s };
+    return { maxHp, atk, def, spd, crit, lifesteal, regen, magicMult, coinMult, petLuck, block, range, atkCd, xpNeed, weapon: w, armor: a, shield: s, pet };
   }
 
   /* =========================================================
@@ -446,17 +473,19 @@ export function startVerdantia3D(ui) {
   const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.5, gfx.far);
   let camYaw = 0, camPitch = 0.72, camShake = 0;
 
-  const hemiLight = new THREE.HemisphereLight(0xbde0ff, 0x4d7c3f, 0.98);
+  const hemiLight = new THREE.HemisphereLight(0xbde0ff, 0x3b5f32, 0.58);
   scene.add(hemiLight);
-  const sunLight = new THREE.DirectionalLight(0xfff7dc, 1.32);
-  sunLight.position.set(20, 36, 16);
-  sunLight.shadow.camera.near = 6;
-  sunLight.shadow.camera.far = 96;
-  const sCam = 28;
+  const sunLight = new THREE.DirectionalLight(0xfff7dc, 1.78);
+  sunLight.position.set(24, 30, 18);
+  sunLight.shadow.camera.near = 4;
+  sunLight.shadow.camera.far = 94;
+  const sCam = 24;
   sunLight.shadow.camera.left = -sCam; sunLight.shadow.camera.right = sCam;
   sunLight.shadow.camera.top = sCam; sunLight.shadow.camera.bottom = -sCam;
-  sunLight.shadow.bias = -0.0009;
+  sunLight.shadow.bias = -0.0004;
+  sunLight.shadow.normalBias = 0.045;
   scene.add(sunLight, sunLight.target);
+  let sunDirX = 0.56, sunDirY = 0.72, sunDirZ = 0.40;
 
   let lastChunkKey = '';
   let dynDprScale = 1.0;
@@ -608,44 +637,82 @@ export function startVerdantia3D(ui) {
   cloudMesh.visible = gfxKey !== 'ultra';
   scene.add(cloudMesh);
 
-  // 1-Draw-Call Ambient Living Fauna (Butterflies / Fireflies / Sea Birds / Jellyfish / Ember Wisps!)
-  const FAUNA_COUNT = 16;
-  const faunaGeo = new THREE.OctahedronGeometry(0.18, 0);
+  // 1-Draw-Call World-Space Ambient Living Fauna (Butterflies / Fireflies / Sea Creatures wandering freely in 3D!)
+  const FAUNA_COUNT = 18;
+  const faunaGeo = new THREE.OctahedronGeometry(0.17, 0);
   const faunaMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.92 });
   faunaMesh = new THREE.InstancedMesh(faunaGeo, faunaMat, FAUNA_COUNT);
   faunaMesh.frustumCulled = false;
-  const faunaSeeds = Array.from({ length: FAUNA_COUNT }, (_, i) => ({
-    ang: (i / FAUNA_COUNT) * Math.PI * 2,
-    rad: 6 + (i % 5) * 3.8,
-    yBase: 1.2 + (i % 4) * 0.9,
-    spd: 0.35 + (i % 3) * 0.22,
-    ph: Math.random() * Math.PI * 2,
-  }));
+  const initPx3 = toX3(player.x), initPz3 = toZ3(player.y);
+  const faunaSeeds = Array.from({ length: FAUNA_COUNT }, (_, i) => {
+    const a = (i / FAUNA_COUNT) * Math.PI * 2 + Math.random() * 0.4;
+    const r = 7 + Math.random() * 16;
+    return {
+      wx: initPx3 + Math.cos(a) * r,
+      wz: initPz3 + Math.sin(a) * r,
+      yOff: 1.0 + (i % 4) * 0.75 + Math.random() * 0.4,
+      heading: Math.random() * Math.PI * 2,
+      turnRate: (Math.random() - 0.5) * 1.4,
+      turnTimer: 1 + Math.random() * 2.5,
+      spd: 1.15 + (i % 4) * 0.38,
+      ph: Math.random() * Math.PI * 2,
+    };
+  });
   faunaMesh.visible = gfxKey !== 'ultra';
   scene.add(faunaMesh);
 
-  // 1-Draw-Call Ambient Biome Weather Particles (rain, snow, sakura petals, embers, bubbles, fireflies)
+  // 1-Draw-Call True World-Space Ambient Weather Particles (soft glowing orbs/petals/snow/rain — never glued to screen!)
   const AMB_COUNT = 110;
   ambGeo = new THREE.BufferGeometry();
   const ambPos = new Float32Array(AMB_COUNT * 3);
   const ambSeed = new Float32Array(AMB_COUNT);
+  const ambVelX = new Float32Array(AMB_COUNT);
+  const ambVelZ = new Float32Array(AMB_COUNT);
   for (let i = 0; i < AMB_COUNT; i++) {
-    ambPos[i * 3] = (Math.random() - 0.5) * 44;
-    ambPos[i * 3 + 1] = 0.6 + Math.random() * 11;
-    ambPos[i * 3 + 2] = (Math.random() - 0.5) * 44;
+    ambPos[i * 3] = initPx3 + (Math.random() - 0.5) * 44;
+    ambPos[i * 3 + 1] = 0.6 + Math.random() * 11.5;
+    ambPos[i * 3 + 2] = initPz3 + (Math.random() - 0.5) * 44;
     ambSeed[i] = Math.random() * Math.PI * 2;
+    ambVelX[i] = (Math.random() - 0.5) * 1.4;
+    ambVelZ[i] = (Math.random() - 0.5) * 1.4;
   }
   ambGeo.setAttribute('position', new THREE.BufferAttribute(ambPos, 3));
-  const ambMat = new THREE.PointsMaterial({ color: 0xfef08a, size: 0.36, transparent: true, opacity: 0.82, depthWrite: false });
+  const ambMat = new THREE.PointsMaterial({
+    color: 0xfef08a,
+    map: getGlowTex(),
+    size: 0.68,
+    transparent: true,
+    opacity: 0.85,
+    alphaTest: 0.02,
+    depthWrite: false,
+  });
   ambPoints = new THREE.Points(ambGeo, ambMat);
+  ambPoints.frustumCulled = false;
   ambGeo.setDrawRange(0, gfx.ambCount || 0);
   ambPoints.visible = (gfx.ambCount || 0) > 0;
   scene.add(ambPoints);
 
   /* =========================================================
-     HERO & MOUNT VISUALS
+     HERO, MOUNT & PERMANENT COMPANION PET VISUALS
      ========================================================= */
   let heroModel = null, activeMountVisual = null, activeMountId = null, orbitBladesMesh = null;
+  let heroPetVisual = null, activeHeroPetId = null;
+  const heroPetPos = { x: player.x - 42, y: player.y + 32, yaw: 0, phase: 0 };
+
+  function syncHeroPetVisual() {
+    const pid = (gs.activePet && PETS[gs.activePet]) ? gs.activePet : null;
+    if (activeHeroPetId === pid) return;
+    if (heroPetVisual) { scene.remove(heroPetVisual.root); heroPetVisual = null; }
+    activeHeroPetId = pid;
+    if (pid) {
+      heroPetVisual = createPetModel(pid, PETS[pid]);
+      heroPetPos.x = player.x - Math.sin(player.yaw) * 46 + Math.cos(player.yaw) * 32;
+      heroPetPos.y = player.y - Math.cos(player.yaw) * 46 - Math.sin(player.yaw) * 32;
+      heroPetPos.yaw = player.yaw;
+      heroPetVisual.root.position.set(toX3(heroPetPos.x), getSurfaceY(heroPetPos.x, heroPetPos.y, true), toZ3(heroPetPos.y));
+      scene.add(heroPetVisual.root);
+    }
+  }
 
   function rebuildHeroVisual() {
     if (heroModel) { scene.remove(heroModel.root); disposeHeroModel(heroModel); }
@@ -665,6 +732,7 @@ export function startVerdantia3D(ui) {
     heroModel.root.add(orbitBladesMesh);
     activeMountId = null;
     syncMountVisual();
+    syncHeroPetVisual();
   }
   function syncMountVisual() {
     if (!heroModel || activeMountId === gs.activeMount) return;
@@ -778,15 +846,24 @@ export function startVerdantia3D(ui) {
 
   const terrainTex = getTerrainTex();
   const waterTex = getWaterTex();
-  const terrainMat = new THREE.MeshLambertMaterial({ vertexColors: true, map: terrainTex, flatShading: true });
+  // Smooth shaded terrain with analytical heightfield corner normals -> ZERO straight black lines on grass!
+  const terrainMat = new THREE.MeshLambertMaterial({ vertexColors: true, map: terrainTex, flatShading: false });
   const chunkWaterGeo = getGeo('chunk_water_shared', () => new THREE.PlaneGeometry(CHUNK_TILES * TILE_3D, CHUNK_TILES * TILE_3D));
   const chunkWaterMat = stdMat('#38bdf8', { map: waterTex, texKey: 'water_caustic', trans: true, op: 0.64 });
+
+  function cornerNormal(vx, vy) {
+    const hL = cornerHeight(vx - 1, vy), hR = cornerHeight(vx + 1, vy);
+    const hU = cornerHeight(vx, vy - 1), hD = cornerHeight(vx, vy + 1);
+    const nx = hL - hR, ny = TILE_3D * 2.0, nz = hU - hD;
+    const inv = 1 / Math.hypot(nx, ny, nz);
+    return [nx * inv, ny * inv, nz * inv];
+  }
 
   function buildChunk(cx, cy) {
     const key = `${cx},${cy}`;
     const group = new THREE.Group();
     const x0 = cx * CHUNK_TILES, y0 = cy * CHUNK_TILES;
-    const positions = [], colors = [], uvs = [], indices = [];
+    const positions = [], normals = [], colors = [], uvs = [], indices = [];
     let vi = 0, hasWater = false;
 
     for (let ly = 0; ly < CHUNK_TILES; ly++) {
@@ -796,16 +873,22 @@ export function startVerdantia3D(ui) {
         const idx = ty * MAP_W + tx, t = world.tiles[idx];
         if (t === T_WATER || t === T_TROPICAL_WATER || t === T_SHALLOW) hasWater = true;
         const pal = world.TILE_PALETTE[t] || [80, 160, 74];
-        const v = (world.tileVar[idx] - 1.5) * 7;
+        const v = (world.tileVar[idx] - 1.5) * 6;
         const r = clamp((pal[0] + v) / 255, 0, 1), g = clamp((pal[1] + v) / 255, 0, 1), b = clamp((pal[2] + v) / 255, 0, 1);
         const h00 = cornerHeight(tx, ty);
         const h10 = cornerHeight(tx + 1, ty);
         const h11 = cornerHeight(tx + 1, ty + 1);
         const h01 = cornerHeight(tx, ty + 1);
+        const n00 = cornerNormal(tx, ty);
+        const n10 = cornerNormal(tx + 1, ty);
+        const n11 = cornerNormal(tx + 1, ty + 1);
+        const n01 = cornerNormal(tx, ty + 1);
         const wx0 = toX3(tx * TILE), wx1 = wx0 + TILE_3D, wz0 = toZ3(ty * TILE), wz1 = wz0 + TILE_3D;
+        const u0 = tx * 0.25, u1 = (tx + 1) * 0.25, v0 = ty * 0.25, v1 = (ty + 1) * 0.25;
         positions.push(wx0, h00, wz0, wx1, h10, wz0, wx1, h11, wz1, wx0, h01, wz1);
+        normals.push(n00[0], n00[1], n00[2], n10[0], n10[1], n10[2], n11[0], n11[1], n11[2], n01[0], n01[1], n01[2]);
         colors.push(r, g, b, r, g, b, r, g, b, r, g, b);
-        uvs.push(0, 0, 1, 0, 1, 1, 0, 1);
+        uvs.push(u0, v0, u1, v0, u1, v1, u0, v1);
         indices.push(vi, vi + 3, vi + 1, vi + 1, vi + 3, vi + 2);
         vi += 4;
       }
@@ -815,10 +898,10 @@ export function startVerdantia3D(ui) {
     if (indices.length > 0) {
       terrainGeo = new THREE.BufferGeometry();
       terrainGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      terrainGeo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
       terrainGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
       terrainGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
       terrainGeo.setIndex(indices);
-      terrainGeo.computeVertexNormals();
       const mesh = new THREE.Mesh(terrainGeo, terrainMat);
       mesh.receiveShadow = true;
       group.add(mesh);
@@ -859,8 +942,8 @@ export function startVerdantia3D(ui) {
       const ims = [];
       for (const part of parts) {
         const im = new THREE.InstancedMesh(part.geo, part.mat, count);
-        // Never double-render hundreds of instanced props in shadow map pass (massive FPS win!)
-        im.castShadow = false;
+        // Cast tree/rock shadows on High preset for dramatic depth; keep Med/Low/Ultra fast!
+        im.castShadow = gfxKey === 'high' && !NO_SHADOW_TYPES.has(type);
         im.receiveShadow = gfx.shadows;
         ims.push(im);
         group.add(im);
@@ -1835,12 +1918,14 @@ export function startVerdantia3D(ui) {
     gs.unlockedSpells = Array.isArray(gs.unlockedSpells) ? gs.unlockedSpells : [];
     gs.unlockedMounts = Array.isArray(gs.unlockedMounts) ? gs.unlockedMounts : [];
 
-    gs.xp += spec.xp || 20; gs.coins += spec.coins || 10;
+    const stNow = calcStats();
+    gs.xp += spec.xp || 20; gs.coins += Math.round((spec.coins || 10) * (stNow.coinMult || 1));
     if (type.includes('golem') || type.includes('crab')) gs.ore += 2;
     if (type.includes('treant') || type.includes('boar')) gs.wood += 2;
 
     if (spec.isBoss) {
       if (type === 'boss') gs.bossDefeated = true;
+      gs.bossKills = (gs.bossKills || 0) + 1;
       const rewardParts = [];
 
       // 1. 100% Guaranteed Boss Special Skill Unlock!
@@ -1859,7 +1944,7 @@ export function startVerdantia3D(ui) {
       }
 
       // 3. Bonus Gear & Forge Parts from Boss Loot Table
-      const luck = ((gs.upgrades?.luck || 1) - 1) * 0.04;
+      const luck = ((gs.upgrades?.luck || 1) - 1) * 0.04 + (stNow.petLuck || 0);
       const gId = rollGearLoot(type, luck);
       if (gId && ITEMS[gId] && gId !== bossW) gs.bag[gId] = (gs.bag[gId] || 0) + 1;
       const pId = rollPartLoot(type, luck);
@@ -1876,6 +1961,16 @@ export function startVerdantia3D(ui) {
       const cosDrop = grantCostumeDrop('boss', bossBiome, 1.0);
       if (cosDrop) {
         rewardParts.push(`👗 ${cosDrop.isNew ? 'Kostum Baru' : 'Kostum'}: ${cosDrop.item.icon} ${cosDrop.item.name}`);
+      }
+
+      // 6. Companion Pet Milestone & Biome Boss Drops!
+      if (gs.bossKills >= 5 && grantPetUnlock('mini_phoenix', '5 Boss Dikalahkan')) {
+        rewardParts.push('Pet Baru: Phoenix Mini');
+      }
+      const biomePetMap = { sakura: 'kitsune_pet', lake: 'sea_turtle', undersea: 'sea_turtle', bali: 'baby_barong', volcano: 'mini_dragon', dragon_palace: 'mini_dragon' };
+      const bpId = biomePetMap[bossBiome];
+      if (bpId && Math.random() < 0.42 && grantPetUnlock(bpId, 'Drop Boss')) {
+        rewardParts.push(`Pet Baru: ${PETS[bpId].name}`);
       }
 
       const subMsg = rewardParts.length ? rewardParts.join(' · ') : `Dikalahkan${killerName ? ' oleh ' + killerName : ''}!`;
@@ -2591,7 +2686,8 @@ export function startVerdantia3D(ui) {
           x: player.x, y: player.y, angle: Number(player.yaw.toFixed(2)),
           weaponId: gs.weaponId, armorId: gs.armorId, shieldId: gs.shieldId,
           weaponVisual: getActiveWeaponVisual(),
-          outfit: gs.outfit, mountId: gs.activeMount,
+          outfit: gs.outfit, mountId: gs.activeMount, petId: gs.activePet,
+          costumeCount: (gs.ownedCostumes || []).length, bossKills: gs.bossKills || 0,
         });
         if (Array.isArray(gs.structures) && gs.structures.length > 0) {
           wsSend({ type: 'structures_sync', structures: gs.structures });
@@ -2830,7 +2926,12 @@ export function startVerdantia3D(ui) {
 
   function removePeer(id) {
     const pr = peers.get(id);
-    if (pr) { peerGroup.remove(pr.model.root); disposeHeroModel(pr.model); peers.delete(id); }
+    if (pr) {
+      peerGroup.remove(pr.model.root);
+      if (pr.petVisual) peerGroup.remove(pr.petVisual.root);
+      disposeHeroModel(pr.model);
+      peers.delete(id);
+    }
   }
 
   function syncNearbyPeers(list) {
@@ -2869,6 +2970,7 @@ export function startVerdantia3D(ui) {
       peerGroup.add(m.root);
       entry = {
         data: { ...p }, model: m, mountId: null, mountVisual: null,
+        petId: null, petVisual: null, petX: px - 36, petY: py + 24, petYaw: 0,
         weaponId: p.weaponId || 'wood_sword', weaponSig: pWeapSig, shieldId: p.shieldId || null,
         outfitSig: pOutfitSig,
         curX: px, curY: py, curYaw: Number.isFinite(p.angle) ? p.angle : 0,
@@ -2924,6 +3026,19 @@ export function startVerdantia3D(ui) {
       while (entry.model.shieldSlot.children.length) entry.model.shieldSlot.remove(entry.model.shieldSlot.children[0]);
       const sSpec = newS ? getItem(newS) : null;
       if (sSpec) entry.model.shieldSlot.add(createShieldMesh(sSpec.color || sSpec, sSpec.id || ''));
+    }
+    // Live-sync peer permanent companion pet!
+    const newPet = (p.petId && PETS[p.petId]) ? p.petId : null;
+    if (entry.petId !== newPet) {
+      if (entry.petVisual) { peerGroup.remove(entry.petVisual.root); entry.petVisual = null; }
+      entry.petId = newPet;
+      if (newPet) {
+        entry.petVisual = createPetModel(newPet, PETS[newPet]);
+        entry.petX = (entry.curX || 0) - 36;
+        entry.petY = (entry.curY || 0) + 24;
+        entry.petVisual.root.position.set(toX3(entry.petX), getSurfaceY(entry.petX, entry.petY, true), toZ3(entry.petY));
+        peerGroup.add(entry.petVisual.root);
+      }
     }
   }
 
@@ -3734,7 +3849,9 @@ export function startVerdantia3D(ui) {
         hp: Math.round(player.hp), maxHp: st.maxHp, lvl: gs.level,
         weaponId: gs.weaponId, armorId: gs.armorId, shieldId: gs.shieldId,
         weaponVisual: getActiveWeaponVisual(),
-        outfit: gs.outfit, walking: player.walking, mountId: gs.activeMount, scale: isDevAccount() ? dev.scale : 1,
+        outfit: gs.outfit, walking: player.walking, mountId: gs.activeMount, petId: gs.activePet,
+        costumeCount: (gs.ownedCostumes || []).length, bossKills: gs.bossKills || 0,
+        scale: isDevAccount() ? dev.scale : 1,
       });
     }
   }
@@ -3785,10 +3902,13 @@ export function startVerdantia3D(ui) {
     scene.fog.color.lerp(_cFog, f);
     scene.fog.density = lerp(scene.fog.density, env.density * (1 + nightMix * 0.14), f);
     sunLight.color.lerp(_cSun, f);
-    sunLight.intensity = lerp(sunLight.intensity, isFixedDarkRealm ? 1.25 : (1.35 - nightMix * 0.58 + sunsetMix * 0.12), f);
+    // Crisp high-contrast directional sunlight vs ambient hemisphere so lighting & shadows POP!
+    const sunIntTarget = isFixedDarkRealm ? 1.50 : (1.78 - nightMix * 0.98 + sunsetMix * 0.14);
+    const hemiIntTarget = isFixedDarkRealm ? 0.56 : (0.58 - nightMix * 0.24 - sunsetMix * 0.08);
+    sunLight.intensity = lerp(sunLight.intensity, sunIntTarget, f);
     hemiLight.color.lerp(_cHemi, f);
     hemiLight.groundColor.lerp(_cGnd, f);
-    hemiLight.intensity = lerp(hemiLight.intensity, isFixedDarkRealm ? 0.95 : (1.0 - nightMix * 0.34), f);
+    hemiLight.intensity = lerp(hemiLight.intensity, hemiIntTarget, f);
 
     // Animate rippling water UV scroll!
     waterTex.offset.x = (waterTex.offset.x + dt * 0.085) % 1;
@@ -3815,6 +3935,19 @@ export function startVerdantia3D(ui) {
       sunDisc.visible = sunDisc.position.y > -12;
       moonDisc.position.set(-Math.cos(celAng) * celR, -Math.sin(celAng) * celR, celR * 0.35);
       moonDisc.visible = moonDisc.position.y > -12;
+      // Align directional shadow vector with active Sun (day/sunset) or Moon (night) for dramatic angled shadows!
+      const useMoon = sunElev < -0.05;
+      const sx = useMoon ? -Math.cos(celAng) : Math.cos(celAng);
+      const sy = Math.max(0.38, Math.abs(Math.sin(celAng)) * 0.88 + 0.18);
+      const sz = useMoon ? 0.42 : -0.42;
+      const inv = 1 / Math.hypot(sx, sy, sz);
+      sunDirX = lerp(sunDirX, sx * inv, f);
+      sunDirY = lerp(sunDirY, sy * inv, f);
+      sunDirZ = lerp(sunDirZ, sz * inv, f);
+    } else {
+      sunDirX = lerp(sunDirX, 0.52, f);
+      sunDirY = lerp(sunDirY, 0.74, f);
+      sunDirZ = lerp(sunDirZ, 0.42, f);
     }
 
     // Drifting low-poly clouds (hidden in ultra/undersea/galaxy/dragon realms)
@@ -3837,7 +3970,7 @@ export function startVerdantia3D(ui) {
       }
     }
 
-    // Ambient Living Fauna (Butterflies / Fireflies / Sea Birds / Jellyfish / Ember Wisps!)
+    // World-Space Ambient Living Fauna (wanders organically in 3D world — player naturally walks past them!)
     if (faunaMesh && faunaMesh.visible) {
       const fCol = currentBiome === 'undersea' ? 0x67e8f9
         : currentBiome === 'sakura' ? 0xf9a8d4
@@ -3848,14 +3981,28 @@ export function startVerdantia3D(ui) {
       faunaMat.color.lerp(_cTmp.setHex(fCol), f);
       for (let i = 0; i < FAUNA_COUNT; i++) {
         const fs = faunaSeeds[i];
-        const a = fs.ang + globalTime * fs.spd;
-        const fx = px3 + Math.cos(a) * fs.rad;
-        const fz = pz3 + Math.sin(a) * fs.rad;
-        const fy = getTerrainHeight(fromX3(fx), fromZ3(fz)) + fs.yBase + Math.sin(globalTime * 3.8 + fs.ph) * 0.55;
-        const flap = 0.65 + Math.abs(Math.sin(globalTime * 11 + fs.ph)) * 0.7;
-        _dummy.position.set(fx, fy, fz);
-        _dummy.rotation.set(0, -a, Math.sin(globalTime * 8 + fs.ph) * 0.4);
-        _dummy.scale.set(flap, 0.45, 0.85);
+        fs.turnTimer -= dt;
+        if (fs.turnTimer <= 0) {
+          fs.turnTimer = 1.1 + Math.random() * 2.4;
+          fs.turnRate = (Math.random() - 0.5) * 2.1;
+        }
+        fs.heading += fs.turnRate * dt;
+        fs.wx += Math.cos(fs.heading) * fs.spd * dt;
+        fs.wz += Math.sin(fs.heading) * fs.spd * dt;
+        // Silently respawn near far horizon only if far away from player (> 28m)
+        const ddx = fs.wx - px3, ddz = fs.wz - pz3;
+        if (ddx * ddx + ddz * ddz > 28 * 28) {
+          const spawnAng = Math.random() * Math.PI * 2;
+          const spawnR = 19 + Math.random() * 7;
+          fs.wx = px3 + Math.cos(spawnAng) * spawnR;
+          fs.wz = pz3 + Math.sin(spawnAng) * spawnR;
+          fs.heading = spawnAng + Math.PI + (Math.random() - 0.5) * 1.4;
+        }
+        const fy = getTerrainHeight(fromX3(fs.wx), fromZ3(fs.wz)) + fs.yOff + Math.sin(globalTime * 3.2 + fs.ph) * 0.48;
+        const flap = 0.6 + Math.abs(Math.sin(globalTime * 10.5 + fs.ph)) * 0.72;
+        _dummy.position.set(fs.wx, fy, fs.wz);
+        _dummy.rotation.set(0, -fs.heading, Math.sin(globalTime * 7 + fs.ph) * 0.35);
+        _dummy.scale.set(flap, 0.42, 0.85);
         _dummy.updateMatrix();
         faunaMesh.setMatrixAt(i, _dummy.matrix);
       }
@@ -3870,33 +4017,52 @@ export function startVerdantia3D(ui) {
       starField.position.set(px3, 0, pz3);
     }
 
-    // Dynamic Biome Weather Particles (Rain in Swamp/Forest, Snow in Tundra, Petals in Sakura, Embers in Volcano, Bubbles in Undersea, Fireflies at Night!)
+    // True 3D World-Space Ambient Weather Particles (toroidal wrap around player — never glued to camera!)
     const ambColors = {
       sakura: 0xfbcfe8, tundra: 0xf0f9ff, undersea: 0x67e8f9, volcano: 0xf97316, dragon_palace: 0xfb923c,
       galaxy: 0xe879f9, astral: 0xc084fc, crystal: 0x7dd3fc, swamp: 0xa3e635, bali: 0xfef08a, forest: 0x93c5fd,
     };
     const activeAmb = gfx.ambCount || 0;
     if (activeAmb > 0) {
-      const weatherCol = (nightMix > 0.45 && (currentBiome === 'village' || currentBiome === 'meadow' || currentBiome === 'bali'))
-        ? 0xd9f99d : (ambColors[currentBiome] || 0xfef08a);
+      const isNightFirefly = nightMix > 0.45 && (currentBiome === 'village' || currentBiome === 'meadow' || currentBiome === 'bali');
+      const weatherCol = isNightFirefly ? 0xd9f99d : (ambColors[currentBiome] || 0xfef08a);
       ambMat.color.lerp(_cTmp.setHex(weatherCol), f);
-      ambPoints.position.set(px3, 0, pz3);
       const arr = ambGeo.attributes.position.array;
       const isRain = currentBiome === 'swamp' || currentBiome === 'forest';
       const isFalling = currentBiome === 'sakura' || currentBiome === 'tundra';
       const isRising = currentBiome === 'undersea' || currentBiome === 'volcano' || currentBiome === 'dragon_palace';
+      const halfBox = 22, fullBox = 44;
       for (let i = 0; i < activeAmb; i++) {
         const i3 = i * 3;
         if (isRain) {
-          arr[i3] += dt * 1.1;
-          arr[i3 + 1] -= dt * 7.8;
-          if (arr[i3] > 22) arr[i3] = -22;
+          arr[i3] += dt * 0.8;
+          arr[i3 + 1] -= dt * 8.2;
+          arr[i3 + 2] += dt * 0.35;
+        } else if (isFalling) {
+          arr[i3] += (ambVelX[i] * 0.75 + Math.sin(globalTime * 1.1 + ambSeed[i]) * 0.95) * dt;
+          arr[i3 + 1] -= dt * (currentBiome === 'tundra' ? 1.55 : 1.15);
+          arr[i3 + 2] += (ambVelZ[i] * 0.75 + Math.cos(globalTime * 0.9 + ambSeed[i]) * 0.65) * dt;
+        } else if (isRising) {
+          arr[i3] += (ambVelX[i] * 0.45 + Math.sin(globalTime * 1.4 + ambSeed[i]) * 0.5) * dt;
+          arr[i3 + 1] += dt * 1.45;
+          arr[i3 + 2] += (ambVelZ[i] * 0.45 + Math.cos(globalTime * 1.2 + ambSeed[i]) * 0.5) * dt;
         } else {
-          arr[i3] += Math.sin(globalTime * 0.9 + ambSeed[i]) * dt * (isFalling ? 1.5 : 0.55);
-          arr[i3 + 1] += dt * (isFalling ? -1.45 : isRising ? 1.65 : Math.sin(globalTime * 1.8 + ambSeed[i]) * 0.5);
+          // Gentle world-space floating fireflies / pollen / magic motes
+          arr[i3] += (ambVelX[i] * 0.42 + Math.sin(globalTime * 0.8 + ambSeed[i]) * 0.42) * dt;
+          arr[i3 + 1] += Math.sin(globalTime * 1.5 + ambSeed[i]) * 0.45 * dt;
+          arr[i3 + 2] += (ambVelZ[i] * 0.42 + Math.cos(globalTime * 0.75 + ambSeed[i]) * 0.42) * dt;
         }
-        if (arr[i3 + 1] < 0.3) arr[i3 + 1] = 11.5;
-        else if (arr[i3 + 1] > 12.0) arr[i3 + 1] = 0.5;
+        // Seamless toroidal wrap in world space so particles stay dense without ever moving WITH the player!
+        let dx = arr[i3] - px3;
+        if (dx > halfBox) arr[i3] -= fullBox * Math.ceil((dx - halfBox) / fullBox);
+        else if (dx < -halfBox) arr[i3] += fullBox * Math.ceil((-halfBox - dx) / fullBox);
+        let dz = arr[i3 + 2] - pz3;
+        if (dz > halfBox) arr[i3 + 2] -= fullBox * Math.ceil((dz - halfBox) / fullBox);
+        else if (dz < -halfBox) arr[i3 + 2] += fullBox * Math.ceil((-halfBox - dz) / fullBox);
+
+        const gH = getTerrainHeight(fromX3(arr[i3]), fromZ3(arr[i3 + 2]));
+        if (arr[i3 + 1] < gH + 0.35) arr[i3 + 1] = gH + (isRising ? 0.5 : 10.5 + (ambSeed[i] % 2));
+        else if (arr[i3 + 1] > gH + 12.2) arr[i3 + 1] = gH + 0.55;
       }
       ambGeo.attributes.position.needsUpdate = true;
     }
@@ -4253,6 +4419,37 @@ export function startVerdantia3D(ui) {
       }
     }
 
+    // Animate Hero's Permanent 3D Companion Pet (smooth spring follow + hop/fly/wing flap!)
+    if (heroPetVisual) {
+      const txP = player.x - Math.sin(player.yaw) * 44 + Math.cos(player.yaw) * 34;
+      const tyP = player.y - Math.cos(player.yaw) * 44 - Math.sin(player.yaw) * 34;
+      const dPet = Math.hypot(txP - heroPetPos.x, tyP - heroPetPos.y);
+      if (dPet > 420) { heroPetPos.x = txP; heroPetPos.y = tyP; }
+      else {
+        const pf = 1 - Math.exp(-5.6 * dt);
+        heroPetPos.x = lerp(heroPetPos.x, txP, pf);
+        heroPetPos.y = lerp(heroPetPos.y, tyP, pf);
+      }
+      const movingPet = dPet > 6;
+      heroPetPos.phase += dt * (movingPet ? 11.5 : 4.2);
+      const wantYaw = movingPet ? Math.atan2(txP - heroPetPos.x, tyP - heroPetPos.y) : player.yaw;
+      let yd = wantYaw - heroPetPos.yaw;
+      while (yd > Math.PI) yd -= Math.PI * 2;
+      while (yd < -Math.PI) yd += Math.PI * 2;
+      heroPetPos.yaw += yd * Math.min(1, dt * 8);
+      const petBaseH = getSurfaceY(heroPetPos.x, heroPetPos.y, heroPetVisual.flies || !!activeMountVisual);
+      const hoverY = heroPetVisual.flies ? (0.95 + Math.sin(globalTime * 4.4) * 0.24) : (Math.abs(Math.sin(heroPetPos.phase)) * (movingPet ? 0.32 : 0.08));
+      heroPetVisual.root.position.set(toX3(heroPetPos.x), petBaseH + (activeMountVisual ? 0.7 : 0), toZ3(heroPetPos.y));
+      heroPetVisual.root.rotation.y = heroPetPos.yaw;
+      heroPetVisual.body.position.y = hoverY;
+      if (heroPetVisual.wingL) {
+        const fl = Math.sin(globalTime * 13.5) * 0.58;
+        heroPetVisual.wingL.rotation.z = fl;
+        heroPetVisual.wingR.rotation.z = -fl;
+      }
+      if (heroPetVisual.tail) heroPetVisual.tail.rotation.y = Math.sin(globalTime * 8.5) * 0.38;
+    }
+
     for (const e of enemies) {
       const movedDist = Math.hypot(e.x - (e.prevX ?? e.x), e.y - (e.prevY ?? e.y));
       e.prevX = e.x; e.prevY = e.y;
@@ -4407,6 +4604,20 @@ export function startVerdantia3D(ui) {
         if (pr.mountVisual.tail) pr.mountVisual.tail.rotation.y = Math.sin(globalTime * 6) * 0.3;
         if (pr.mountVisual.ring) pr.mountVisual.ring.rotation.z += dt * 2.4;
       }
+      if (pr.petVisual) {
+        const txP = pr.curX - Math.sin(pr.curYaw) * 44 + Math.cos(pr.curYaw) * 34;
+        const tyP = pr.curY - Math.cos(pr.curYaw) * 44 - Math.sin(pr.curYaw) * 34;
+        const pf = 1 - Math.exp(-5.4 * dt);
+        pr.petX = lerp(pr.petX ?? txP, txP, pf);
+        pr.petY = lerp(pr.petY ?? tyP, tyP, pf);
+        const pH = getSurfaceY(pr.petX, pr.petY, pr.petVisual.flies || !!pr.mountVisual);
+        const hov = pr.petVisual.flies ? (0.95 + Math.sin(globalTime * 4.4 + (pr.data.id || 1)) * 0.22) : Math.abs(Math.sin(pr.walkPhase * 1.1)) * (isMoving ? 0.28 : 0.06);
+        pr.petVisual.root.position.set(toX3(pr.petX), pH + (pr.mountVisual ? 0.7 : 0), toZ3(pr.petY));
+        pr.petVisual.root.rotation.y = pr.curYaw;
+        pr.petVisual.body.position.y = hov;
+        if (pr.petVisual.wingL) { const fl = Math.sin(globalTime * 13 + (pr.data.id || 1)) * 0.55; pr.petVisual.wingL.rotation.z = fl; pr.petVisual.wingR.rotation.z = -fl; }
+        if (pr.petVisual.tail) pr.petVisual.tail.rotation.y = Math.sin(globalTime * 8 + (pr.data.id || 1)) * 0.35;
+      }
     }
 
     for (const sv of shrineVisuals) if (sv.visual.group.visible) { sv.visual.crystal.rotation.y += dt * 1.2; sv.visual.ring.rotation.z += dt * 0.8; }
@@ -4488,7 +4699,10 @@ export function startVerdantia3D(ui) {
       camera.position.set(camX, camY, camZ);
       camera.lookAt(px, heroBaseH + 1.38, pz);
     }
-    if (gfx.shadows) { sunLight.position.set(px + 20, heroBaseH + 36, pz + 16); sunLight.target.position.set(px, heroBaseH, pz); }
+    if (gfx.shadows) {
+      sunLight.position.set(px + sunDirX * 38, heroBaseH + sunDirY * 38, pz + sunDirZ * 38);
+      sunLight.target.position.set(px, heroBaseH, pz);
+    }
   }
 
   function getHudSnapshot() {
@@ -4500,6 +4714,10 @@ export function startVerdantia3D(ui) {
       shrineVisuals.some(s => !gs.shrines[s.data.id] && dist(player.x, player.y, s.data.x, s.data.y) < 185) ||
       altarVisuals.some(a => dist(player.x, player.y, a.data.x, a.data.y) < 195);
     const wsState = wsReady() ? 'online' : (ws && ws.readyState === WebSocket.CONNECTING ? 'connecting' : 'offline');
+    const totalMins = Math.floor(((dayPhase % 1) + 1) % 1 * 1440);
+    const hh = String(Math.floor(totalMins / 60)).padStart(2, '0');
+    const mm = String(totalMins % 60).padStart(2, '0');
+    const isNight = totalMins < 360 || totalMins >= 1110;
     return {
       name: gs.name, level: gs.level, xp: gs.xp, xpNeed: st.xpNeed,
       hp: Math.round(player.hp), maxHp: st.maxHp, stamina: Math.round(player.stamina), maxStamina: player.maxStamina,
@@ -4508,6 +4726,10 @@ export function startVerdantia3D(ui) {
       shieldTimer: player.shieldTimer || 0, shieldHp: Math.round(player.shieldHp || 0), orbitTimer: player.orbitTimer || 0,
       coins: gs.coins, ore: gs.ore, wood: gs.wood || 0, potions: gs.potions, elixirs: gs.elixirs || 0, biome: BIOME_NAMES[currentBiome] || currentBiome,
       mount: gs.activeMount ? MOUNTS[gs.activeMount] : null,
+      pet: gs.activePet ? PETS[gs.activePet] : null,
+      timeStr: `${hh}:${mm}`, isNight,
+      tileX: clamp(Math.floor(player.x / TILE), 0, MAP_W - 1),
+      tileY: clamp(Math.floor(player.y / TILE), 0, MAP_H - 1),
       skillCds: [...player.skillCds], spellSlots: [...gs.spellSlots], healCd: player.healCd,
       online: onlineCount, wsState, muted: audio.muted, fps: fpsVal, gfxKey,
       peersList: getAllPeersList(),
@@ -4656,6 +4878,36 @@ export function startVerdantia3D(ui) {
       if (id && !isDevAccount() && !(gs.unlockedMounts || []).includes(id)) { ui.toast('Mount belum terbuka!'); return; }
       gs.activeMount = id || null; syncMountVisual(); saveProgress(true);
     },
+    setPet: (id) => {
+      if (id && !PETS[id]) return false;
+      if (id && !isDevAccount() && !(gs.ownedPets || []).includes(id)) { ui.toast('Pet ini belum dimiliki!'); return false; }
+      gs.activePet = id || null;
+      syncHeroPetVisual();
+      audio.playSfx('equip', 0.48, 0.06);
+      syncNetTimer = 99;
+      saveProgress(true);
+      return true;
+    },
+    buyPet: (id) => {
+      const sp = PETS[id]; if (!sp) return false;
+      gs.ownedPets = Array.isArray(gs.ownedPets) ? gs.ownedPets : [];
+      if (gs.ownedPets.includes(id)) { gs.activePet = id; syncHeroPetVisual(); syncNetTimer = 99; saveProgress(true); return true; }
+      if ((gs.coins || 0) < sp.price) { ui.toast(`Koin kurang! Butuh ${sp.price.toLocaleString()} Koin.`); return false; }
+      gs.coins -= sp.price;
+      gs.ownedPets.push(id);
+      gs.activePet = id;
+      syncHeroPetVisual();
+      audio.playSfx('victory', 0.56, 0.04);
+      syncNetTimer = 99;
+      saveProgress(true);
+      ui.toast(`Pet baru bergabung: ${sp.name}!`);
+      return true;
+    },
+    fetchLeaderboard: async () => {
+      const r = await fetch(`${apiBase()}/leaderboard`);
+      if (!r.ok) throw new Error('Gagal memuat papan peringkat');
+      return r.json();
+    },
     setSpellSlot: (slotIdx, spellId) => {
       const sp = SPELLS[spellId]; if (!sp) return;
       if (sp.bossReq && !isDevAccount() && !(gs.unlockedSpells || []).includes(spellId)) { ui.toast(`Kalahkan ${sp.bossName} dulu!`); return; }
@@ -4668,6 +4920,7 @@ export function startVerdantia3D(ui) {
       spawnFxPillar(player.x, player.y, 2.2, '#38bdf8', 0.6);
     },
     devUnlockAllMounts: () => { gs.unlockedMounts = [...MOUNT_ORDER]; gs.activeMount = 'sky_dragon'; syncMountVisual(); saveProgress(true); ui.toast('🐉 Semua 3 Mount terbuka!'); },
+    devUnlockAllPets: () => { gs.ownedPets = [...PET_ORDER]; gs.activePet = 'mini_dragon'; syncHeroPetVisual(); syncNetTimer = 99; saveProgress(true); ui.toast(`Semua ${PET_ORDER.length} Companion Pet terbuka!`); },
     devUnlockAllSpells: () => { gs.unlockedSpells = SPELL_ORDER.filter(id => SPELLS[id].bossReq); saveProgress(true); ui.toast('👑 Semua jurus boss terbuka!'); },
     devUnlockAllCostumes: () => { gs.ownedCostumes = [...COSTUME_ORDER]; saveProgress(true); ui.toast(`👗 Semua ${COSTUME_ORDER.length} Kostum terbuka!`); },
     tryRestoreAuth, loginOrRegister, saveProgress,

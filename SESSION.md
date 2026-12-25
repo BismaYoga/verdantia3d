@@ -5,8 +5,23 @@
 > **3D Reference Gallery:** `https://bisma1821.tail5d542c.ts.net/game3d/refs/`  
 > **Directory:** `/root/verdantia-3d/` *(100% terpisah dari `/root/openworld-game/` / `/game`)*  
 > **Port:** `127.0.0.1:8094` (`verdantia-3d.service`)  
-> **PWA Cache:** `verdantia3d-pwa-v27`  
+> **PWA Cache:** `verdantia3d-pwa-v28`  
 > **Last Updated:** `2026-12-25` (UTC)
+
+## Pembaruan v28 (`2026-12-25`, `fd431ff1-efda-406b-b5ac-584cbe4b3688`)
+1. **8 Companion Pet Permanen 3D + Bonus Pasif + Sinkronisasi Multiplayer (`game-data.js`, `models-3d.js`, `engine-3d.js`, `server.js`, `index.html`):**
+   - Menambahkan **8 Companion Pet permanen (`PETS`, `PET_ORDER`)**: *Slime Kristal*, *Peri Cahaya*, *Kitsune Mini*, *Penyu Samudra*, *Kucing Bintang*, *Bayi Barong*, *Naga Kecil*, & *Phoenix Mini* — masing-masing memiliki model 3D sculpted (`createPetModel`) dengan animasi lompat/melayang/kepakan sayap/ekor, mengikuti Hero secara mulus di dunia 3D, terlihat oleh pemain lain (`petId` via WS), dan memberi bonus pasif (`+Koin`, `+HP/d`, `+Speed`, `+Crit`, `+ATK`, `+DEF`, `+Sihir`, `+Luck`).
+   - Pet dapat dibuka dengan Koin di modal **`Pet`** (mendukung **3D Live Showcase 360°**), milestone koleksi kostum (`15` & `35` Kostum), milestone `5 Boss Dikalahkan`, atau drop dari Boss bioma terkait (plus tombol `Buka 8 Pet` di Dev Panel).
+2. **Papan Peringkat Global & Pemain Online (`server.js`, `engine-3d.js`, `index.html`):**
+   - Menambahkan API **`GET /api/leaderboard`** yang menggabungkan seluruh akun Cloud Save (`usersDb`) dan pemain yang sedang online di room, ditampilkan di modal **`Peringkat`** dengan 3 tab: **Level Tertinggi**, **Kolektor Kostum (`X/380`)**, & **Pembasmi Boss** (`gs.bossKills`), lengkap dengan mahkota top 3, titik status Online hijau, nama Pet aktif, dan sorotan baris akun pemain sendiri.
+3. **Hilangkan Garis Hitam Lurus di Rumput/Terrain (`models-3d.js`, `engine-3d.js`):**
+   - Mengganti `getTerrainTex()` menjadi tekstur mikro organik seamless `128×128` tanpa garis/coretan gelap & tanpa mipmap edge-bleeding, mengubah UV terrain menjadi **kontinu world-space (`tx * 0.25, ty * 0.25`)**, serta menghitung **analytical smooth vertex normals (`cornerNormal`)** dengan `flatShading: false` sehingga seluruh hamparan rumput benar-benar mulus tanpa garis lurus hitam/patahan segitiga.
+4. **Efek Cahaya & Bayangan Jauh Lebih Terasa (`engine-3d.js`, `models-3d.js`):**
+   - Mengaktifkan bayangan directional nyata di preset default **`Seimbang` (`512`)** & meningkatkan **`Tinggi` (`1024`, `PCFSoftShadowMap`, termasuk bayangan pohon/batu)** dengan `normalBias = 0.045, bias = -0.0004` anti shadow-acne; menaikkan kontras cahaya matahari vs ambient (`1.78 vs 0.58` siang, `1.65 vs 0.48` senja, `0.78 vs 0.34` malam); menyelaraskan arah `sunLight` mengikuti orbit Matahari/Bulan asli agar bayangan bergeser & memanjang sesuai waktu; serta mempertegas contact blob shadow (`op: 0.44`).
+5. **Partikel Cuaca & Kunang-kunang 3D World-Space Alami (`engine-3d.js`):**
+   - Memindahkan seluruh partikel cuaca (`ambPoints` dengan sprite radial lembut `getGlowTex()`) dan **18 fauna ambien (`faunaMesh`)** ke **koordinat dunia 3D sejati** dengan gerak angin/jelajah independen & toroidal wrap halus `±22m`, sehingga pemain benar-benar berjalan *melewati* kunang-kunang, kupu-kupu, kelopak sakura, salju, dan hujan tanpa partikel terseret kaku mengikuti layar.
+6. **Jam & Koordinat Super Ringkas Tanpa Frame di HUD (`engine-3d.js`, `index.html`):**
+   - Menampilkan jam dunia (`HH:MM` + ikon Matahari/Bulan SVG mungil) dan koordinat tile (`X,Y`) tepat di bawah minimap **tanpa kotak/bingkai/background** (`text-shadow` lembut) agar hemat ruang layar. Cache PWA: **`verdantia3d-pwa-v28`**.
 
 ## Pembaruan v27 (`2026-12-25`, `fd431ff1-efda-406b-b5ac-584cbe4b3688`)
 1. **Sky Dome Gradien + Matahari/Bulan + Awan Bergerak + Siklus Siang–Senja–Malam (`engine-3d.js`, `index.html`):**

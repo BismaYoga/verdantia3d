@@ -137,6 +137,11 @@ function sanitizeWeaponVisual(wv) {
   };
 }
 
+const VALID_PETS = ['slime_pet', 'light_fairy', 'kitsune_pet', 'sea_turtle', 'astro_cat', 'baby_barong', 'mini_dragon', 'mini_phoenix'];
+function sanitizePetId(raw) {
+  return VALID_PETS.includes(raw) ? raw : null;
+}
+
 function sanitizeOutfit(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const slots = ['hat', 'top', 'pants', 'shoes', 'cape'];
@@ -427,6 +432,7 @@ function publicPlayerSummary(c) {
     walking: c.walking,
     scale: c.scale || 1,
     mountId: c.mountId || null,
+    petId: c.petId || null,
   };
 }
 
@@ -482,6 +488,9 @@ function handleMessage(client, text) {
     client.weaponVisual = sanitizeWeaponVisual(msg.weaponVisual);
     client.outfit = sanitizeOutfit(msg.outfit);
     client.mountId = ['flying_fish', 'galaxy_ship', 'sky_dragon'].includes(msg.mountId) ? msg.mountId : null;
+    client.petId = sanitizePetId(msg.petId);
+    client.costumeCount = Number.isFinite(msg.costumeCount) ? Math.max(0, Math.min(500, Math.round(msg.costumeCount))) : 0;
+    client.bossKills = Number.isFinite(msg.bossKills) ? Math.max(0, Math.min(99999, Math.round(msg.bossKills))) : 0;
     client.walking = false;
 
     const existing = [];
@@ -531,6 +540,9 @@ function handleMessage(client, text) {
     if (msg.outfit !== undefined) client.outfit = sanitizeOutfit(msg.outfit);
     if (Number.isFinite(msg.scale)) client.scale = Math.max(0.5, Math.min(3, Number(msg.scale)));
     if (msg.mountId !== undefined) client.mountId = ['flying_fish','galaxy_ship','sky_dragon'].includes(msg.mountId) ? msg.mountId : null;
+    if (msg.petId !== undefined) client.petId = sanitizePetId(msg.petId);
+    if (Number.isFinite(msg.costumeCount)) client.costumeCount = Math.max(0, Math.min(500, Math.round(msg.costumeCount)));
+    if (Number.isFinite(msg.bossKills)) client.bossKills = Math.max(0, Math.min(99999, Math.round(msg.bossKills)));
     client.walking = !!msg.walking;
     room.dirty = true;
     return;
@@ -1396,6 +1408,80 @@ const server = http.createServer(async (req, res) => {
     }
     list.sort((a, b) => (a.code === 'PUBLIK' ? -1 : b.code === 'PUBLIK' ? 1 : b.players - a.players));
     sendJson(res, 200, { publicOnline, totalOnline, rooms: list.slice(0, 12) });
+    return;
+  }
+
+  // Global & Live Room Leaderboard (Level, Costumes, Boss Kills)
+  if (req.method === 'GET' && p === '/api/leaderboard') {
+    const entriesByKey = new Map();
+    const onlineNames = new Set();
+    let totalOnline = 0;
+
+    // 1. Seed from persisted Cloud Save accounts
+    for (const u of Object.values(usersDb)) {
+      if (!u) continue;
+      const sv = (u.save && typeof u.save === 'object') ? u.save : {};
+      const name = sanitizeName(u.displayName || sv.name || u.username);
+      const level = Math.max(1, Math.min(9999, Math.round(Number(sv.level) || 1)));
+      const costumes = Array.isArray(sv.ownedCostumes) ? sv.ownedCostumes.length : 0;
+      const fallbackBoss = (Array.isArray(sv.unlockedSpells) ? sv.unlockedSpells.length : 0) + (sv.bossDefeated ? 1 : 0);
+      const bossKills = Math.max(Math.round(Number(sv.bossKills) || 0), fallbackBoss);
+      const key = name.toLowerCase();
+      entriesByKey.set(key, {
+        name,
+        cloak: sanitizeColor(u.cloak || sv.cloak),
+        level,
+        costumes,
+        bossKills,
+        petId: sanitizePetId(sv.activePet),
+        online: false,
+        isDev: u.username === 'bisma',
+      });
+    }
+
+    // 2. Merge live online players (guests + fresher cloud sessions)
+    for (const r of rooms.values()) {
+      for (const c of r.players.values()) {
+        if (c.closed || c.socket.destroyed) continue;
+        totalOnline++;
+        const name = sanitizeName(c.name);
+        const key = name.toLowerCase();
+        onlineNames.add(key);
+        const prev = entriesByKey.get(key);
+        if (prev) {
+          prev.online = true;
+          prev.level = Math.max(prev.level, Math.round(Number(c.lvl) || 1));
+          prev.costumes = Math.max(prev.costumes, Number(c.costumeCount) || 0);
+          prev.bossKills = Math.max(prev.bossKills, Number(c.bossKills) || 0);
+          if (c.petId) prev.petId = c.petId;
+          if (c.color) prev.cloak = sanitizeColor(c.color);
+        } else {
+          entriesByKey.set(key, {
+            name,
+            cloak: sanitizeColor(c.color),
+            level: Math.max(1, Math.min(9999, Math.round(Number(c.lvl) || 1))),
+            costumes: Number(c.costumeCount) || 0,
+            bossKills: Number(c.bossKills) || 0,
+            petId: c.petId || null,
+            online: true,
+            isDev: false,
+          });
+        }
+      }
+    }
+
+    const all = Array.from(entriesByKey.values());
+    const byLevel = [...all].sort((a, b) => b.level - a.level || b.bossKills - a.bossKills || b.costumes - a.costumes).slice(0, 25);
+    const byCostumes = [...all].sort((a, b) => b.costumes - a.costumes || b.level - a.level).slice(0, 25);
+    const byBossKills = [...all].sort((a, b) => b.bossKills - a.bossKills || b.level - a.level).slice(0, 25);
+    sendJson(res, 200, {
+      ok: true,
+      totalAccounts: Object.keys(usersDb).length,
+      totalOnline,
+      byLevel,
+      byCostumes,
+      byBossKills,
+    });
     return;
   }
 

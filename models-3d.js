@@ -174,25 +174,35 @@ export function getWaterTex() {
 }
 
 export function getTerrainTex() {
-  return makeTex('terrain_detail_v1', 64, (ctx, s) => {
-    ctx.fillStyle = '#f4f4f4';
+  const t = makeTex('terrain_detail_v2', 128, (ctx, s) => {
+    // Seamless border-free organic micro-grain (ZERO dark strokes or grid edge lines!)
+    ctx.fillStyle = '#f8f8f8';
     ctx.fillRect(0, 0, s, s);
-    // Subtle organic grain & grass/pebble micro-texture multiplied with vertexColors!
-    for (let i = 0; i < 95; i++) {
-      const x = (i * 23 + 7) % s, y = (i * 41 + 11) % s;
-      ctx.fillStyle = i % 3 === 0 ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.08)';
-      ctx.fillRect(x, y, 2 + (i % 3), 2 + ((i >> 1) % 2));
-    }
-    ctx.strokeStyle = 'rgba(0,0,0,0.05)';
-    ctx.lineWidth = 1;
-    for (let i = 0; i < 16; i++) {
-      const x = (i * 17 + 3) % s, y = (i * 31 + 5) % s;
-      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 3, y - 4); ctx.stroke();
+    for (let i = 0; i < 190; i++) {
+      const x = (i * 37 + 13) % s;
+      const y = (i * 59 + 17) % s;
+      const r = 1.6 + (i % 4) * 0.9;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.22)' : 'rgba(20,40,20,0.045)';
+      // Wrap across edges so tile boundaries are 100% invisible!
+      for (const ox of [-s, 0, s]) {
+        for (const oy of [-s, 0, s]) {
+          const px = x + ox, py = y + oy;
+          if (px > -r && px < s + r && py > -r && py < s + r) {
+            ctx.beginPath();
+            ctx.arc(px, py, r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
     }
   });
+  t.generateMipmaps = false;
+  t.minFilter = THREE.LinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  return t;
 }
 
-function getGlowTex() {
+export function getGlowTex() {
   return makeTex('soft_glow_halo_v1', 64, (ctx, s) => {
     const half = s / 2;
     const g = ctx.createRadialGradient(half, half, 1, half, half, half);
@@ -1173,7 +1183,7 @@ export function createHeroModel(cloakColor = '#059669', weaponSpec = null, shiel
 
   const blob = new THREE.Mesh(
     getGeo('blob_sh', () => new THREE.CircleGeometry(0.62, 12)),
-    basicMat('#090d16', { trans: true, op: 0.34, depthWrite: false })
+    basicMat('#060912', { trans: true, op: 0.44, depthWrite: false })
   );
   blob.rotation.x = -Math.PI / 2;
   blob.position.y = 0.04;
@@ -1520,7 +1530,7 @@ export function createEnemyModel(type, spec) {
 
   const eBlob = new THREE.Mesh(
     getGeo('blob_sh', () => new THREE.CircleGeometry(0.62, 12)),
-    basicMat('#090d16', { trans: true, op: 0.34, depthWrite: false })
+    basicMat('#060912', { trans: true, op: 0.44, depthWrite: false })
   );
   eBlob.rotation.x = -Math.PI / 2;
   eBlob.position.y = 0.04;
@@ -2555,4 +2565,132 @@ export function createStructModel(type) {
     addMesh(g, getGeo('st_sh2', () => new THREE.SphereGeometry(0.28, 10, 8)), stdMat('#cbd5e1', { metal: 0.25, rough: 0.55 }), 0, 2.38, 0);
   }
   return g;
+}
+
+/* =========================================================
+   PERMANENT COMPANION PETS (8 sculpted animated 3D buddies!)
+   ========================================================= */
+export function createPetModel(petId, spec = {}) {
+  const root = new THREE.Group();
+  const body = new THREE.Group();
+  root.add(body);
+  const style = spec.style || 'slime';
+  const mainCol = spec.color || '#34d399';
+  const accCol = spec.accent || '#fde047';
+  const mMain = stdMat(mainCol);
+  const mAcc = stdMat(accCol, { emissive: accCol, emInt: 0.55 });
+  const mDark = stdMat('#1e293b');
+  const mWhite = stdMat('#ffffff');
+  const mEye = stdMat('#0f172a');
+
+  let wingL = null, wingR = null, tail = null;
+
+  const addCuteEyes = (y, z, spread = 0.13) => {
+    for (const sx of [-spread, spread]) {
+      addMesh(body, getGeo('pet_eye', () => new THREE.SphereGeometry(0.055, 8, 6)), mEye, sx, y, z, false);
+      addMesh(body, getGeo('pet_ehi', () => new THREE.SphereGeometry(0.022, 6, 5)), mWhite, sx - 0.015, y + 0.02, z + 0.04, false);
+    }
+  };
+
+  if (style === 'slime') {
+    const gelMat = stdMat(mainCol, { trans: true, op: 0.86, emissive: mainCol, emInt: 0.28 });
+    const dome = addMesh(body, getGeo('pet_sl_b', () => new THREE.SphereGeometry(0.38, 12, 10)), gelMat, 0, 0.3, 0);
+    dome.scale.set(1.12, 0.86, 1.08);
+    addMesh(body, getGeo('pet_sl_c', () => new THREE.OctahedronGeometry(0.15, 0)), mAcc, 0, 0.32, 0, false);
+    addMesh(body, getGeo('pet_sl_cr', () => new THREE.ConeGeometry(0.11, 0.22, 5)), mAcc, 0, 0.68, 0, false);
+    addCuteEyes(0.34, 0.36, 0.14);
+  } else if (style === 'fairy') {
+    addMesh(body, getGeo('pet_fa_b', () => new THREE.SphereGeometry(0.24, 10, 8)), mAcc, 0, 0.45, 0, false);
+    addMesh(body, getGeo('pet_fa_h', () => new THREE.TorusGeometry(0.22, 0.032, 6, 14)), stdMat('#fde047', { emissive: '#fde047', emInt: 1.2 }), 0, 0.78, 0, false).rotation.x = Math.PI / 2;
+    const wGeo = getGeo('pet_fa_w', () => new THREE.ConeGeometry(0.18, 0.56, 4));
+    wingL = new THREE.Group(); wingL.position.set(-0.18, 0.48, -0.08);
+    const wl = addMesh(wingL, wGeo, stdMat('#bae6fd', { trans: true, op: 0.78, emissive: '#38bdf8', emInt: 0.65 }), -0.22, 0.05, 0, false);
+    wl.rotation.z = Math.PI / 2.2;
+    wingR = new THREE.Group(); wingR.position.set(0.18, 0.48, -0.08);
+    const wr = addMesh(wingR, wGeo, stdMat('#bae6fd', { trans: true, op: 0.78, emissive: '#38bdf8', emInt: 0.65 }), 0.22, 0.05, 0, false);
+    wr.rotation.z = -Math.PI / 2.2;
+    body.add(wingL, wingR);
+    addCuteEyes(0.47, 0.21, 0.09);
+  } else if (style === 'kitsune' || style === 'cat') {
+    const belly = stdMat('#fef9c3');
+    addMesh(body, getGeo('pet_kc_b', () => new THREE.BoxGeometry(0.42, 0.34, 0.56)), mMain, 0, 0.34, 0);
+    addMesh(body, getGeo('pet_kc_h', () => new THREE.SphereGeometry(0.27, 10, 8)), mMain, 0, 0.6, 0.22);
+    addMesh(body, getGeo('pet_kc_m', () => new THREE.ConeGeometry(0.11, 0.18, 6)), belly, 0, 0.55, 0.46).rotation.x = Math.PI / 2;
+    for (const sx of [-0.15, 0.15]) {
+      const ear = addMesh(body, getGeo('pet_kc_e', () => new THREE.ConeGeometry(0.1, 0.28, 4)), mMain, sx, 0.86, 0.2);
+      ear.rotation.z = sx < 0 ? 0.22 : -0.22;
+      addMesh(body, getGeo('pet_kc_p', () => new THREE.CylinderGeometry(0.06, 0.06, 0.2, 6)), mDark, sx * 0.9, 0.1, 0.16);
+      addMesh(body, getGeo('pet_kc_p', () => new THREE.CylinderGeometry(0.06, 0.06, 0.2, 6)), mDark, sx * 0.9, 0.1, -0.16);
+    }
+    if (style === 'cat') {
+      addMesh(body, getGeo('pet_st_cr', () => new THREE.OctahedronGeometry(0.1, 0)), mAcc, 0, 0.92, 0.22, false);
+    }
+    tail = new THREE.Group(); tail.position.set(0, 0.38, -0.28);
+    const tCnt = style === 'kitsune' ? 3 : 1;
+    for (let ti = 0; ti < tCnt; ti++) {
+      const a = (ti - (tCnt - 1) / 2) * 0.46;
+      const tm = addMesh(tail, getGeo('pet_kc_t', () => new THREE.ConeGeometry(0.13, 0.54, 6)), ti === 1 || tCnt === 1 ? mAcc : mMain, Math.sin(a) * 0.16, 0.18, -0.2);
+      tm.rotation.x = -0.85; tm.rotation.z = -a;
+    }
+    body.add(tail);
+    addCuteEyes(0.62, 0.44, 0.11);
+  } else if (style === 'turtle') {
+    const sh = addMesh(body, getGeo('pet_tu_s', () => new THREE.SphereGeometry(0.42, 10, 8)), mMain, 0, 0.34, 0);
+    sh.scale.set(1.08, 0.68, 1.24);
+    addMesh(body, getGeo('pet_tu_r', () => new THREE.TorusGeometry(0.42, 0.07, 6, 12)), mAcc, 0, 0.26, 0).rotation.x = Math.PI / 2;
+    addMesh(body, getGeo('pet_tu_h', () => new THREE.SphereGeometry(0.2, 10, 8)), stdMat('#34d399'), 0, 0.34, 0.54);
+    for (const sx of [-0.36, 0.36]) for (const sz of [0.24, -0.24]) {
+      const fl = addMesh(body, getGeo('pet_tu_f', () => new THREE.BoxGeometry(0.24, 0.08, 0.16)), stdMat('#2dd4bf'), sx, 0.14, sz);
+      fl.rotation.y = sx < 0 ? 0.3 : -0.3;
+    }
+    addCuteEyes(0.39, 0.71, 0.09);
+  } else if (style === 'barong') {
+    const mGold = stdMat('#fbbf24', { emissive: '#d97706', emInt: 0.45 });
+    addMesh(body, getGeo('pet_br_b', () => new THREE.BoxGeometry(0.48, 0.4, 0.64)), mMain, 0, 0.38, 0);
+    addMesh(body, getGeo('pet_br_m', () => new THREE.SphereGeometry(0.34, 10, 8)), mGold, 0, 0.62, 0.24);
+    addMesh(body, getGeo('pet_br_f', () => new THREE.BoxGeometry(0.34, 0.32, 0.24)), stdMat('#ef4444'), 0, 0.58, 0.42);
+    addMesh(body, getGeo('pet_br_c', () => new THREE.ConeGeometry(0.2, 0.34, 5)), mGold, 0, 0.96, 0.24);
+    for (const sx of [-0.18, 0.18]) for (const sz of [0.2, -0.2]) {
+      addMesh(body, getGeo('pet_kc_p', () => new THREE.CylinderGeometry(0.06, 0.06, 0.2, 6)), mWhite, sx, 0.1, sz);
+    }
+    tail = new THREE.Group(); tail.position.set(0, 0.46, -0.32);
+    addMesh(tail, getGeo('pet_br_t', () => new THREE.ConeGeometry(0.14, 0.48, 6)), mGold, 0, 0.22, -0.06).rotation.x = -0.35;
+    body.add(tail);
+    addCuteEyes(0.62, 0.54, 0.1);
+  } else {
+    // Mini Dragon & Mini Phoenix (winged flying companions!)
+    const isPhx = style === 'phoenix';
+    addMesh(body, getGeo('pet_dr_b', () => new THREE.SphereGeometry(0.28, 10, 8)), mMain, 0, 0.42, 0).scale.set(0.95, 0.9, 1.35);
+    addMesh(body, getGeo('pet_dr_h', () => new THREE.SphereGeometry(0.22, 10, 8)), mMain, 0, 0.62, 0.3);
+    addMesh(body, getGeo('pet_dr_s', () => new THREE.ConeGeometry(0.1, 0.22, 5)), isPhx ? mAcc : mMain, 0, 0.58, 0.52).rotation.x = Math.PI / 2;
+    for (const sx of [-0.11, 0.11]) {
+      const hr = addMesh(body, getGeo('pet_dr_hr', () => new THREE.ConeGeometry(0.045, 0.24, 5)), mAcc, sx, 0.82, 0.22);
+      hr.rotation.x = -0.35; hr.rotation.z = sx < 0 ? 0.25 : -0.25;
+    }
+    const wGeo = getGeo('pet_dr_w', () => new THREE.BoxGeometry(0.62, 0.06, 0.34));
+    const wMat = isPhx ? mAcc : stdMat('#9a3412', { emissive: '#f97316', emInt: 0.35 });
+    wingL = new THREE.Group(); wingL.position.set(-0.22, 0.5, 0);
+    addMesh(wingL, wGeo, wMat, -0.3, 0, -0.04);
+    wingR = new THREE.Group(); wingR.position.set(0.22, 0.5, 0);
+    addMesh(wingR, wGeo, wMat, 0.3, 0, -0.04);
+    body.add(wingL, wingR);
+    tail = new THREE.Group(); tail.position.set(0, 0.42, -0.34);
+    addMesh(tail, getGeo('pet_dr_t', () => new THREE.ConeGeometry(0.11, 0.56, 6)), mAcc, 0, 0.04, -0.24).rotation.x = -Math.PI / 2.2;
+    body.add(tail);
+    addCuteEyes(0.65, 0.48, 0.095);
+  }
+
+  const glow = createGlowSprite(accCol, 1.55, 0.42);
+  glow.position.set(0, 0.46, 0);
+  body.add(glow);
+
+  const blob = new THREE.Mesh(
+    getGeo('pet_blob', () => new THREE.CircleGeometry(0.36, 10)),
+    basicMat('#060912', { trans: true, op: 0.38, depthWrite: false })
+  );
+  blob.rotation.x = -Math.PI / 2;
+  blob.position.y = 0.03;
+  root.add(blob);
+
+  return { root, body, wingL, wingR, tail, glow, flies: !!spec.flies };
 }

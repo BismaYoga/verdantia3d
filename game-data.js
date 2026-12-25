@@ -32,6 +32,17 @@ const T_WATER = 0, T_GRASS = 1, T_FOREST = 2, T_SAND = 3, T_STONE = 4,
     sky_dragon:  { id: 'sky_dragon',  name: 'Naga Terbang',   icon: '🐉', speedMult: 2.05, flyWater: true, flyLava: true,  color: '#f97316', req: 'Kalahkan Maharaja Naga Lv.1600' },
   };
   const MOUNT_ORDER = ['flying_fish', 'galaxy_ship', 'sky_dragon'];
+  const PETS = {
+    slime_pet:    { id: 'slime_pet',    name: 'Slime Kristal',  style: 'slime',   color: '#34d399', accent: '#a7f3d0', price: 180,  rarity: 'common',    flies: false, bonus: { coinMult: 0.12, regen: 2 },             bonusText: '+12% Koin · +2 HP/d',        unlockText: 'Beli 180 Koin di Menu Pet' },
+    light_fairy:  { id: 'light_fairy',  name: 'Peri Cahaya',    style: 'fairy',   color: '#fef08a', accent: '#38bdf8', price: 420,  rarity: 'uncommon',  flies: true,  bonus: { regen: 4, magicBonus: 0.08 },           bonusText: '+4 HP/d · +8% Sihir',        unlockText: 'Beli 420 Koin atau koleksi 15 Kostum' },
+    kitsune_pet:  { id: 'kitsune_pet',  name: 'Kitsune Mini',   style: 'kitsune', color: '#fb923c', accent: '#fef3c7', price: 550,  rarity: 'rare',      flies: false, bonus: { spdPct: 0.08, crit: 0.04 },             bonusText: '+8% Speed · +4% Crit',       unlockText: 'Beli 550 Koin atau drop Boss Sakura' },
+    sea_turtle:   { id: 'sea_turtle',   name: 'Penyu Samudra',  style: 'turtle',  color: '#06b6d4', accent: '#67e8f9', price: 650,  rarity: 'rare',      flies: false, bonus: { defPct: 0.10, regen: 3 },               bonusText: '+10% DEF · +3 HP/d',         unlockText: 'Beli 650 Koin atau drop Boss Laut/Danau' },
+    astro_cat:    { id: 'astro_cat',    name: 'Kucing Bintang', style: 'cat',     color: '#a78bfa', accent: '#fde047', price: 780,  rarity: 'epic',      flies: true,  bonus: { coinMult: 0.18, luck: 0.06 },           bonusText: '+18% Koin · +6% Luck',       unlockText: 'Beli 780 Koin atau koleksi 35 Kostum' },
+    baby_barong:  { id: 'baby_barong',  name: 'Bayi Barong',    style: 'barong',  color: '#dc2626', accent: '#fbbf24', price: 1200, rarity: 'epic',      flies: false, bonus: { atkPct: 0.08, coinMult: 0.15 },         bonusText: '+8% ATK · +15% Koin',        unlockText: 'Beli 1.200 Koin atau drop Boss Bali' },
+    mini_dragon:  { id: 'mini_dragon',  name: 'Naga Kecil',     style: 'dragon',  color: '#f97316', accent: '#fde047', price: 1800, rarity: 'legendary', flies: true,  bonus: { atkPct: 0.10, magicBonus: 0.10 },       bonusText: '+10% ATK · +10% Sihir',      unlockText: 'Beli 1.800 Koin atau drop Boss Naga/Vulkanik' },
+    mini_phoenix: { id: 'mini_phoenix', name: 'Phoenix Mini',   style: 'phoenix', color: '#f43f5e', accent: '#fde047', price: 2400, rarity: 'mythic',    flies: true,  bonus: { regen: 6, spdPct: 0.10, atkPct: 0.08 }, bonusText: '+6 HP/d · +10% Speed · +8% ATK', unlockText: 'Beli 2.400 Koin atau kalahkan 5 Boss' },
+  };
+  const PET_ORDER = ['slime_pet', 'light_fairy', 'kitsune_pet', 'sea_turtle', 'astro_cat', 'baby_barong', 'mini_dragon', 'mini_phoenix'];
   const CLOAK_COLORS = ['#059669', '#2563eb', '#dc2626', '#7c3aed', '#d97706', '#0891b2'];
   const TEAMS = {
     SOLO:  { label: 'Bebas', color: '#fbbf24', tag: '⚔️ BEBAS' },
@@ -1526,7 +1537,7 @@ export {
   T_WATER, T_GRASS, T_FOREST, T_SAND, T_STONE, T_BASALT, T_LAVA, T_ROAD, T_BRIDGE, T_PLAZA, T_SHALLOW,
   T_SNOW, T_SWAMP, T_ASTRAL, T_WHITE_SAND, T_TROPICAL, T_RICE, T_TROPICAL_WATER,
   T_SAKURA, T_PETAL_PATH, T_CRYSTAL, T_UNDERSEA, T_GALAXY, T_DRAGON_FLOOR,
-  BIOME_NAMES, REALM_TRANSITIONS, MOUNTS, MOUNT_ORDER, CLOAK_COLORS, TEAMS,
+  BIOME_NAMES, REALM_TRANSITIONS, MOUNTS, MOUNT_ORDER, PETS, PET_ORDER, CLOAK_COLORS, TEAMS,
   SPELLS, SPELL_ORDER, SPELL_CATS, BOSS_SKILL_BY_TYPE, RARITY_INFO,
   PARTS, ITEMS, ENEMY_TYPES, BOSS_TIERS, ENEMY_WEAPON_DROP, BOSS_WEAPON_DROP,
   COSTUMES, COSTUME_SLOTS, COSTUME_ORDER, rollCostumeDrop,

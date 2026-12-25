@@ -114,6 +114,16 @@
   #minimap-box { position: absolute; top: calc(52px + var(--sat)); right: calc(10px + var(--sar)); width: 104px; height: 104px; border-radius: 14px; overflow: hidden; border: 2px solid rgba(94,234,212,0.5); box-shadow: 0 6px 20px rgba(0,0,0,0.45); pointer-events: auto; cursor: pointer; background: #071014; }
   #minimap-canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
   #minimap-tag { position: absolute; bottom: 3px; right: 4px; font-size: 9px; font-weight: 800; color: #fde047; text-shadow: 0 1px 2px #000; pointer-events: none; display: inline-flex; align-items: center; gap: 2px; background: rgba(7,16,20,0.65); padding: 1px 4px; border-radius: 4px; }
+  /* Frameless compact Clock & Coordinates readout (zero box/border/background, space-saving!) */
+  #hud-clock-coords { position: absolute; top: calc(160px + var(--sat)); right: calc(12px + var(--sar)); pointer-events: none; display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.2px; color: rgba(248,250,252,0.92); text-shadow: 0 1px 3px rgba(0,0,0,0.95), 0 0 6px rgba(0,0,0,0.75); white-space: nowrap; }
+  .lb-row { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 10px; background: rgba(15,23,42,0.82); border: 1px solid var(--line); font-size: 12px; margin-bottom: 5px; }
+  .lb-row.me { border-color: rgba(250,204,21,0.75); background: rgba(250,204,21,0.12); }
+  .lb-rank { width: 24px; text-align: center; font-weight: 900; font-size: 12px; color: #94a3b8; flex-shrink: 0; }
+  .lb-rank.r1 { color: #fde047; }
+  .lb-rank.r2 { color: #e2e8f0; }
+  .lb-rank.r3 { color: #fb923c; }
+  .lb-dot { width: 10px; height: 10px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.45); flex-shrink: 0; }
+  .lb-val { margin-left: auto; font-weight: 900; color: #5eead4; white-space: nowrap; }
 
   /* Responsive Tight HUD for Narrow Mobile Screens */
   @media (max-width: 640px) {
@@ -124,6 +134,7 @@
     #biome-pill { top: auto; bottom: calc(10px + var(--sab)); left: 50%; max-width: 44vw; font-size: 10.5px; padding: 4px 10px; opacity: 0.9; }
     #boss-bar { top: calc(104px + var(--sat)); width: min(320px, 88vw); }
     #minimap-box { width: 84px; height: 84px; top: calc(48px + var(--sat)); }
+    #hud-clock-coords { top: calc(135px + var(--sat)); right: calc(11px + var(--sar)); font-size: 9.5px; gap: 4px; }
   }
 
   /* ========== 2D-MATCHED SPACIOUS & CUSTOMIZABLE MOBILE CONTROLS ========== */
@@ -339,9 +350,12 @@
     <canvas id="minimap-canvas" width="128" height="128"></canvas>
     <div id="minimap-tag"></div>
   </div>
+  <div id="hud-clock-coords"><span id="h-time-ic"></span><span id="h-time">06:00</span><span id="h-coords" style="opacity:0.86">80, 82</span></div>
 
   <div id="drawer" class="hud-box">
     <button class="btn btn-dark btn-sm" id="d-costume" data-ic="wardrobe">Kostum</button>
+    <button class="btn btn-dark btn-sm" id="d-pet" data-ic="paw">Pet</button>
+    <button class="btn btn-dark btn-sm" id="d-rank" data-ic="podium">Peringkat</button>
     <button class="btn btn-dark btn-sm" id="d-music" data-ic="music">Musik</button>
     <button class="btn btn-dark btn-sm" id="d-shop" data-ic="shop">Toko</button>
     <button class="btn btn-dark btn-sm" id="d-forge" data-ic="forge">Tempa</button>
@@ -476,6 +490,8 @@ const SVG_PATHS = {
   sun:       '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   moon:      '<path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/>',
   trophy:    '<path d="M6 9H3V4h3M18 9h3V4h-3"/><path d="M6 4h12v6a6 6 0 0 1-12 0V4z"/><path d="M12 16v5M8 21h8"/>',
+  paw:       '<circle cx="7" cy="9" r="2"/><circle cx="11" cy="6.5" r="2"/><circle cx="15.5" cy="7.5" r="2"/><circle cx="18.5" cy="11.5" r="1.8"/><path d="M8.5 14.5c0-2 2-3.5 4-3.5s4 1.5 4 3.5c0 2.5-1.5 4.5-4 4.5s-4-2-4-4.5z"/>',
+  podium:    '<path d="M3 20v-7h5v7M9.5 20V7h5v13M16 20v-10h5v10M2 20h20"/>',
 };
 
 function svgIc(name, size = 15, col = '') {
@@ -603,7 +619,7 @@ function showRealmBanner(icon, title, sub) {
 
 let selectedSpellSlot = 0, selectedSpellCat = 'all', selectedShopTab = 'weapon', selectedMapTab = 'bosses';
 let selectedCostumeSlot = 'hat', selectedCostumeFilter = 'owned', selectedCostumeBiome = 'all', costumeSearchQuery = '';
-let selectedBagCat = 'all', selectedGuideTab = 'controls';
+let selectedBagCat = 'all', selectedGuideTab = 'controls', selectedRankTab = 'level';
 let activeModalName = null, showcaseEnabled = true;
 let game = null;
 let mapRefreshTimer = null;
@@ -663,6 +679,13 @@ const ui = {
     const bTxt = stripEmoji(s.biome);
     $('bp-ic').innerHTML = svgIc(biomeIconName(bTxt), 13, '#5eead4');
     $('bp-txt').textContent = s.mount ? `${bTxt} · ${stripEmoji(s.mount.name)}` : bTxt;
+
+    // Frameless tiny Clock & Coordinates readout
+    if (s.timeStr) {
+      $('h-time-ic').innerHTML = svgIc(s.isNight ? 'moon' : 'sun', 11, s.isNight ? '#93c5fd' : '#fde047');
+      $('h-time').textContent = s.timeStr;
+      $('h-coords').textContent = `${s.tileX},${s.tileY}`;
+    }
 
     const mq = $('btn-mute-quick');
     mq.classList.toggle('muted', !!s.muted);
@@ -936,6 +959,8 @@ $('btn-bag').onclick = () => openModal('bag');
 $('btn-spells').onclick = () => openModal('spells');
 $('btn-pause').onclick = () => openModal('pause');
 $('d-costume').onclick = () => { $('drawer').style.display = 'none'; openModal('costume'); };
+$('d-pet').onclick = () => { $('drawer').style.display = 'none'; openModal('pet'); };
+$('d-rank').onclick = () => { $('drawer').style.display = 'none'; openModal('leaderboard'); };
 $('d-music').onclick = () => { $('drawer').style.display = 'none'; openModal('music'); };
 $('d-shop').onclick = () => { $('drawer').style.display = 'none'; openModal('shop'); };
 $('d-forge').onclick = () => { $('drawer').style.display = 'none'; openModal('forge'); };
@@ -1203,7 +1228,7 @@ function openModal(name) {
   if (mapRefreshTimer) { clearInterval(mapRefreshTimer); mapRefreshTimer = null; }
   activeModalName = name;
   $('modal-wrap').style.display = 'flex';
-  const canShowcase = name === 'costume' || name === 'bag';
+  const canShowcase = name === 'costume' || name === 'bag' || name === 'pet';
   const useShowcase = canShowcase && showcaseEnabled;
   setShowcaseUi(useShowcase);
   $('m-showcase').style.display = canShowcase ? 'inline-flex' : 'none';
@@ -1451,6 +1476,110 @@ function openModal(name) {
       b.onclick = () => { game.setMount(active ? null : id); openModal('mount'); }; card.appendChild(b); list.appendChild(card);
     });
     body.appendChild(list);
+  }
+  else if (name === 'pet') {
+    const ownedSet = new Set(gs.ownedPets || []);
+    const isDev = game.isDevAccount();
+    $('m-title').innerHTML = `${svgIc('paw', 16, '#5eead4')} <span>Companion Pet (${ownedSet.size}/${D.PET_ORDER.length})</span>`;
+    const intro = document.createElement('div');
+    intro.style.cssText = 'font-size:11.5px;color:#94a3b8;margin-bottom:9px;line-height:1.45;';
+    intro.innerHTML = `Pet permanen selalu menemanimu di dunia 3D, terlihat oleh pemain lain, dan memberi <strong style="color:#5eead4;">bonus pasif aktif</strong>! Koin saat ini: <strong style="color:#fde047;">${(gs.coins || 0).toLocaleString()}</strong>`;
+    body.appendChild(intro);
+
+    const RARITY_COL = { common: '#94a3b8', uncommon: '#4ade80', rare: '#38bdf8', epic: '#c084fc', legendary: '#facc15', mythic: '#fb7185' };
+    const list = document.createElement('div'); list.className = 'grid-list';
+    D.PET_ORDER.forEach(id => {
+      const pet = D.PETS[id];
+      const owned = isDev || ownedSet.has(id);
+      const active = gs.activePet === id;
+      const rCol = RARITY_COL[pet.rarity] || '#94a3b8';
+      const card = document.createElement('div');
+      card.className = 'item-card';
+      if (active) card.style.borderColor = '#5eead4';
+      card.innerHTML = `
+        <div class="name">
+          <span class="cos-swatch" style="background:${pet.color};border-color:${pet.accent}"></span>
+          <span>${escHtml(pet.name)}</span>
+          <span class="rarity-pill" style="margin-left:auto;color:${rCol};border:1px solid ${rCol}66">${pet.rarity.toUpperCase()}</span>
+        </div>
+        <div class="sub">
+          <strong style="color:#4ade80;">${escHtml(pet.bonusText)}</strong><br>
+          ${pet.flies ? 'Terbang melayang' : 'Mengikuti di tanah'} · ${escHtml(pet.unlockText)}
+        </div>`;
+      const b = document.createElement('button');
+      if (active) {
+        b.className = 'btn btn-red btn-sm';
+        b.innerHTML = `${svgIc('check', 12)} Aktif · Istirahatkan`;
+        b.onclick = () => { game.setPet(null); openModal('pet'); };
+      } else if (owned) {
+        b.className = 'btn btn-sm';
+        b.innerHTML = `${svgIc('paw', 12)} Panggil Pet`;
+        b.onclick = () => { game.setPet(id); openModal('pet'); };
+      } else {
+        b.className = 'btn btn-gold btn-sm';
+        b.innerHTML = `${svgIc('coin', 12)} Beli (${pet.price.toLocaleString()})`;
+        b.onclick = () => { if (game.buyPet(id)) openModal('pet'); };
+      }
+      card.appendChild(b);
+      list.appendChild(card);
+    });
+    body.appendChild(list);
+  }
+  else if (name === 'leaderboard') {
+    $('m-title').innerHTML = `${svgIc('podium', 16, '#fde047')} <span>Papan Peringkat Verdantia</span>`;
+    const tabs = document.createElement('div'); tabs.className = 'tabs';
+    [['level', 'trophy', 'Level Tertinggi'], ['costumes', 'wardrobe', `Kostum (/${D.COSTUME_ORDER.length})`], ['bossKills', 'crown', 'Pembasmi Boss']].forEach(([tk, ic, lbl]) => {
+      const b = document.createElement('button');
+      b.className = 'tab' + (selectedRankTab === tk ? ' active' : '');
+      b.innerHTML = `${svgIc(ic, 12)} ${lbl}`;
+      b.onclick = () => { selectedRankTab = tk; openModal('leaderboard'); };
+      tabs.appendChild(b);
+    });
+    body.appendChild(tabs);
+
+    const statusLine = document.createElement('div');
+    statusLine.style.cssText = 'font-size:11px;color:#94a3b8;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:6px;';
+    statusLine.innerHTML = `<span>Memuat peringkat global & pemain online...</span>`;
+    body.appendChild(statusLine);
+
+    const listBox = document.createElement('div');
+    body.appendChild(listBox);
+
+    const myNameLower = String(gs.name || '').trim().toLowerCase();
+    game.fetchLeaderboard().then(data => {
+      if (activeModalName !== 'leaderboard') return;
+      statusLine.innerHTML = `<span>Total Akun: <strong style="color:#e2e8f0">${data.totalAccounts || 0}</strong> · Online: <strong style="color:#4ade80">${data.totalOnline || 0}</strong></span><span>Progresmu: Lv.${gs.level} · ${(gs.ownedCostumes || []).length} Kostum · ${gs.bossKills || 0} Boss</span>`;
+      const rows = selectedRankTab === 'costumes' ? (data.byCostumes || []) : selectedRankTab === 'bossKills' ? (data.byBossKills || []) : (data.byLevel || []);
+      if (!rows.length) {
+        listBox.innerHTML = `<div class="item-card"><div class="name">Belum ada data peringkat</div><div class="sub">Login Cloud atau bermain online untuk masuk ke papan peringkat!</div></div>`;
+        return;
+      }
+      listBox.innerHTML = '';
+      rows.forEach((r, idx) => {
+        const isMe = String(r.name || '').toLowerCase() === myNameLower;
+        const row = document.createElement('div');
+        row.className = 'lb-row' + (isMe ? ' me' : '');
+        const rCls = idx === 0 ? 'r1' : idx === 1 ? 'r2' : idx === 2 ? 'r3' : '';
+        const valTxt = selectedRankTab === 'costumes'
+          ? `${r.costumes}/${D.COSTUME_ORDER.length}`
+          : selectedRankTab === 'bossKills'
+            ? `${r.bossKills} Boss`
+            : `Lv.${r.level}`;
+        const petBadge = (r.petId && D.PETS[r.petId]) ? `<span style="font-size:10px;color:#5eead4;opacity:0.9;">· ${escHtml(D.PETS[r.petId].name)}</span>` : '';
+        const onBadge = r.online ? `<span class="net-dot" title="Sedang Online"></span>` : '';
+        row.innerHTML = `
+          <span class="lb-rank ${rCls}">${idx < 3 ? svgIc('crown', 13, idx === 0 ? '#fde047' : idx === 1 ? '#e2e8f0' : '#fb923c') : '#' + (idx + 1)}</span>
+          <span class="lb-dot" style="background:${escHtml(r.cloak || '#059669')}"></span>
+          <span style="font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(r.name)}</span>
+          ${onBadge}
+          ${petBadge}
+          <span class="lb-val">${valTxt}</span>`;
+        listBox.appendChild(row);
+      });
+    }).catch(() => {
+      if (activeModalName !== 'leaderboard') return;
+      statusLine.innerHTML = `<span style="color:#f87171;">Gagal memuat papan peringkat server.</span>`;
+    });
   }
   else if (name === 'summon') {
     $('m-title').innerHTML = `${svgIc('summon', 16, '#c084fc')} <span>Summon Sekutu</span>`;
@@ -1704,6 +1833,7 @@ function openModal(name) {
     body.innerHTML = `
       <div class="row" style="flex-wrap:wrap;margin-bottom:10px;">
         <button class="btn btn-gold btn-sm" id="dv-costumes">${svgIc('wardrobe', 12)} Buka ${D.COSTUME_ORDER.length} Kostum</button>
+        <button class="btn btn-gold btn-sm" id="dv-pets">${svgIc('paw', 12)} Buka ${D.PET_ORDER.length} Pet</button>
         <button class="btn btn-gold btn-sm" id="dv-mounts">${svgIc('mount', 12)} Buka 3 Mount</button>
         <button class="btn btn-sm" id="dv-spells">${svgIc('crown', 12)} Semua Jurus</button>
         <button class="btn btn-sm" id="dv-coins">${svgIc('coin', 12)} +50K Koin</button>
@@ -1715,6 +1845,7 @@ function openModal(name) {
       <label class="fld">Teleport Cepat ke Bioma & Realm</label>
       <div class="grid-list" id="dv-tp"></div>`;
     $('dv-costumes').onclick = () => game.devUnlockAllCostumes();
+    $('dv-pets').onclick = () => game.devUnlockAllPets();
     $('dv-mounts').onclick = () => game.devUnlockAllMounts();
     $('dv-spells').onclick = () => game.devUnlockAllSpells();
     $('dv-coins').onclick = () => { gs.coins += 50000; game.saveProgress(true); toast('+50K Koin!'); };
