@@ -5,8 +5,18 @@
 > **3D Reference Gallery:** `https://bisma1821.tail5d542c.ts.net/game3d/refs/`  
 > **Directory:** `/root/verdantia-3d/` *(100% terpisah dari `/root/openworld-game/` / `/game`)*  
 > **Port:** `127.0.0.1:8094` (`verdantia-3d.service`)  
-> **PWA Cache:** `verdantia3d-pwa-v26`  
+> **PWA Cache:** `verdantia3d-pwa-v27`  
 > **Last Updated:** `2026-12-25` (UTC)
+
+## Pembaruan v27 (`2026-12-25`, `fd431ff1-efda-406b-b5ac-584cbe4b3688`)
+1. **Sky Dome Gradien + Matahari/Bulan + Awan Bergerak + Siklus Siang–Senja–Malam (`engine-3d.js`, `index.html`):**
+   - Menambahkan **kubah langit gradien 3-lapis** (*zenith → mid → horizon*, 1 draw call), **Matahari & Bulan bercahaya** dengan halo aditif yang mengorbit langit, **20 awan low-poly bergerak** (`InstancedMesh`, otomatis mati di `Turbo 60`), serta **siklus waktu 6 menit (Pagi → Siang → Senja Emas → Malam Berbintang)** yang otomatis menyalakan bintang & mengubah pencahayaan secara halus (tersedia juga pemilih **Waktu & Suasana Langit** di Pengaturan `⏸️`).
+2. **Air Riak Beranimasi + Tekstur Detail Terrain + Fake Bloom Halo (`models-3d.js`, `engine-3d.js`):**
+   - Menambahkan **tekstur kaustik air bergerak** (`getWaterTex` + UV scrolling tiap frame), **tekstur detail organik terrain** (`getTerrainTex` + UV per tile untuk memecah kesan kotak polos), dan **sprite cahaya aditif Fake Bloom (`createGlowSprite`)** pada lampu jalan desa, api unggun, kuil, altar boss, & kristal/lampu istana tanpa biaya post-processing.
+3. **Cuaca Bioma Dinamis + Fauna Ambien Hidup (`engine-3d.js`):**
+   - Meningkatkan partikel cuaca per bioma (hujan gerimis di Hutan/Rawa, salju di Tundra, kelopak di Sakura, bara api naik di Vulkanik/Istana Naga, gelembung di Bawah Laut, & kunang-kunang malam di Desa/Padang/Bali) ditambah **16 fauna ambien hidup** (kupu-kupu/kunang-kunang/ubur-ubur/wisp api, 1 `InstancedMesh`, mati di `Turbo 60`).
+4. **Game Feel & Sinematik Tempur (`engine-3d.js`, `index.html`):**
+   - **Impact Hit-Stop (`32–42ms`)** & **kilat putih benturan** saat Crit / Kombo ke-3, **kepulan debu/salju/kelopak/cipratan kaki** sesuai jenis tanah saat berlari & dash, **Dynamic Camera Framing** (otomatis sedikit zoom-out saat melawan Boss raksasa atau naik Mount terbang, lebih dekat di Desa), **Vignette Darah Kritis** (`#crit-vignette`, pinggiran layar berdenyut merah saat HP `≤ 25%`), serta **ACES Filmic Tone Mapping + `PCFSoftShadowMap`** khusus di preset `Tinggi`. Cache PWA: **`verdantia3d-pwa-v27`**.
 
 ## Pembaruan v26 (`2026-12-25`, `fd431ff1-efda-406b-b5ac-584cbe4b3688`)
 1. **100% Ikon SVG Vektor RPG (0 Emoji Mentah di Seluruh UI) (`index.html`, `engine-3d.js`):**

@@ -148,6 +148,82 @@ function getCraterTex(base = '#a78bfa') {
   });
 }
 
+export function getWaterTex() {
+  const t = makeTex('water_caustic_v1', 64, (ctx, s) => {
+    ctx.fillStyle = '#0ea5e9';
+    ctx.fillRect(0, 0, s, s);
+    // Soft wave bands + sparkling caustic highlights (tileable!)
+    ctx.strokeStyle = 'rgba(224,242,254,0.42)';
+    ctx.lineWidth = 2.2;
+    for (let y = 6; y < s; y += 16) {
+      ctx.beginPath();
+      for (let x = 0; x <= s; x += 8) {
+        const wy = y + Math.sin((x / s) * Math.PI * 2 + y * 0.2) * 3.2;
+        if (x === 0) ctx.moveTo(x, wy); else ctx.lineTo(x, wy);
+      }
+      ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(255,255,255,0.26)';
+    for (let i = 0; i < 14; i++) {
+      const rx = (i * 19 + 5) % s, ry = (i * 29 + 7) % s;
+      ctx.beginPath(); ctx.ellipse(rx, ry, 4.5, 1.8, 0.3, 0, Math.PI * 2); ctx.fill();
+    }
+  });
+  t.repeat.set(4, 4);
+  return t;
+}
+
+export function getTerrainTex() {
+  return makeTex('terrain_detail_v1', 64, (ctx, s) => {
+    ctx.fillStyle = '#f4f4f4';
+    ctx.fillRect(0, 0, s, s);
+    // Subtle organic grain & grass/pebble micro-texture multiplied with vertexColors!
+    for (let i = 0; i < 95; i++) {
+      const x = (i * 23 + 7) % s, y = (i * 41 + 11) % s;
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.08)';
+      ctx.fillRect(x, y, 2 + (i % 3), 2 + ((i >> 1) % 2));
+    }
+    ctx.strokeStyle = 'rgba(0,0,0,0.05)';
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 16; i++) {
+      const x = (i * 17 + 3) % s, y = (i * 31 + 5) % s;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 3, y - 4); ctx.stroke();
+    }
+  });
+}
+
+function getGlowTex() {
+  return makeTex('soft_glow_halo_v1', 64, (ctx, s) => {
+    const half = s / 2;
+    const g = ctx.createRadialGradient(half, half, 1, half, half, half);
+    g.addColorStop(0, 'rgba(255,255,255,1.0)');
+    g.addColorStop(0.28, 'rgba(255,255,255,0.65)');
+    g.addColorStop(0.62, 'rgba(255,255,255,0.18)');
+    g.addColorStop(1, 'rgba(255,255,255,0.0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, s, s);
+  });
+}
+
+export function createGlowSprite(color = '#fde047', size = 2.6, opacity = 0.65) {
+  const key = `glow|${color}|${opacity.toFixed(2)}`;
+  let mat = matCache.get(key);
+  if (!mat) {
+    mat = new THREE.SpriteMaterial({
+      map: getGlowTex(),
+      color,
+      transparent: true,
+      opacity,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    matCache.set(key, mat);
+  }
+  const sp = new THREE.Sprite(mat);
+  sp.scale.set(size, size, 1);
+  return sp;
+}
+
 export function stdMat(color, opts = {}) {
   // Unified fast MeshLambertMaterial across all 3D models -> eliminates PBR cost & shader program switching!
   const key = `l|${color}|${opts.emissive ?? 0}|${opts.emInt ?? 0}|${opts.trans ? 1 : 0}|${opts.op ?? 1}|${opts.flat ? 1 : 0}|${opts.side ?? 0}|${opts.texKey ?? ''}`;
@@ -2372,6 +2448,8 @@ export function createVillageSupportProp(kind) {
     addMesh(g, getGeo('vs_lp', () => new THREE.CylinderGeometry(0.07, 0.11, 2.75, 8)), iron, 0, 1.38, 0);
     addMesh(g, getGeo('vs_la', () => new THREE.BoxGeometry(0.55, 0.08, 0.08)), iron, 0.24, 2.66, 0);
     addMesh(g, getGeo('vs_lg', () => new THREE.BoxGeometry(0.32, 0.42, 0.32)), stdMat('#fef08a', { emissive: '#f59e0b', emInt: 1.5 }), 0.46, 2.4, 0, false);
+    const gl = createGlowSprite('#fbbf24', 2.4, 0.62); gl.position.set(0.46, 2.4, 0); g.add(gl);
+    g.userData.lampGlow = gl;
   } else if (kind === 'signpost') {
     addMesh(g, getGeo('vs_sp', () => new THREE.CylinderGeometry(0.08, 0.1, 2.0, 6)), wd, 0, 1.0, 0);
     addMesh(g, getGeo('vs_sb1', () => new THREE.BoxGeometry(1.15, 0.34, 0.09)), wd, 0.16, 1.72, 0).rotation.z = 0.06;
@@ -2393,9 +2471,10 @@ export function createShrineModel(shrine) {
   }
   const ring = new THREE.Mesh(getGeo('shr_r2', () => new THREE.TorusGeometry(1.45, 0.06, 6, 24)), basicMat(shrine.color, { trans: true, op: 0.75 }));
   ring.rotation.x = Math.PI / 2; ring.position.y = 0.68; g.add(ring);
-  const label = makeLabelSprite(`⛩️ ${shrine.name}`, shrine.color, 'rgba(15,23,42,0.82)', 0.95);
+  const gl = createGlowSprite(shrine.color, 3.6, 0.58); gl.position.set(0, 2.25, 0); g.add(gl);
+  const label = makeLabelSprite(shrine.name, shrine.color, 'rgba(15,23,42,0.82)', 0.95);
   label.position.set(0, 3.8, 0); g.add(label);
-  return { group: g, crystal, ring };
+  return { group: g, crystal, ring, glow: gl };
 }
 
 export function createChestModel() {
@@ -2421,9 +2500,10 @@ export function createAltarModel(altar) {
   const beam = new THREE.Mesh(getGeo('al_bm2', () => new THREE.CylinderGeometry(0.34, 0.82, 8.2, 10, 1, true)), basicMat(col, { trans: true, op: 0.2, side: THREE.DoubleSide }));
   beam.position.y = 4.5; g.add(beam);
   const orb = addMesh(g, getGeo('al_orb2', () => new THREE.OctahedronGeometry(0.5, 0)), stdMat(col, { emissive: col, emInt: 1.35 }), 0, 1.68, 0, false);
-  const label = makeLabelSprite(`💀 ${altar.name} (Lv.${altar.level})`, col, 'rgba(15,23,42,0.85)', 0.96);
+  const gl = createGlowSprite(col, 3.8, 0.65); gl.position.set(0, 1.68, 0); g.add(gl);
+  const label = makeLabelSprite(`${altar.name} (Lv.${altar.level})`, col, 'rgba(15,23,42,0.85)', 0.96);
   label.position.set(0, 3.3, 0); g.add(label);
-  return { group: g, orb, beam };
+  return { group: g, orb, beam, glow: gl };
 }
 
 export function createCampfireModel() {
@@ -2438,7 +2518,8 @@ export function createCampfireModel() {
   }
   const flame = addMesh(g, getGeo('cf_f2', () => new THREE.ConeGeometry(0.38, 1.02, 7)), stdMat('#f97316', { emissive: '#f97316', emInt: 1.65 }), 0, 0.58, 0, false);
   addMesh(g, getGeo('cf_f3', () => new THREE.ConeGeometry(0.22, 0.68, 6)), stdMat('#fde047', { emissive: '#fde047', emInt: 1.8 }), 0, 0.48, 0, false);
-  return { group: g, flame };
+  const gl = createGlowSprite('#fb923c', 3.4, 0.62); gl.position.set(0, 0.85, 0); g.add(gl);
+  return { group: g, flame, glow: gl };
 }
 
 export function createStructModel(type) {
@@ -2463,9 +2544,11 @@ export function createStructModel(type) {
   } else if (type === 'crystal') {
     addMesh(g, getGeo('st_cb2', () => new THREE.BoxGeometry(1.25, 0.42, 1.25)), stMat, 0, 0.21, 0);
     addMesh(g, getGeo('st_cr2', () => new THREE.OctahedronGeometry(0.62, 0)), stdMat('#38bdf8', { emissive: '#0284c7', emInt: 1.3 }), 0, 1.38, 0, false).scale.set(0.75, 1.35, 0.75);
+    const gl = createGlowSprite('#38bdf8', 2.8, 0.55); gl.position.set(0, 1.4, 0); g.add(gl);
   } else if (type === 'lamp') {
     addMesh(g, getGeo('st_lp2', () => new THREE.CylinderGeometry(0.07, 0.12, 2.3, 8)), stdMat('#334155', { metal: 0.6 }), 0, 1.15, 0);
     addMesh(g, getGeo('st_lg2', () => new THREE.BoxGeometry(0.36, 0.44, 0.36)), stdMat('#fde047', { emissive: '#f59e0b', emInt: 1.5 }), 0, 2.25, 0.32, false);
+    const gl = createGlowSprite('#fde047', 2.4, 0.6); gl.position.set(0, 2.25, 0.32); g.add(gl);
   } else {
     addMesh(g, getGeo('st_sb2', () => new THREE.BoxGeometry(1.25, 0.6, 1.25)), stMat, 0, 0.3, 0);
     addMesh(g, getGeo('st_ss2', () => new THREE.CapsuleGeometry(0.34, 0.95, 4, 8)), stdMat('#cbd5e1', { metal: 0.25, rough: 0.55 }), 0, 1.42, 0);

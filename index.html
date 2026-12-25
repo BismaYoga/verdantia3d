@@ -187,6 +187,9 @@
   /* Anti-Overlap Toast */
   #toast { position: fixed; top: calc(54px + var(--sat)); left: 50%; transform: translateX(-50%); background: rgba(9,17,26,0.94); border: 1px solid var(--accent); padding: 7px 14px; border-radius: 999px; font-size: 12px; font-weight: 700; z-index: 60; display: none; align-items: center; gap: 6px; max-width: 90vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 8px 28px rgba(0,0,0,0.48); pointer-events: none; transition: top .18s; }
   #toast.boss-open { top: calc(114px + var(--sat)); }
+  #crit-vignette { position: fixed; inset: 0; pointer-events: none; z-index: 15; opacity: 0; transition: opacity .25s; background: radial-gradient(circle at center, transparent 54%, rgba(220,38,38,0.48) 100%); }
+  #crit-vignette.on { opacity: 1; animation: critPulse 1.1s ease-in-out infinite alternate; }
+  @keyframes critPulse { from { opacity: 0.45; } to { opacity: 0.95; } }
   @media (max-width: 640px) {
     #toast { top: calc(108px + var(--sat)); }
     #toast.boss-open { top: calc(174px + var(--sat)); }
@@ -238,6 +241,7 @@
 <body>
 <canvas id="game-canvas"></canvas>
 <canvas id="fx-overlay"></canvas>
+<div id="crit-vignette"></div>
 
 <!-- COMPACT ZERO-SCROLL LOBBY -->
 <div id="lobby">
@@ -622,6 +626,7 @@ const ui = {
     const hpPct = Math.max(0, Math.min(100, (s.hp / Math.max(1, s.maxHp)) * 100));
     $('b-hp').style.width = `${hpPct}%`;
     $('b-hp-txt').textContent = `${s.hp.toLocaleString()} / ${s.maxHp.toLocaleString()}`;
+    $('crit-vignette').classList.toggle('on', hpPct > 0 && hpPct <= 25);
     $('b-st').style.width = `${Math.max(0, Math.min(100, (s.stamina / Math.max(1, s.maxStamina)) * 100))}%`;
     $('b-xp').style.width = `${Math.max(0, Math.min(100, (s.xp / Math.max(1, s.xpNeed)) * 100))}%`;
 
@@ -1641,7 +1646,9 @@ function openModal(name) {
     const modeOpts = `<option value="auto">Otomatis (Sesuai Tempat & Boss)</option>` + defOpts;
     body.innerHTML = `
       <label class="fld">Kualitas Grafis (Smooth & Hemat RAM)</label>
-      <select id="p-gfx"><option value="ultra">Turbo 60 FPS (Super Ringan · Auto-Scale)</option><option value="low">Hemat (HP · Auto-Scale)</option><option value="med">Seimbang (Direkomendasikan · 60 FPS)</option><option value="high">Tinggi (Detail & Bayangan)</option></select>
+      <select id="p-gfx"><option value="ultra">Turbo 60 FPS (Super Ringan · Auto-Scale)</option><option value="low">Hemat (HP · Auto-Scale)</option><option value="med">Seimbang (Direkomendasikan · 60 FPS)</option><option value="high">Tinggi (ACES Sinematik & Bayangan Lembut)</option></select>
+      <label class="fld">Waktu & Suasana Langit</label>
+      <select id="p-tod"><option value="auto">Otomatis (Siklus Siang · Senja · Malam)</option><option value="day">Siang Cerah</option><option value="sunset">Senja Emas</option><option value="night">Malam Berbintang</option></select>
       <label class="fld">Zoom Kamera 3D</label>
       <input type="range" id="p-zoom" min="0.65" max="1.55" step="0.05" value="${localStorage.getItem('verdantia3d_zoom_v1') || 1}" />
       <label class="fld">Musik Default (Saat Jelajah Normal)</label>
@@ -1660,9 +1667,11 @@ function openModal(name) {
         <a class="btn btn-gold btn-sm" style="text-decoration:none" href="/game/">${svgIc('back', 13)} Versi 2D</a>
       </div>`;
     $('p-gfx').value = localStorage.getItem('verdantia3d_gfx_v1') || 'med';
+    $('p-tod').value = game.getTodMode();
     $('p-defbgm').value = bs.defaultBgm;
     $('p-bgm').value = bs.mode;
     $('p-gfx').onchange = (e) => { game.setGfxPreset(e.target.value); toast('Grafis diperbarui!'); };
+    $('p-tod').onchange = (e) => { game.setTodMode(e.target.value); toast('Suasana langit diperbarui!'); };
     $('p-zoom').oninput = (e) => game.setZoom(parseFloat(e.target.value));
     $('p-defbgm').onchange = (e) => { game.setDefaultBgm(e.target.value); if ($('inp-bgm')) $('inp-bgm').value = e.target.value; toast('Musik Default diperbarui!'); };
     $('p-bgm').onchange = (e) => { game.setBgmMode(e.target.value); toast('Musik diperbarui!'); };

@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import * as D from './game-data.js';
 import {
-  stdMat, basicMat, getGeo, freezeStatic,
+  stdMat, basicMat, getGeo, freezeStatic, getWaterTex, getTerrainTex, createGlowSprite,
   createHeroModel, disposeHeroModel, createNpcModel, createMountModel, createEnemyModel,
   createLandmarkModel, getInstancedPropDefs, getGroundFoliageDefs,
   createHouseModel, createVillageCenterModel, createVillageSupportProp,
@@ -32,6 +32,7 @@ const DEFAULT_BGM_KEY = 'verdantia3d_defbgm_v1';
 const BGM_VOL_KEY = 'verdantia3d_bgmvol_v1';
 const ZOOM_KEY = 'verdantia3d_zoom_v1';
 const GFX_KEY = 'verdantia3d_gfx_v1';
+const TOD_KEY = 'verdantia3d_tod_v1';
 const LAYOUT_KEY = 'verdantia3d_layout_v1';
 const BUILD_GRID = 48;
 
@@ -320,6 +321,8 @@ export function startVerdantia3D(ui) {
   let viewZoom = clamp(parseFloat(localStorage.getItem(ZOOM_KEY) || '1') || 1, 0.65, 1.55);
   let gfxKey = GFX_PRESETS[localStorage.getItem(GFX_KEY)] ? localStorage.getItem(GFX_KEY) : 'med';
   let gfx = GFX_PRESETS[gfxKey];
+  let todMode = ['auto', 'day', 'sunset', 'night'].includes(localStorage.getItem(TOD_KEY)) ? localStorage.getItem(TOD_KEY) : 'auto';
+  let dayPhase = 0.24; // 0=midnight, 0.25=morning/day, 0.5=noon, 0.75=golden sunset
   let lastRealm = 'village', currentBiome = 'village';
   let compassTarget = null; // { x, y, label, color }
 
@@ -457,7 +460,7 @@ export function startVerdantia3D(ui) {
 
   let lastChunkKey = '';
   let dynDprScale = 1.0;
-  let ambGeo = null, ambPoints = null;
+  let ambGeo = null, ambPoints = null, skyDome = null, cloudMesh = null, faunaMesh = null;
   const loadedChunks = new Map(); // "cx,cy" -> { group, animatedProps, terrainGeo }
   const chunkQueue = [];
   const queuedKeys = new Set();
@@ -474,8 +477,11 @@ export function startVerdantia3D(ui) {
     localStorage.setItem(GFX_KEY, gfxKey);
     dynDprScale = 1.0;
     applyRendererDpr();
+    // Ultra PC cinematic tone mapping & soft shadows ONLY on 'high'; zero overhead on Turbo/Hemat/Seimbang!
+    renderer.toneMapping = gfxKey === 'high' ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
+    renderer.toneMappingExposure = gfxKey === 'high' ? 1.04 : 1.0;
     renderer.shadowMap.enabled = gfx.shadows;
-    renderer.shadowMap.type = THREE.BasicShadowMap;
+    renderer.shadowMap.type = gfxKey === 'high' ? THREE.PCFSoftShadowMap : THREE.BasicShadowMap;
     sunLight.castShadow = gfx.shadows;
     if (sunLight.shadow.mapSize.width !== gfx.shadowSize) {
       sunLight.shadow.mapSize.set(gfx.shadowSize, gfx.shadowSize);
@@ -483,6 +489,9 @@ export function startVerdantia3D(ui) {
     }
     camera.far = gfx.far;
     camera.updateProjectionMatrix();
+    if (skyDome) skyDome.scale.setScalar(gfx.far * 0.88);
+    if (cloudMesh) cloudMesh.visible = gfxKey !== 'ultra';
+    if (faunaMesh) faunaMesh.visible = gfxKey !== 'ultra';
     fxOverlay.width = window.innerWidth;
     fxOverlay.height = window.innerHeight;
     if (ambGeo && ambPoints) {
@@ -525,7 +534,7 @@ export function startVerdantia3D(ui) {
   const fxGroup = new THREE.Group();
   scene.add(chunkGroup, staticGroup, structGroup, entityGroup, peerGroup, fxGroup);
 
-  // Lightweight starfield (only visible in Galaxy & Astral)
+  // Lightweight starfield (visible at Night + Galaxy & Astral)
   const starGeo = new THREE.BufferGeometry();
   const starPos = new Float32Array(320 * 3);
   for (let i = 0; i < 320; i++) {
@@ -534,11 +543,88 @@ export function startVerdantia3D(ui) {
     starPos[i * 3 + 2] = (Math.random() - 0.5) * 240;
   }
   starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
-  const starField = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xe2e8f0, size: 1.0, transparent: true, opacity: 0 }));
+  const starField = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xe2e8f0, size: 1.0, transparent: true, opacity: 0, fog: false, depthWrite: false }));
   starField.visible = false;
   scene.add(starField);
 
-  // 1-Draw-Call Ambient Biome Particles (sakura petals, fireflies, snow, bubbles, embers)
+  // 1-Draw-Call Gradient Sky Dome (Zenith -> Mid -> Horizon, shifts with Biome & Day/Sunset/Night!)
+  const skyGeo = new THREE.SphereGeometry(1, 16, 12);
+  const skyVCount = skyGeo.attributes.position.count;
+  const skyCols = new Float32Array(skyVCount * 3);
+  skyGeo.setAttribute('color', new THREE.BufferAttribute(skyCols, 3));
+  const skyMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false });
+  skyDome = new THREE.Mesh(skyGeo, skyMat);
+  skyDome.scale.setScalar(gfx.far * 0.88);
+  skyDome.renderOrder = -2;
+  scene.add(skyDome);
+  const _cSkyTop = new THREE.Color(0x38bdf8), _cSkyMid = new THREE.Color(0x7ec8f2), _cSkyHor = new THREE.Color(0xe0f2fe), _cTmp = new THREE.Color();
+  let skyUpdateTimer = 0;
+  function updateSkyDomeGradient(topCol, midCol, horCol) {
+    const pos = skyGeo.attributes.position.array;
+    const col = skyGeo.attributes.color.array;
+    for (let i = 0; i < skyVCount; i++) {
+      const ny = clamp(pos[i * 3 + 1], -0.2, 1.0);
+      if (ny >= 0.25) {
+        const t = (ny - 0.25) / 0.75;
+        _cTmp.copy(midCol).lerp(topCol, t);
+      } else {
+        const t = clamp((ny + 0.2) / 0.45, 0, 1);
+        _cTmp.copy(horCol).lerp(midCol, t);
+      }
+      col[i * 3] = _cTmp.r; col[i * 3 + 1] = _cTmp.g; col[i * 3 + 2] = _cTmp.b;
+    }
+    skyGeo.attributes.color.needsUpdate = true;
+  }
+  updateSkyDomeGradient(_cSkyTop, _cSkyMid, _cSkyHor);
+
+  // Orbiting Glowing Sun & Moon Discs with Additive Fake-Bloom Halo!
+  const celestialGroup = new THREE.Group();
+  const sunDisc = new THREE.Mesh(new THREE.SphereGeometry(3.8, 12, 10), new THREE.MeshBasicMaterial({ color: 0xfff7cc, fog: false }));
+  const sunHalo = createGlowSprite('#fde047', 22, 0.78);
+  sunHalo.material.fog = false;
+  sunDisc.add(sunHalo);
+  const moonDisc = new THREE.Mesh(new THREE.SphereGeometry(2.8, 12, 10), new THREE.MeshBasicMaterial({ color: 0xe2e8f0, fog: false }));
+  const moonHalo = createGlowSprite('#93c5fd', 15, 0.56);
+  moonHalo.material.fog = false;
+  moonDisc.add(moonHalo);
+  celestialGroup.add(sunDisc, moonDisc);
+  scene.add(celestialGroup);
+
+  // 1-Draw-Call Drifting Low-Poly Fluffy Clouds!
+  const CLOUD_COUNT = 20;
+  const cloudGeo = new THREE.DodecahedronGeometry(3.2, 1);
+  const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.76, fog: true, depthWrite: false });
+  cloudMesh = new THREE.InstancedMesh(cloudGeo, cloudMat, CLOUD_COUNT);
+  cloudMesh.frustumCulled = false;
+  const cloudSeeds = Array.from({ length: CLOUD_COUNT }, (_, i) => ({
+    ox: (Math.random() - 0.5) * 180,
+    oz: (Math.random() - 0.5) * 180,
+    y: 26 + (i % 5) * 2.8,
+    sx: 1.5 + Math.random() * 1.9,
+    sy: 0.36 + Math.random() * 0.24,
+    sz: 0.95 + Math.random() * 1.1,
+    spd: 1.2 + Math.random() * 1.3,
+  }));
+  cloudMesh.visible = gfxKey !== 'ultra';
+  scene.add(cloudMesh);
+
+  // 1-Draw-Call Ambient Living Fauna (Butterflies / Fireflies / Sea Birds / Jellyfish / Ember Wisps!)
+  const FAUNA_COUNT = 16;
+  const faunaGeo = new THREE.OctahedronGeometry(0.18, 0);
+  const faunaMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.92 });
+  faunaMesh = new THREE.InstancedMesh(faunaGeo, faunaMat, FAUNA_COUNT);
+  faunaMesh.frustumCulled = false;
+  const faunaSeeds = Array.from({ length: FAUNA_COUNT }, (_, i) => ({
+    ang: (i / FAUNA_COUNT) * Math.PI * 2,
+    rad: 6 + (i % 5) * 3.8,
+    yBase: 1.2 + (i % 4) * 0.9,
+    spd: 0.35 + (i % 3) * 0.22,
+    ph: Math.random() * Math.PI * 2,
+  }));
+  faunaMesh.visible = gfxKey !== 'ultra';
+  scene.add(faunaMesh);
+
+  // 1-Draw-Call Ambient Biome Weather Particles (rain, snow, sakura petals, embers, bubbles, fireflies)
   const AMB_COUNT = 110;
   ambGeo = new THREE.BufferGeometry();
   const ambPos = new Float32Array(AMB_COUNT * 3);
@@ -550,7 +636,7 @@ export function startVerdantia3D(ui) {
     ambSeed[i] = Math.random() * Math.PI * 2;
   }
   ambGeo.setAttribute('position', new THREE.BufferAttribute(ambPos, 3));
-  const ambMat = new THREE.PointsMaterial({ color: 0xfef08a, size: 0.34, transparent: true, opacity: 0.78, depthWrite: false });
+  const ambMat = new THREE.PointsMaterial({ color: 0xfef08a, size: 0.36, transparent: true, opacity: 0.82, depthWrite: false });
   ambPoints = new THREE.Points(ambGeo, ambMat);
   ambGeo.setDrawRange(0, gfx.ambCount || 0);
   ambPoints.visible = (gfx.ambCount || 0) > 0;
@@ -690,15 +776,17 @@ export function startVerdantia3D(ui) {
     }
   }
 
-  const terrainMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  const terrainTex = getTerrainTex();
+  const waterTex = getWaterTex();
+  const terrainMat = new THREE.MeshLambertMaterial({ vertexColors: true, map: terrainTex, flatShading: true });
   const chunkWaterGeo = getGeo('chunk_water_shared', () => new THREE.PlaneGeometry(CHUNK_TILES * TILE_3D, CHUNK_TILES * TILE_3D));
-  const chunkWaterMat = stdMat('#0ea5e9', { trans: true, op: 0.58, rough: 0.14, metal: 0.25 });
+  const chunkWaterMat = stdMat('#38bdf8', { map: waterTex, texKey: 'water_caustic', trans: true, op: 0.64 });
 
   function buildChunk(cx, cy) {
     const key = `${cx},${cy}`;
     const group = new THREE.Group();
     const x0 = cx * CHUNK_TILES, y0 = cy * CHUNK_TILES;
-    const positions = [], colors = [], indices = [];
+    const positions = [], colors = [], uvs = [], indices = [];
     let vi = 0, hasWater = false;
 
     for (let ly = 0; ly < CHUNK_TILES; ly++) {
@@ -717,6 +805,7 @@ export function startVerdantia3D(ui) {
         const wx0 = toX3(tx * TILE), wx1 = wx0 + TILE_3D, wz0 = toZ3(ty * TILE), wz1 = wz0 + TILE_3D;
         positions.push(wx0, h00, wz0, wx1, h10, wz0, wx1, h11, wz1, wx0, h01, wz1);
         colors.push(r, g, b, r, g, b, r, g, b, r, g, b);
+        uvs.push(0, 0, 1, 0, 1, 1, 0, 1);
         indices.push(vi, vi + 3, vi + 1, vi + 1, vi + 3, vi + 2);
         vi += 4;
       }
@@ -727,6 +816,7 @@ export function startVerdantia3D(ui) {
       terrainGeo = new THREE.BufferGeometry();
       terrainGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
       terrainGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+      terrainGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
       terrainGeo.setIndex(indices);
       terrainGeo.computeVertexNormals();
       const mesh = new THREE.Mesh(terrainGeo, terrainMat);
@@ -1709,8 +1799,14 @@ export function startVerdantia3D(ui) {
   function damageEnemy(e, rawDmg, isCrit = false, source = 'player', opts = null) {
     const dmg = Math.max(1, Math.round(rawDmg));
     e.hitTimer = 0.16;
-    spawnFloatText(e.x, e.y, `${isCrit ? '⚡' : ''}${dmg}`, isCrit ? '#fde047' : '#ffffff');
-    if (source === 'player') audio.playSfx(isCrit ? 'crit' : (Math.random() < 0.5 ? 'hit' : 'hit2'), isCrit ? 0.56 : 0.44, 0.09);
+    spawnFloatText(e.x, e.y, `${isCrit ? 'CRIT ' : ''}${dmg}`, isCrit ? '#fde047' : '#ffffff');
+    // Crisp White Impact Flash + Micro Hit-Stop on Crit / Heavy Combo!
+    if (source === 'player') {
+      spawnFxBurst(e.x, e.y, isCrit ? '#fef08a' : '#ffffff', isCrit ? 6 : 3);
+      spawnFxRing(e.x, e.y, Math.max(1.2, (e.spec.r || 20) * UNIT_SCALE * 1.15), '#ffffff', 0.14);
+      if (isCrit || player.combo === 2) hitStopTimer = Math.max(hitStopTimer, isCrit ? 0.042 : 0.032);
+      audio.playSfx(isCrit ? 'crit' : (Math.random() < 0.5 ? 'hit' : 'hit2'), isCrit ? 0.56 : 0.44, 0.09);
+    }
     if (e.net && wsReady()) {
       // Optimistic HP display + authoritative server hit
       e.hp = Math.max(0, e.hp - dmg);
@@ -3212,13 +3308,21 @@ export function startVerdantia3D(ui) {
   /* =========================================================
      MAIN LOOP (Zero-GC, Budgeted Streaming, Smooth 60 FPS)
      ========================================================= */
-  let lastT = performance.now(), globalTime = 0, syncNetTimer = 0, spawnTimer = 0, minimapTimer = 0, hudTimer = 0, autoFpsTimer = 0, overlayTimer = 0;
+  let lastT = performance.now(), globalTime = 0, syncNetTimer = 0, spawnTimer = 0, minimapTimer = 0, hudTimer = 0, autoFpsTimer = 0, overlayTimer = 0, hitStopTimer = 0, stepDustTimer = 0, dynCamMult = 1.0;
   let fpsFrames = 0, fpsAccum = 0, fpsVal = 60;
 
   function frame(now) {
     requestAnimationFrame(frame);
-    const dt = Math.min(0.05, (now - lastT) / 1000);
-    lastT = now; globalTime += dt;
+    const rawDt = Math.min(0.05, (now - lastT) / 1000);
+    lastT = now;
+    // Crisp micro Hit-Stop freeze on heavy/crit impacts for AAA combat feel!
+    if (hitStopTimer > 0) {
+      hitStopTimer = Math.max(0, hitStopTimer - rawDt);
+      renderer.render(scene, camera);
+      return;
+    }
+    const dt = rawDt;
+    globalTime += dt;
     fpsFrames++; fpsAccum += dt;
     if (fpsAccum >= 0.5) {
       fpsVal = Math.round(fpsFrames / fpsAccum);
@@ -3318,6 +3422,20 @@ export function startVerdantia3D(ui) {
     const curTile = world.getTile(Math.floor(player.x / TILE), Math.floor(player.y / TILE));
     const mount = gs.activeMount ? MOUNTS[gs.activeMount] : null;
     player.swimming = world.isWaterTile(curTile) && !(mount && mount.flyWater);
+    // Biome-matched Footstep Dust / Snow / Petal / Splash puffs while running or dashing!
+    if (player.walking && !player.swimming && !mount && gfxKey !== 'ultra') {
+      stepDustTimer -= dt;
+      if (stepDustTimer <= 0) {
+        stepDustTimer = player.dashTimer > 0 ? 0.09 : 0.24;
+        const dustCol = curTile === T_SNOW ? '#f0f9ff'
+          : (curTile === T_SAKURA || curTile === T_PETAL_PATH) ? '#fbcfe8'
+          : (curTile === T_SAND || curTile === T_WHITE_SAND) ? '#fde68a'
+          : curTile === T_SHALLOW ? '#bae6fd'
+          : (curTile === T_BASALT || curTile === T_STONE) ? '#94a3b8'
+          : curTile === T_SWAMP ? '#a3e635' : '#d6d3d1';
+        spawnFxBurst(player.x, player.y, dustCol, player.dashTimer > 0 ? 4 : 2);
+      }
+    }
     if (player.swimming) {
       player.oxygen = Math.max(0, player.oxygen - 12 * dt);
       if (player.oxygen <= 0 && !(isDevAccount() && dev.god)) player.hp -= st.maxHp * 0.05 * dt;
@@ -3629,36 +3747,154 @@ export function startVerdantia3D(ui) {
       const rt = REALM_TRANSITIONS[b];
       if (rt && lastRealm !== b) { lastRealm = b; ui.showRealmBanner(rt.icon, rt.title, rt.sub); }
     }
+    // Smooth Day -> Golden Sunset -> Starry Night -> Dawn cycle (6 min full cycle!)
+    if (todMode === 'auto') dayPhase = (dayPhase + dt / 360) % 1;
+    else if (todMode === 'day') dayPhase = 0.42;
+    else if (todMode === 'sunset') dayPhase = 0.74;
+    else if (todMode === 'night') dayPhase = 0.02;
+
+    const isFixedDarkRealm = currentBiome === 'galaxy' || currentBiome === 'astral' || currentBiome === 'undersea' || currentBiome === 'dragon_palace' || currentBiome === 'volcano';
+    const sunElev = Math.sin((dayPhase - 0.25) * Math.PI * 2); // -1 midnight .. +1 noon
+    const nightMix = isFixedDarkRealm ? 0 : clamp(-sunElev * 1.45 + 0.15, 0, 1);
+    const sunsetMix = isFixedDarkRealm ? 0 : clamp(1 - Math.abs(sunElev) * 3.2, 0, 1);
+
     const env = BIOME_SKY[currentBiome] || BIOME_SKY.meadow;
     const f = Math.min(1, dt * 1.8);
-    scene.background.lerp(_cSky.setHex(env.sky), f);
-    scene.fog.color.lerp(_cFog.setHex(env.fog), f);
-    scene.fog.density = lerp(scene.fog.density, env.density, f);
-    sunLight.color.lerp(_cSun.setHex(env.sun), f);
-    hemiLight.color.lerp(_cHemi.setHex(env.hemi), f);
-    hemiLight.groundColor.lerp(_cGnd.setHex(env.ground), f);
-    const showStars = currentBiome === 'galaxy' || currentBiome === 'astral';
+    // Compute Time-of-Day tinted Sky, Fog, Sun & Hemisphere lights!
+    _cSky.setHex(env.sky);
+    _cFog.setHex(env.fog);
+    _cSun.setHex(env.sun);
+    _cHemi.setHex(env.hemi);
+    _cGnd.setHex(env.ground);
+    if (!isFixedDarkRealm) {
+      if (sunsetMix > 0.01) {
+        _cSky.lerp(_cTmp.setHex(0xe87b56), sunsetMix * 0.58);
+        _cFog.lerp(_cTmp.setHex(0xf59e6c), sunsetMix * 0.62);
+        _cSun.lerp(_cTmp.setHex(0xff9248), sunsetMix * 0.75);
+        _cHemi.lerp(_cTmp.setHex(0xfdba74), sunsetMix * 0.5);
+      }
+      if (nightMix > 0.01) {
+        _cSky.lerp(_cTmp.setHex(0x0b132b), nightMix * 0.85);
+        _cFog.lerp(_cTmp.setHex(0x111c3a), nightMix * 0.82);
+        _cSun.lerp(_cTmp.setHex(0x93c5fd), nightMix * 0.78);
+        _cHemi.lerp(_cTmp.setHex(0x3b4d82), nightMix * 0.78);
+        _cGnd.lerp(_cTmp.setHex(0x162238), nightMix * 0.68);
+      }
+    }
+    scene.background.lerp(_cSky, f);
+    scene.fog.color.lerp(_cFog, f);
+    scene.fog.density = lerp(scene.fog.density, env.density * (1 + nightMix * 0.14), f);
+    sunLight.color.lerp(_cSun, f);
+    sunLight.intensity = lerp(sunLight.intensity, isFixedDarkRealm ? 1.25 : (1.35 - nightMix * 0.58 + sunsetMix * 0.12), f);
+    hemiLight.color.lerp(_cHemi, f);
+    hemiLight.groundColor.lerp(_cGnd, f);
+    hemiLight.intensity = lerp(hemiLight.intensity, isFixedDarkRealm ? 0.95 : (1.0 - nightMix * 0.34), f);
+
+    // Animate rippling water UV scroll!
+    waterTex.offset.x = (waterTex.offset.x + dt * 0.085) % 1;
+    waterTex.offset.y = (waterTex.offset.y + dt * 0.048) % 1;
+
+    // Position Gradient Sky Dome + Orbiting Sun/Moon around player
+    const px3 = toX3(player.x), pz3 = toZ3(player.y);
+    skyDome.position.set(px3, 0, pz3);
+    skyUpdateTimer -= dt;
+    if (skyUpdateTimer <= 0) {
+      skyUpdateTimer = 0.12;
+      _cSkyTop.copy(scene.background).multiplyScalar(isFixedDarkRealm ? 0.72 : (0.68 - nightMix * 0.25));
+      _cSkyMid.copy(scene.background);
+      _cSkyHor.copy(scene.fog.color).lerp(_cTmp.setHex(sunsetMix > 0.3 ? 0xfcd34d : 0xffffff), isFixedDarkRealm ? 0.08 : (0.28 - nightMix * 0.18));
+      updateSkyDomeGradient(_cSkyTop, _cSkyMid, _cSkyHor);
+    }
+
+    const celR = gfx.far * 0.72;
+    const celAng = (dayPhase - 0.25) * Math.PI * 2;
+    celestialGroup.position.set(px3, 0, pz3);
+    celestialGroup.visible = !isFixedDarkRealm;
+    if (celestialGroup.visible) {
+      sunDisc.position.set(Math.cos(celAng) * celR, Math.sin(celAng) * celR, -celR * 0.35);
+      sunDisc.visible = sunDisc.position.y > -12;
+      moonDisc.position.set(-Math.cos(celAng) * celR, -Math.sin(celAng) * celR, celR * 0.35);
+      moonDisc.visible = moonDisc.position.y > -12;
+    }
+
+    // Drifting low-poly clouds (hidden in ultra/undersea/galaxy/dragon realms)
+    if (cloudMesh) {
+      const showClouds = gfxKey !== 'ultra' && currentBiome !== 'undersea' && currentBiome !== 'galaxy' && currentBiome !== 'dragon_palace';
+      cloudMesh.visible = showClouds;
+      if (showClouds) {
+        cloudMat.color.copy(_cTmp.setHex(0xffffff)).lerp(scene.fog.color, sunsetMix * 0.5 + nightMix * 0.65);
+        cloudMat.opacity = 0.76 - nightMix * 0.35;
+        for (let i = 0; i < CLOUD_COUNT; i++) {
+          const cs = cloudSeeds[i];
+          const wx = (((cs.ox + globalTime * cs.spd) + 90) % 180 + 180) % 180 - 90;
+          _dummy.position.set(px3 + wx, cs.y, pz3 + cs.oz);
+          _dummy.rotation.set(0, i * 0.7, 0);
+          _dummy.scale.set(cs.sx, cs.sy, cs.sz);
+          _dummy.updateMatrix();
+          cloudMesh.setMatrixAt(i, _dummy.matrix);
+        }
+        cloudMesh.instanceMatrix.needsUpdate = true;
+      }
+    }
+
+    // Ambient Living Fauna (Butterflies / Fireflies / Sea Birds / Jellyfish / Ember Wisps!)
+    if (faunaMesh && faunaMesh.visible) {
+      const fCol = currentBiome === 'undersea' ? 0x67e8f9
+        : currentBiome === 'sakura' ? 0xf9a8d4
+        : (currentBiome === 'volcano' || currentBiome === 'dragon_palace') ? 0xfb923c
+        : (currentBiome === 'galaxy' || currentBiome === 'astral') ? 0xe879f9
+        : (nightMix > 0.45 || currentBiome === 'swamp') ? 0xbef264
+        : currentBiome === 'crystal' ? 0x7dd3fc : 0xfef08a;
+      faunaMat.color.lerp(_cTmp.setHex(fCol), f);
+      for (let i = 0; i < FAUNA_COUNT; i++) {
+        const fs = faunaSeeds[i];
+        const a = fs.ang + globalTime * fs.spd;
+        const fx = px3 + Math.cos(a) * fs.rad;
+        const fz = pz3 + Math.sin(a) * fs.rad;
+        const fy = getTerrainHeight(fromX3(fx), fromZ3(fz)) + fs.yBase + Math.sin(globalTime * 3.8 + fs.ph) * 0.55;
+        const flap = 0.65 + Math.abs(Math.sin(globalTime * 11 + fs.ph)) * 0.7;
+        _dummy.position.set(fx, fy, fz);
+        _dummy.rotation.set(0, -a, Math.sin(globalTime * 8 + fs.ph) * 0.4);
+        _dummy.scale.set(flap, 0.45, 0.85);
+        _dummy.updateMatrix();
+        faunaMesh.setMatrixAt(i, _dummy.matrix);
+      }
+      faunaMesh.instanceMatrix.needsUpdate = true;
+    }
+
+    const showStars = currentBiome === 'galaxy' || currentBiome === 'astral' || nightMix > 0.35;
     starField.visible = showStars || starField.material.opacity > 0.02;
     if (starField.visible) {
-      starField.material.opacity = lerp(starField.material.opacity, showStars ? 0.9 : 0, dt * 1.5);
-      starField.position.set(toX3(player.x), 0, toZ3(player.y));
+      const starTarget = (currentBiome === 'galaxy' || currentBiome === 'astral') ? 0.92 : nightMix * 0.85;
+      starField.material.opacity = lerp(starField.material.opacity, starTarget, dt * 1.5);
+      starField.position.set(px3, 0, pz3);
     }
-    // Biome-themed ambient drifting particles (1 draw call)
+
+    // Dynamic Biome Weather Particles (Rain in Swamp/Forest, Snow in Tundra, Petals in Sakura, Embers in Volcano, Bubbles in Undersea, Fireflies at Night!)
     const ambColors = {
       sakura: 0xfbcfe8, tundra: 0xf0f9ff, undersea: 0x67e8f9, volcano: 0xf97316, dragon_palace: 0xfb923c,
-      galaxy: 0xe879f9, astral: 0xc084fc, crystal: 0x7dd3fc, swamp: 0xa3e635, bali: 0xfef08a,
+      galaxy: 0xe879f9, astral: 0xc084fc, crystal: 0x7dd3fc, swamp: 0xa3e635, bali: 0xfef08a, forest: 0x93c5fd,
     };
     const activeAmb = gfx.ambCount || 0;
     if (activeAmb > 0) {
-      ambMat.color.lerp(_cSky.setHex(ambColors[currentBiome] || 0xfef08a), f);
-      ambPoints.position.set(toX3(player.x), 0, toZ3(player.y));
+      const weatherCol = (nightMix > 0.45 && (currentBiome === 'village' || currentBiome === 'meadow' || currentBiome === 'bali'))
+        ? 0xd9f99d : (ambColors[currentBiome] || 0xfef08a);
+      ambMat.color.lerp(_cTmp.setHex(weatherCol), f);
+      ambPoints.position.set(px3, 0, pz3);
       const arr = ambGeo.attributes.position.array;
+      const isRain = currentBiome === 'swamp' || currentBiome === 'forest';
       const isFalling = currentBiome === 'sakura' || currentBiome === 'tundra';
       const isRising = currentBiome === 'undersea' || currentBiome === 'volcano' || currentBiome === 'dragon_palace';
       for (let i = 0; i < activeAmb; i++) {
         const i3 = i * 3;
-        arr[i3] += Math.sin(globalTime * 0.9 + ambSeed[i]) * dt * (isFalling ? 1.4 : 0.45);
-        arr[i3 + 1] += dt * (isFalling ? -1.45 : isRising ? 1.5 : Math.sin(globalTime * 1.8 + ambSeed[i]) * 0.45);
+        if (isRain) {
+          arr[i3] += dt * 1.1;
+          arr[i3 + 1] -= dt * 7.8;
+          if (arr[i3] > 22) arr[i3] = -22;
+        } else {
+          arr[i3] += Math.sin(globalTime * 0.9 + ambSeed[i]) * dt * (isFalling ? 1.5 : 0.55);
+          arr[i3 + 1] += dt * (isFalling ? -1.45 : isRising ? 1.65 : Math.sin(globalTime * 1.8 + ambSeed[i]) * 0.5);
+        }
         if (arr[i3 + 1] < 0.3) arr[i3 + 1] = 11.5;
         else if (arr[i3 + 1] > 12.0) arr[i3 + 1] = 0.5;
       }
@@ -4232,7 +4468,11 @@ export function startVerdantia3D(ui) {
       camera.position.lerp(_v3.set(cx + rgtX * sideShift, cy, cz + rgtZ * sideShift), Math.min(1, dt * 8));
       camera.lookAt(px + rgtX * sideShift, heroBaseH + 1.18 + vertShift, pz + rgtZ * sideShift);
     } else {
-      const camDist = 17.5 / viewZoom;
+      // Dynamic Camera Framing: pulls back slightly for giant Boss battles & Flying Mounts, cozier in Village!
+      const nearBossCam = enemies.some(e => e.spec.isBoss && dist(player.x, player.y, e.x, e.y) < 880);
+      const targetMult = nearBossCam ? 1.22 : activeMountVisual ? 1.18 : currentBiome === 'village' ? 0.92 : 1.0;
+      dynCamMult = lerp(dynCamMult, targetMult, Math.min(1, dt * 2.4));
+      const camDist = (17.5 * dynCamMult) / viewZoom;
       const hDist = Math.cos(camPitch) * camDist, vDist = Math.sin(camPitch) * camDist;
       const sx = camShake > 0 ? (Math.random() - 0.5) * camShake * 1.4 : 0;
       const sz = camShake > 0 ? (Math.random() - 0.5) * camShake * 1.4 : 0;
@@ -4306,6 +4546,8 @@ export function startVerdantia3D(ui) {
     getStructures: () => [...structMeshes.values()].map(v => v.data),
     renderFullMap, setCompass: (t) => { compassTarget = t; },
     setGfxPreset: (k) => { applyGfxPreset(k); scheduleChunks(true); updateVisibilityCulling(); },
+    getTodMode: () => todMode,
+    setTodMode: (m) => { if (['auto', 'day', 'sunset', 'night'].includes(m)) { todMode = m; localStorage.setItem(TOD_KEY, m); } },
     startGame(name, cloak, room = 'PUBLIK') {
       audio.unlock(); if (name) gs.name = name; if (cloak) gs.cloak = cloak;
       resolveCollisions(player, PLAYER_R, false);
