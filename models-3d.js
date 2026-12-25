@@ -599,12 +599,14 @@ export function createEnemyModel(type, spec) {
   g.add(body);
 
   let wingL = null, wingR = null, ring = null, extraSpin = null;
+  let armL = null, armR = null, legL = null, legR = null, legBL = null, legBR = null, head = null, tail = null;
+  let isSlime = false;
   const matMain = stdMat(col, { rough: isBoss ? 0.42 : 0.58, metal: isBoss ? 0.28 : 0.08, emissive: isBoss ? acc : 0, emInt: isBoss ? 0.16 : 0 });
   const matAcc = stdMat(acc, { rough: 0.32, metal: 0.35, emissive: acc, emInt: 0.68 });
   const goldMat = stdMat('#fbbf24', { metal: 0.78, rough: 0.24, emissive: '#d97706', emInt: 0.25 });
 
   if (type.includes('slime')) {
-    // Glossy translucent jelly dome + sprouting leaf (Sheet 2) + jeweled crown for Slime King (Sheet 3)
+    isSlime = true;
     const dome = addMesh(body, getGeo('e_slime2', () => new THREE.SphereGeometry(0.74, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.68)),
       stdMat(col, { trans: true, op: 0.86, rough: 0.14, metal: 0.05, emissive: col, emInt: 0.2 }), 0, 0.04, 0);
     dome.scale.set(1.12, 0.92, 1.12);
@@ -619,67 +621,85 @@ export function createEnemyModel(type, spec) {
     }
   } else if (type.includes('boar')) {
     addMesh(body, getGeo('e_bcap', () => new THREE.CapsuleGeometry(0.44, 0.64, 6, 10)), matMain, 0, 0.56, 0).rotation.x = Math.PI / 2;
-    addMesh(body, getGeo('e_bhd', () => new THREE.SphereGeometry(0.36, 10, 8)), matMain, 0, 0.58, 0.64);
-    addMesh(body, getGeo('e_bsn', () => new THREE.CylinderGeometry(0.16, 0.2, 0.22, 8)), stdMat('#fda4af', { rough: 0.7 }), 0, 0.5, 0.96).rotation.x = Math.PI / 2;
-    for (const sx of [-1, 1]) addMesh(body, getGeo('e_btusk', () => new THREE.ConeGeometry(0.075, 0.38, 6)), matAcc, sx * 0.24, 0.56, 0.94).rotation.set(0.55, 0, sx * -0.35);
-    [[-0.28,0.34],[0.28,0.34],[-0.28,-0.34],[0.28,-0.34]].forEach(([x,z]) => addMesh(body, getGeo('e_legc', () => new THREE.CapsuleGeometry(0.1, 0.22, 4, 6)), matMain, x, 0.18, z));
+    head = new THREE.Group(); head.position.set(0, 0.58, 0.64); body.add(head);
+    addMesh(head, getGeo('e_bhd', () => new THREE.SphereGeometry(0.36, 10, 8)), matMain, 0, 0, 0);
+    addMesh(head, getGeo('e_bsn', () => new THREE.CylinderGeometry(0.16, 0.2, 0.22, 8)), stdMat('#fda4af', { rough: 0.7 }), 0, -0.08, 0.32).rotation.x = Math.PI / 2;
+    for (const sx of [-1, 1]) addMesh(head, getGeo('e_btusk', () => new THREE.ConeGeometry(0.075, 0.38, 6)), matAcc, sx * 0.24, -0.02, 0.3).rotation.set(0.55, 0, sx * -0.35);
+    legL = addMesh(body, getGeo('e_legc', () => new THREE.CapsuleGeometry(0.1, 0.22, 4, 6)), matMain, -0.28, 0.18, 0.34);
+    legR = addMesh(body, getGeo('e_legc', () => new THREE.CapsuleGeometry(0.1, 0.22, 4, 6)), matMain, 0.28, 0.18, 0.34);
+    legBL = addMesh(body, getGeo('e_legc', () => new THREE.CapsuleGeometry(0.1, 0.22, 4, 6)), matMain, -0.28, 0.18, -0.34);
+    legBR = addMesh(body, getGeo('e_legc', () => new THREE.CapsuleGeometry(0.1, 0.22, 4, 6)), matMain, 0.28, 0.18, -0.34);
   } else if (type.includes('wolf') || type.includes('kitsune')) {
     addMesh(body, getGeo('e_wcap', () => new THREE.CapsuleGeometry(0.34, 0.72, 6, 10)), matMain, 0, 0.68, 0).rotation.x = Math.PI / 2;
-    addMesh(body, getGeo('e_whd', () => new THREE.SphereGeometry(0.3, 10, 8)), matMain, 0, 0.92, 0.65);
-    addMesh(body, getGeo('e_wsn', () => new THREE.ConeGeometry(0.15, 0.38, 6)), matMain, 0, 0.85, 0.96).rotation.x = Math.PI / 2;
+    head = new THREE.Group(); head.position.set(0, 0.92, 0.65); body.add(head);
+    addMesh(head, getGeo('e_whd', () => new THREE.SphereGeometry(0.3, 10, 8)), matMain, 0, 0, 0);
+    addMesh(head, getGeo('e_wsn', () => new THREE.ConeGeometry(0.15, 0.38, 6)), matMain, 0, -0.07, 0.31).rotation.x = Math.PI / 2;
     for (const sx of [-1, 1]) {
-      addMesh(body, getGeo('e_wear', () => new THREE.ConeGeometry(0.1, 0.28, 5)), matAcc, sx * 0.17, 1.24, 0.6);
-      addMesh(body, getGeo('e_wey', () => new THREE.SphereGeometry(0.055, 6, 6)), basicMat(acc), sx * 0.13, 0.96, 0.9, false);
+      addMesh(head, getGeo('e_wear', () => new THREE.ConeGeometry(0.1, 0.28, 5)), matAcc, sx * 0.17, 0.32, -0.05);
+      addMesh(head, getGeo('e_wey', () => new THREE.SphereGeometry(0.055, 6, 6)), basicMat(acc), sx * 0.13, 0.04, 0.25, false);
     }
-    [[-0.2,0.38],[0.2,0.38],[-0.2,-0.38],[0.2,-0.38]].forEach(([x,z]) => addMesh(body, getGeo('e_wlegc', () => new THREE.CapsuleGeometry(0.085, 0.34, 4, 6)), matMain, x, 0.24, z));
+    legL = addMesh(body, getGeo('e_wlegc', () => new THREE.CapsuleGeometry(0.085, 0.34, 4, 6)), matMain, -0.2, 0.24, 0.38);
+    legR = addMesh(body, getGeo('e_wlegc', () => new THREE.CapsuleGeometry(0.085, 0.34, 4, 6)), matMain, 0.2, 0.24, 0.38);
+    legBL = addMesh(body, getGeo('e_wlegc', () => new THREE.CapsuleGeometry(0.085, 0.34, 4, 6)), matMain, -0.2, 0.24, -0.38);
+    legBR = addMesh(body, getGeo('e_wlegc', () => new THREE.CapsuleGeometry(0.085, 0.34, 4, 6)), matMain, 0.2, 0.24, -0.38);
+    tail = new THREE.Group(); tail.position.set(0, 0.85, -0.62); body.add(tail);
     const tailCount = type.includes('kitsune') ? 9 : 1;
     for (let i = 0; i < tailCount; i++) {
       const f = tailCount === 1 ? 0 : (i / (tailCount - 1) - 0.5) * 2;
-      const t = addMesh(body, getGeo('e_kt2', () => new THREE.ConeGeometry(0.14, 1.05, 7)), matAcc, f * 0.42, 0.95 + (1 - Math.abs(f)) * 0.28, -0.78);
+      const t = addMesh(tail, getGeo('e_kt2', () => new THREE.ConeGeometry(0.14, 1.05, 7)), matAcc, f * 0.42, 0.1 + (1 - Math.abs(f)) * 0.28, -0.16);
       t.rotation.set(-0.68, 0, -f * 0.75);
     }
   } else if (type.includes('crab')) {
     addMesh(body, getGeo('e_crab2', () => new THREE.SphereGeometry(0.66, 12, 10)), matMain, 0, 0.48, 0).scale.set(1.25, 0.56, 0.95);
-    for (const sx of [-1, 1]) {
-      addMesh(body, getGeo('e_claw2', () => new THREE.SphereGeometry(0.28, 8, 6)), matAcc, sx * 0.82, 0.48, 0.56).scale.set(0.85, 0.7, 1.4);
-      addMesh(body, getGeo('e_cey', () => new THREE.SphereGeometry(0.07, 6, 6)), basicMat('#0f172a'), sx * 0.26, 0.86, 0.45, false);
-    }
+    armL = new THREE.Group(); armL.position.set(-0.72, 0.48, 0.4); body.add(armL);
+    addMesh(armL, getGeo('e_claw2', () => new THREE.SphereGeometry(0.28, 8, 6)), matAcc, -0.1, 0, 0.16).scale.set(0.85, 0.7, 1.4);
+    armR = new THREE.Group(); armR.position.set(0.72, 0.48, 0.4); body.add(armR);
+    addMesh(armR, getGeo('e_claw2', () => new THREE.SphereGeometry(0.28, 8, 6)), matAcc, 0.1, 0, 0.16).scale.set(0.85, 0.7, 1.4);
+    for (const sx of [-1, 1]) addMesh(body, getGeo('e_cey', () => new THREE.SphereGeometry(0.07, 6, 6)), basicMat('#0f172a'), sx * 0.26, 0.86, 0.45, false);
   } else if (type.includes('scorpion')) {
     addMesh(body, getGeo('e_scb2', () => new THREE.CapsuleGeometry(0.32, 0.65, 5, 8)), matMain, 0, 0.34, 0).rotation.x = Math.PI / 2;
-    const scCurve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0.35, -0.45), new THREE.Vector3(0, 0.85, -0.92), new THREE.Vector3(0, 1.32, -0.58), new THREE.Vector3(0, 1.24, -0.18)]);
-    addMesh(body, getGeo('e_sct2', () => new THREE.TubeGeometry(scCurve, 10, 0.12, 6, false)), matMain, 0, 0, 0);
-    addMesh(body, getGeo('e_scst', () => new THREE.SphereGeometry(0.14, 8, 6)), matAcc, 0, 1.22, -0.12, false);
+    tail = new THREE.Group(); tail.position.set(0, 0.35, -0.45); body.add(tail);
+    const scCurve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0.5, -0.47), new THREE.Vector3(0, 0.97, -0.13), new THREE.Vector3(0, 0.89, 0.27)]);
+    addMesh(tail, getGeo('e_sct2', () => new THREE.TubeGeometry(scCurve, 10, 0.12, 6, false)), matMain, 0, 0, 0);
+    addMesh(tail, getGeo('e_scst', () => new THREE.SphereGeometry(0.14, 8, 6)), matAcc, 0, 0.87, 0.33, false);
   } else if (type.includes('drake') || type.includes('celestial') || type.includes('lv1450') || type.includes('lv1500') || type.includes('lv1550') || type.includes('lv1600')) {
-    // Sculpted Dragon / Wyvern (Sheets 2 & 3)
     const dMat = stdMat(col, { rough: 0.42, metal: 0.2, map: getScaleTex(col, acc), texKey: `es_${col}` });
     addMesh(body, getGeo('e_dcap', () => new THREE.CapsuleGeometry(0.45, 0.95, 6, 10)), dMat, 0, 0.95, 0).rotation.x = Math.PI / 2;
-    addMesh(body, getGeo('e_dhd', () => new THREE.SphereGeometry(0.38, 10, 8)), dMat, 0, 1.52, 0.92).scale.set(0.92, 0.82, 1.35);
+    head = new THREE.Group(); head.position.set(0, 1.52, 0.92); body.add(head);
+    addMesh(head, getGeo('e_dhd', () => new THREE.SphereGeometry(0.38, 10, 8)), dMat, 0, 0, 0).scale.set(0.92, 0.82, 1.35);
     for (const sx of [-1, 1]) {
-      addMesh(body, getGeo('e_dhr', () => new THREE.ConeGeometry(0.08, 0.5, 6)), matAcc, sx * 0.2, 1.9, 0.78).rotation.x = -0.55;
+      addMesh(head, getGeo('e_dhr', () => new THREE.ConeGeometry(0.08, 0.5, 6)), matAcc, sx * 0.2, 0.38, -0.14).rotation.x = -0.55;
     }
     const dwGeo = makeExtrudeBlade('e_dw2', [[0, 0], [0.7, 0.75], [1.9, 0.8], [1.65, 0.05], [0.95, -0.28], [0, -0.4]], 0.045);
     wingL = new THREE.Group(); wingL.position.set(-0.44, 1.18, 0.1);
     const wl = addMesh(wingL, dwGeo, matAcc, 0, 0, 0); wl.rotation.set(Math.PI / 2, Math.PI, 0); body.add(wingL);
     wingR = new THREE.Group(); wingR.position.set(0.44, 1.18, 0.1);
     const wr = addMesh(wingR, dwGeo, matAcc, 0, 0, 0); wr.rotation.set(Math.PI / 2, 0, 0); body.add(wingR);
-    addMesh(body, getGeo('e_dt2', () => new THREE.ConeGeometry(0.2, 1.25, 7)), dMat, 0, 0.86, -1.25).rotation.x = -Math.PI / 2;
+    tail = new THREE.Group(); tail.position.set(0, 0.86, -0.65); body.add(tail);
+    addMesh(tail, getGeo('e_dt2', () => new THREE.ConeGeometry(0.2, 1.25, 7)), dMat, 0, 0, -0.6).rotation.x = -Math.PI / 2;
   } else if (type.includes('treant')) {
     addMesh(body, getGeo('e_trt2', () => new THREE.CylinderGeometry(0.36, 0.56, 1.48, 8)), matMain, 0, 0.74, 0);
     addMesh(body, getGeo('e_trc2', () => new THREE.DodecahedronGeometry(0.88, 1)), stdMat(acc, { flat: true, rough: 0.78 }), 0, 1.85, 0);
-    addMesh(body, getGeo('e_trc3', () => new THREE.DodecahedronGeometry(0.55, 1)), stdMat(acc, { flat: true, rough: 0.78 }), 0.62, 1.68, 0.2);
-    addMesh(body, getGeo('e_trc3', () => new THREE.DodecahedronGeometry(0.55, 1)), stdMat(acc, { flat: true, rough: 0.78 }), -0.62, 1.68, -0.15);
+    armL = new THREE.Group(); armL.position.set(-0.56, 1.42, 0); body.add(armL);
+    addMesh(armL, getGeo('e_trc3', () => new THREE.DodecahedronGeometry(0.55, 1)), stdMat(acc, { flat: true, rough: 0.78 }), -0.18, 0.12, -0.1);
+    armR = new THREE.Group(); armR.position.set(0.56, 1.42, 0); body.add(armR);
+    addMesh(armR, getGeo('e_trc3', () => new THREE.DodecahedronGeometry(0.55, 1)), stdMat(acc, { flat: true, rough: 0.78 }), 0.18, 0.12, 0.1);
     for (const sx of [-0.18, 0.18]) addMesh(body, getGeo('e_tey', () => new THREE.SphereGeometry(0.08, 6, 6)), basicMat('#fde047'), sx, 1.05, 0.44, false);
   } else if (type === 'boss_barong') {
-    // Ornate Balinese Giant Barong (Sheet 3)
     addMesh(body, getGeo('bb_b', () => new THREE.CapsuleGeometry(0.58, 0.95, 6, 12)), stdMat('#7f1d1d', { rough: 0.5 }), 0, 0.82, 0).rotation.x = Math.PI / 2;
-    addMesh(body, getGeo('bb_h', () => new THREE.SphereGeometry(0.54, 12, 10)), stdMat('#991b1b', { rough: 0.45 }), 0, 1.22, 0.85);
-    addMesh(body, getGeo('bb_cr1', () => new THREE.ConeGeometry(0.56, 0.92, 8)), goldMat, 0, 2.02, 0.82);
-    addMesh(body, getGeo('bb_mn', () => new THREE.TorusGeometry(0.56, 0.18, 8, 14)), goldMat, 0, 1.22, 0.68);
-    for (const sx of [-0.22, 0.22]) addMesh(body, getGeo('bb_ey', () => new THREE.SphereGeometry(0.11, 8, 6)), basicMat('#fef08a'), sx, 1.28, 1.32, false);
+    head = new THREE.Group(); head.position.set(0, 1.22, 0.85); body.add(head);
+    addMesh(head, getGeo('bb_h', () => new THREE.SphereGeometry(0.54, 12, 10)), stdMat('#991b1b', { rough: 0.45 }), 0, 0, 0);
+    addMesh(head, getGeo('bb_cr1', () => new THREE.ConeGeometry(0.56, 0.92, 8)), goldMat, 0, 0.8, -0.03);
+    addMesh(head, getGeo('bb_mn', () => new THREE.TorusGeometry(0.56, 0.18, 8, 14)), goldMat, 0, 0, -0.17);
+    for (const sx of [-0.22, 0.22]) addMesh(head, getGeo('bb_ey', () => new THREE.SphereGeometry(0.11, 8, 6)), basicMat('#fef08a'), sx, 0.06, 0.47, false);
+    legL = addMesh(body, getGeo('e_legc', () => new THREE.CapsuleGeometry(0.1, 0.22, 4, 6)), goldMat, -0.34, 0.22, 0.42);
+    legR = addMesh(body, getGeo('e_legc', () => new THREE.CapsuleGeometry(0.1, 0.22, 4, 6)), goldMat, 0.34, 0.22, 0.42);
+    legBL = addMesh(body, getGeo('e_legc', () => new THREE.CapsuleGeometry(0.1, 0.22, 4, 6)), goldMat, -0.34, 0.22, -0.42);
+    legBR = addMesh(body, getGeo('e_legc', () => new THREE.CapsuleGeometry(0.1, 0.22, 4, 6)), goldMat, 0.34, 0.22, -0.42);
   } else if (type === 'boss_crystal_archon') {
-    // Floating Crystal Archon with orbiting diamond shards (Sheet 3)
     addMesh(body, getGeo('ca_b', () => new THREE.OctahedronGeometry(0.76, 0)), matMain, 0, 1.45, 0).scale.set(0.9, 1.45, 0.7);
-    addMesh(body, getGeo('ca_h', () => new THREE.OctahedronGeometry(0.42, 0)), matAcc, 0, 2.52, 0);
+    head = new THREE.Group(); head.position.set(0, 2.52, 0); body.add(head);
+    addMesh(head, getGeo('ca_h', () => new THREE.OctahedronGeometry(0.42, 0)), matAcc, 0, 0, 0);
     const orbit = new THREE.Group(); orbit.position.y = 1.65;
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2;
@@ -687,20 +707,32 @@ export function createEnemyModel(type, spec) {
     }
     body.add(orbit); extraSpin = orbit;
   } else {
-    // Sculpted Armored Titan / Shogun / Sovereign / Galaxy Emperor / Golem (Sheets 2 & 3)
+    // Sculpted Armored Titan / Shogun / Sovereign / Galaxy Emperor / Golem with rigged arms & legs!
     const torsoH = isBoss ? 1.35 : 1.0;
     addMesh(body, getGeo('e_gt2', () => new THREE.CylinderGeometry(0.52, 0.38, torsoH, 10)), matMain, 0, torsoH * 0.55 + 0.42, 0);
-    addMesh(body, getGeo('e_gh2', () => new THREE.SphereGeometry(0.36, 12, 10)), matMain, 0, torsoH + 0.72, 0.02);
-    addMesh(body, getGeo('e_gc2', () => new THREE.OctahedronGeometry(0.2, 0)), matAcc, 0, torsoH * 0.62 + 0.44, 0.44, false);
-    for (const sx of [-1, 1]) {
-      addMesh(body, getGeo('e_gpa', () => new THREE.SphereGeometry(0.28, 8, 6)), matAcc, sx * 0.65, torsoH + 0.34, 0);
-      addMesh(body, getGeo('e_gar', () => new THREE.CapsuleGeometry(0.15, 0.62, 4, 8)), matMain, sx * 0.68, torsoH * 0.55 + 0.3, 0);
-      addMesh(body, getGeo('e_gle', () => new THREE.CapsuleGeometry(0.16, 0.46, 4, 8)), matMain, sx * 0.25, 0.34, 0);
-      addMesh(body, getGeo('e_gey', () => new THREE.SphereGeometry(0.065, 6, 6)), basicMat(acc), sx * 0.14, torsoH + 0.74, 0.34, false);
-    }
+    head = new THREE.Group(); head.position.set(0, torsoH + 0.72, 0.02); body.add(head);
+    addMesh(head, getGeo('e_gh2', () => new THREE.SphereGeometry(0.36, 12, 10)), matMain, 0, 0, 0);
+    for (const sx of [-1, 1]) addMesh(head, getGeo('e_gey', () => new THREE.SphereGeometry(0.065, 6, 6)), basicMat(acc), sx * 0.14, 0.02, 0.32, false);
     if (type.includes('shogun') || type.includes('rangda') || type.includes('lv1400') || type.includes('lv1200')) {
-      for (const sx of [-1, 1]) addMesh(body, getGeo('e_bhrn', () => new THREE.ConeGeometry(0.1, 0.58, 6)), goldMat, sx * 0.26, torsoH + 1.15, 0).rotation.z = sx * -0.45;
+      for (const sx of [-1, 1]) addMesh(head, getGeo('e_bhrn', () => new THREE.ConeGeometry(0.1, 0.58, 6)), goldMat, sx * 0.26, 0.43, -0.02).rotation.z = sx * -0.45;
     }
+    addMesh(body, getGeo('e_gc2', () => new THREE.OctahedronGeometry(0.2, 0)), matAcc, 0, torsoH * 0.62 + 0.44, 0.44, false);
+    // Rigged shoulder pivots for arm swing, melee slam & raised-arm skill cast!
+    armL = new THREE.Group(); armL.position.set(-0.66, torsoH + 0.34, 0); body.add(armL);
+    addMesh(armL, getGeo('e_gpa', () => new THREE.SphereGeometry(0.28, 8, 6)), matAcc, 0, 0, 0);
+    addMesh(armL, getGeo('e_gar', () => new THREE.CapsuleGeometry(0.15, 0.62, 4, 8)), matMain, -0.02, -0.46, 0);
+    armR = new THREE.Group(); armR.position.set(0.66, torsoH + 0.34, 0); body.add(armR);
+    addMesh(armR, getGeo('e_gpa', () => new THREE.SphereGeometry(0.28, 8, 6)), matAcc, 0, 0, 0);
+    addMesh(armR, getGeo('e_gar', () => new THREE.CapsuleGeometry(0.15, 0.62, 4, 8)), matMain, 0.02, -0.46, 0);
+    if (isBoss) {
+      // Boss greatsword/halberd held in right hand for unmistakable menacing silhouette & swing!
+      addMesh(armR, getGeo('e_bsw', () => new THREE.BoxGeometry(0.12, 1.45, 0.22)), matAcc, 0.04, -0.95, 0.48, false).rotation.x = Math.PI * 0.38;
+    }
+    // Rigged hip pivots for natural walking stride!
+    legL = new THREE.Group(); legL.position.set(-0.25, 0.62, 0); body.add(legL);
+    addMesh(legL, getGeo('e_gle', () => new THREE.CapsuleGeometry(0.16, 0.46, 4, 8)), matMain, 0, -0.28, 0);
+    legR = new THREE.Group(); legR.position.set(0.25, 0.62, 0); body.add(legR);
+    addMesh(legR, getGeo('e_gle', () => new THREE.CapsuleGeometry(0.16, 0.46, 4, 8)), matMain, 0, -0.28, 0);
   }
 
   if (isBoss) {
@@ -717,7 +749,7 @@ export function createEnemyModel(type, spec) {
 
   body.scale.setScalar(baseScale);
   if (ring) ring.scale.setScalar(Math.max(1, baseScale * 0.68));
-  return { group: g, body, wingL, wingR, ring, extraSpin, baseScale };
+  return { group: g, body, wingL, wingR, ring, extraSpin, armL, armR, legL, legR, legBL, legBR, head, tail, isSlime, baseScale };
 }
 
 /* =========================================================

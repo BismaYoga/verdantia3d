@@ -5,8 +5,14 @@
 > **3D Reference Gallery:** `https://bisma1821.tail5d542c.ts.net/game3d/refs/`  
 > **Directory:** `/root/verdantia-3d/` *(100% terpisah dari `/root/openworld-game/` / `/game`)*  
 > **Port:** `127.0.0.1:8094` (`verdantia-3d.service`)  
-> **PWA Cache:** `verdantia3d-pwa-v15`  
+> **PWA Cache:** `verdantia3d-pwa-v16`  
 > **Last Updated:** `2026-12-25` (UTC)
+
+## Pembaruan v16 (`2026-12-25`, `fd431ff1-efda-406b-b5ac-584cbe4b3688`)
+- **Perbaikan Boss Tidak Lagi Diam/Kaku + AI Tempur Aktif & Animasi Penuh (`server.js`, `models-3d.js`, `engine-3d.js`, `sw.js`):**
+  - **AI Boss Agresif & Dinamis (`server.js`):** tick musuh dinaikkan ke ~9 Hz (`110ms`), boss kini selalu menghadap & melacak target bahkan di jarak dekat, **aktif bergerak mengitari/strafe** di jarak melee (tidak berhenti diam di `stopR`), rotasi jurus selalu menyertakan **`charge_rush` (terjangan cepat)**, leash diperluas (`620 → 960px`, aggro `820 → 960px`), dan boss altar dekat perbatasan desa (seperti `Slime King`) tetap responsif melawan pemain di sekitar altarnya.
+  - **Rigging & Animasi Penuh Boss & Monster (`models-3d.js`, `engine-3d.js`):** menambahkan sendi animasi `armL`/`armR` (+ pedang boss), `legL`/`legR`/`legBL`/`legBR`, `head`, `tail`, dan lompatan `slime` — boss kini melangkah, menebas sabit 3D (`spawnFxSlash`) + lunge ke depan saat melee, mengangkat kedua tangan & melayang saat rapal jurus (`castAnimTimer`), serta mengayun sayap/ekor lebih cepat saat `🔥 AMUK`.
+  - Cache PWA dinaikkan ke **`verdantia3d-pwa-v16`**.
 
 ## Pembaruan v15 (`2026-12-25`, `fd431ff1-efda-406b-b5ac-584cbe4b3688`)
 - **Rumah-Rumah Random Bervariasi di Setiap Bioma + Zona Aman Anti-Musuh (`game-data.js`, `models-3d.js`, `server.js`, `engine-3d.js`, `sw.js`):**

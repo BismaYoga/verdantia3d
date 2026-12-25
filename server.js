@@ -936,8 +936,8 @@ setInterval(() => {
   }
 }, 50);
 
-// Authoritative Shared Room Enemy Simulation + Per-Player AOI Sync (6.25 Hz)
-const ENEMY_TICK_MS = 160;
+// Authoritative Shared Room Enemy Simulation + Per-Player AOI Sync (~9 Hz for crisp boss/mob motion!)
+const ENEMY_TICK_MS = 110;
 setInterval(() => {
   if (!GAME_DATA || !WORLD) return;
   const now = Date.now();
@@ -1032,24 +1032,26 @@ setInterval(() => {
       for (const p of players) {
         const d = Math.hypot(p.x - e.x, p.y - e.y);
         if (d < anyPlayerD) anyPlayerD = d;
-        // Players inside Desa Rimbun or sheltering near any random house cannot be aggroed/chased!
-        if (isInSafeZone(p.x, p.y, -24)) continue;
+        // Wild enemies ignore players inside Desa Rimbun or sheltering near any random house;
+        // Bosses still fight players near their Altar (while staying outside safe zones themselves!).
+        const playerSafe = isInSafeZone(p.x, p.y, -24);
+        if (playerSafe && (!e.isBoss || Math.hypot(p.x - e.homeX, p.y - e.homeY) > 460)) continue;
         if (d < bestD) { bestD = d; bestP = p; }
       }
       if (!e.isBoss) {
         if (anyPlayerD <= 1850) e.lastNearPlayerAt = now;
         else if (now - e.lastNearPlayerAt > 12000) { room.enemies.delete(e.id); continue; }
       }
-      const aggro = e.isBoss ? 820 : (bestP && e.attackers.has(bestP.id) ? 460 : WILD_AGGRO_R);
-      const stopR = (e.r || 20) + 46;
-      const spd = e.spd * (now < e.slowUntil ? 0.55 : 1);
+      const aggro = e.isBoss ? 960 : (bestP && e.attackers.has(bestP.id) ? 460 : WILD_AGGRO_R);
+      const stopR = e.isBoss ? Math.max(58, (e.r || 42) + 22) : ((e.r || 20) + 42);
+      const spd = e.spd * (e.isBoss && e.enraged ? 1.28 : 1) * (now < e.slowUntil ? 0.55 : 1);
 
       // Push enemy out if somehow inside Village or any House Safe Zone
       pushOutSafeZones(e, e.r || 20);
 
       if (e.isBoss) {
         const dHome = Math.hypot(e.x - e.homeX, e.y - e.homeY);
-        if (dHome > 620 || !bestP || bestD > aggro + 100) {
+        if (dHome > 960 || !bestP || bestD > aggro + 140) {
           if (dHome > 24) {
             const ang = Math.atan2(e.homeX - e.x, e.homeY - e.y);
             e.x += Math.sin(ang) * spd * 1.55 * dt;
@@ -1059,30 +1061,32 @@ setInterval(() => {
           if (e.hp < e.maxHp) e.hp = Math.min(e.maxHp, Math.round(e.hp + e.maxHp * 0.04 * dt));
           continue;
         }
+        // Always rotate toward the active target even in melee range!
+        const faceAng = Math.atan2(bestP.x - e.x, bestP.y - e.y);
+        e.yaw = faceAng;
         // Phase 2 Enrage (< 50% HP)
         if (!e.enraged && e.hp <= e.maxHp * 0.5) {
           e.enraged = true;
           broadcastNearby(room, e.x, e.y, { type: 'boss_enrage', id: e.id, bossType: e.type, x: Math.round(e.x), y: Math.round(e.y) });
         }
-        // Authoritative Boss Special Skill Casts (6 patterns synced to all players in AOI!)
+        // Authoritative Boss Special Skill Casts (6 patterns including active Charge Rush!)
         if (now >= (e.nextCastAt || 0)) {
           const spec = GAME_DATA.ENEMY_TYPES[e.type] || {};
           const skId = GAME_DATA.BOSS_SKILL_BY_TYPE[e.type] || spec.dropSkill;
           const sp = skId ? GAME_DATA.SPELLS[skId] : null;
           const aim = sp ? sp.aim : 'ground';
           const basePatterns = aim === 'self'
-            ? ['nova_burst', 'shockwave_slam', 'pillar_barrage']
+            ? ['nova_burst', 'charge_rush', 'shockwave_slam', 'pillar_barrage']
             : aim === 'dash'
-              ? ['charge_rush', 'shockwave_slam', 'cone_volley']
+              ? ['charge_rush', 'shockwave_slam', 'cone_volley', 'pillar_barrage']
               : aim === 'cone' || aim === 'line'
-                ? ['cone_volley', 'nova_burst', 'pillar_barrage']
-                : ['pillar_barrage', 'vortex_poison', 'shockwave_slam'];
+                ? ['cone_volley', 'charge_rush', 'nova_burst', 'pillar_barrage']
+                : ['pillar_barrage', 'charge_rush', 'vortex_poison', 'shockwave_slam'];
           const pattern = basePatterns[e.castIndex % basePatterns.length];
           e.castIndex = (e.castIndex || 0) + 1;
-          e.nextCastAt = now + (e.enraged ? 2600 + Math.random() * 900 : 3800 + Math.random() * 1100);
+          e.nextCastAt = now + (e.enraged ? 2300 + Math.random() * 800 : 3300 + Math.random() * 1000);
 
-          const ang = Math.atan2(bestP.x - e.x, bestP.y - e.y);
-          e.yaw = ang;
+          const ang = faceAng;
           const color = (sp && sp.color) || spec.accent || '#f97316';
           const skillName = (sp && sp.name) || 'Jurus Boss';
           const castDmg = Math.round(e.dmg * (e.enraged ? 1.35 : 1.0));
@@ -1095,11 +1099,11 @@ setInterval(() => {
               targets.push({ x: Math.round(bestP.x + Math.cos(a2) * rr), y: Math.round(bestP.y + Math.sin(a2) * rr) });
             }
           } else if (pattern === 'charge_rush') {
-            const dashD = Math.min(260, Math.max(120, bestD));
+            const dashD = Math.min(280, Math.max(130, bestD + 60));
             let dx = e.x + Math.sin(ang) * dashD, dy = e.y + Math.cos(ang) * dashD;
-            if (Math.hypot(dx - e.homeX, dy - e.homeY) > 540) {
+            if (Math.hypot(dx - e.homeX, dy - e.homeY) > 840) {
               const ha = Math.atan2(dy - e.homeY, dx - e.homeX);
-              dx = e.homeX + Math.cos(ha) * 520; dy = e.homeY + Math.sin(ha) * 520;
+              dx = e.homeX + Math.cos(ha) * 820; dy = e.homeY + Math.sin(ha) * 820;
             }
             if (!isInSafeZone(dx, dy, 40)) { e.x = Math.round(dx); e.y = Math.round(dy); }
             targets.push({ x: Math.round(e.x), y: Math.round(e.y) });
@@ -1127,25 +1131,41 @@ setInterval(() => {
       }
 
       const canChase = e.isBoss || allowedChasers.has(e.id);
-      if (canChase && bestP && bestD < aggro && bestD > stopR) {
+      if (canChase && bestP && bestD < aggro) {
         const ang = Math.atan2(bestP.x - e.x, bestP.y - e.y);
-        const mx = Math.sin(ang) * spd * dt;
-        const my = Math.cos(ang) * spd * dt;
-        let nx = Math.max(160, Math.min(WORLD_MAX - 160, e.x + mx));
-        let ny = Math.max(160, Math.min(WORLD_MAX - 160, e.y + my));
-        // Strictly block enemies from stepping into Village or any House Safe Zone
-        const nextPos = { x: nx, y: ny };
-        pushOutSafeZones(nextPos, e.r || 20);
-        nx = nextPos.x; ny = nextPos.y;
-        if (!e.isBoss && WORLD.isSolidTile(WORLD.getTile(Math.floor(nx / TILE), Math.floor(ny / TILE)))) {
-          const txOk = !WORLD.isSolidTile(WORLD.getTile(Math.floor(nx / TILE), Math.floor(e.y / TILE))) && !isInSafeZone(nx, e.y, e.r || 20);
-          const tyOk = !WORLD.isSolidTile(WORLD.getTile(Math.floor(e.x / TILE), Math.floor(ny / TILE))) && !isInSafeZone(e.x, ny, e.r || 20);
-          if (txOk) e.x = nx;
-          if (tyOk) e.y = ny;
-        } else {
-          e.x = nx; e.y = ny;
-        }
         e.yaw = ang;
+        let mx = 0, my = 0;
+        if (bestD > stopR) {
+          mx = Math.sin(ang) * spd * dt;
+          my = Math.cos(ang) * spd * dt;
+        } else if (e.isBoss) {
+          // Active boss combat strafing & circling in melee range so bosses NEVER look frozen!
+          const strafeSign = Math.sin(now * 0.0014 + (e.castIndex || 0)) >= 0 ? 1 : -1;
+          const perp = ang + strafeSign * (Math.PI / 2);
+          const strafeSpd = spd * 0.58;
+          mx = Math.sin(perp) * strafeSpd * dt;
+          my = Math.cos(perp) * strafeSpd * dt;
+          if (bestD < stopR * 0.62) {
+            mx -= Math.sin(ang) * spd * 0.3 * dt;
+            my -= Math.cos(ang) * spd * 0.3 * dt;
+          }
+        }
+        if (mx !== 0 || my !== 0) {
+          let nx = Math.max(160, Math.min(WORLD_MAX - 160, e.x + mx));
+          let ny = Math.max(160, Math.min(WORLD_MAX - 160, e.y + my));
+          // Strictly block enemies from stepping into Village or any House Safe Zone
+          const nextPos = { x: nx, y: ny };
+          pushOutSafeZones(nextPos, e.r || 20);
+          nx = nextPos.x; ny = nextPos.y;
+          if (!e.isBoss && WORLD.isSolidTile(WORLD.getTile(Math.floor(nx / TILE), Math.floor(ny / TILE)))) {
+            const txOk = !WORLD.isSolidTile(WORLD.getTile(Math.floor(nx / TILE), Math.floor(e.y / TILE))) && !isInSafeZone(nx, e.y, e.r || 20);
+            const tyOk = !WORLD.isSolidTile(WORLD.getTile(Math.floor(e.x / TILE), Math.floor(ny / TILE))) && !isInSafeZone(e.x, ny, e.r || 20);
+            if (txOk) e.x = nx;
+            if (tyOk) e.y = ny;
+          } else {
+            e.x = nx; e.y = ny;
+          }
+        }
       } else if (!e.isBoss) {
         // Return toward home when leashed or not among the active chasers
         const dHome = Math.hypot(e.x - e.homeX, e.y - e.homeY);

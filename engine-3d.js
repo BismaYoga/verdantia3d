@@ -1111,6 +1111,8 @@ export function startVerdantia3D(ui) {
     if (e) {
       e.castLabel = cast.skillName || 'Jurus Boss';
       e.castLabelTimer = 2.6;
+      e.castAnimTimer = 0.85;
+      if (Number.isFinite(cast.angle)) e.targetYaw = cast.angle;
       if (cast.enraged) e.enraged = true;
     }
     const bx = Number.isFinite(cast.x) ? cast.x : (e ? e.x : player.x);
@@ -1162,9 +1164,10 @@ export function startVerdantia3D(ui) {
     const visual = createEnemyModel(type, spec);
     const id = netSpec ? netSpec.id : ('loc_' + (nextEid++));
     const e = {
-      id, net: !!netSpec, type, spec, level, x, y, targetX: x, targetY: y, targetYaw: netSpec?.yaw || 0,
+      id, net: !!netSpec, type, spec, level, x, y, prevX: x, prevY: y, targetX: x, targetY: y, targetYaw: netSpec?.yaw || 0,
       hp, maxHp, dmg, spd: spec.spd || 80, atkCd: randRange(0.4, 1.0), slowTimer: 0, hitTimer: 0,
-      enraged: !!(netSpec && netSpec.enraged), castLabel: '', castLabelTimer: 0, localCastCd: 3.0, localCastIdx: 0,
+      atkAnimTimer: 0, castAnimTimer: 0, walkPhase: Math.random() * Math.PI * 2,
+      enraged: !!(netSpec && netSpec.enraged), castLabel: '', castLabelTimer: 0, localCastCd: 2.8, localCastIdx: 0,
       altarId, visual, yaw: netSpec?.yaw || 0, phase: Math.random() * Math.PI * 2,
     };
     if (!spec.isBoss) resolveCollisions(e, Math.min(24, (spec.r || 18) * 0.75), true);
@@ -2626,29 +2629,35 @@ export function startVerdantia3D(ui) {
       if (e.castLabelTimer > 0) e.castLabelTimer = Math.max(0, e.castLabelTimer - dt);
       const d = dist(e.x, e.y, player.x, player.y);
       e.visual.group.visible = d < gfx.cullDist;
-      const stopR = (e.spec.r || 20) + 46;
+      const stopR = e.spec.isBoss ? Math.max(58, (e.spec.r || 42) + 22) : ((e.spec.r || 20) + 42);
       const eRad = e.spec.isBoss ? Math.min(36, (e.spec.r || 36) * 0.75) : Math.min(22, (e.spec.r || 18) * 0.75);
 
       if (e.net) {
         // Smoothly follow authoritative server coordinates + keep clear of local 3D obstacles
-        const lf = Math.min(1, dt * 8.5);
+        const lf = Math.min(1, dt * 10.5);
         e.x = lerp(e.x, e.targetX, lf);
         e.y = lerp(e.y, e.targetY, lf);
         if (!e.spec.isBoss) resolveCollisions(e, eRad, true);
         let dyaw = e.targetYaw - e.yaw;
         while (dyaw > Math.PI) dyaw -= Math.PI * 2;
         while (dyaw < -Math.PI) dyaw += Math.PI * 2;
-        e.yaw += dyaw * Math.min(1, dt * 10);
+        e.yaw += dyaw * Math.min(1, dt * 12);
       } else {
         if (!e.spec.isBoss && d > 1750) { removeEnemy(e); continue; }
-        const aggro = e.spec.isBoss ? 780 : 330;
+        const aggro = e.spec.isBoss ? 960 : 330;
         const playerInSafe = dist(player.x, player.y, VILLAGE_CX_PX, VILLAGE_CY_PX) < VILLAGE_SAFE_R || isNearAnyHouse(player.x, player.y, -24);
         const closerWild = e.spec.isBoss ? 0 : enemies.filter(o => !o.spec.isBoss && o !== e && dist(o.x, o.y, player.x, player.y) < d).length;
-        if (!playerInSafe && closerWild < 2 && d < aggro && d > stopR) {
+        if (!playerInSafe && closerWild < 2 && d < aggro) {
           const ang = Math.atan2(player.x - e.x, player.y - e.y);
-          const spd = e.spd * (e.slowTimer > 0 ? 0.55 : 1);
-          moveWithCollisions(e, Math.sin(ang) * spd * dt, Math.cos(ang) * spd * dt, eRad, true);
           e.yaw = ang;
+          const spd = e.spd * (e.spec.isBoss && e.enraged ? 1.28 : 1) * (e.slowTimer > 0 ? 0.55 : 1);
+          if (d > stopR) {
+            moveWithCollisions(e, Math.sin(ang) * spd * dt, Math.cos(ang) * spd * dt, eRad, true);
+          } else if (e.spec.isBoss) {
+            const strafeSign = Math.sin(globalTime * 1.4 + e.phase) >= 0 ? 1 : -1;
+            const perp = ang + strafeSign * (Math.PI / 2);
+            moveWithCollisions(e, Math.sin(perp) * spd * 0.56 * dt, Math.cos(perp) * spd * 0.56 * dt, eRad, true);
+          }
         }
         // Offline Boss Enrage & Special Skills fallback
         if (e.spec.isBoss && !playerInSafe && d < aggro) {
@@ -2659,18 +2668,22 @@ export function startVerdantia3D(ui) {
           }
           e.localCastCd -= dt;
           if (e.localCastCd <= 0) {
-            e.localCastCd = e.enraged ? randRange(2.6, 3.5) : randRange(3.8, 4.9);
+            e.localCastCd = e.enraged ? randRange(2.4, 3.3) : randRange(3.4, 4.4);
             const skId = BOSS_SKILL_BY_TYPE[e.type] || e.spec.dropSkill;
             const sp = skId ? SPELLS[skId] : null;
-            const pats = ['pillar_barrage', 'nova_burst', 'cone_volley', 'shockwave_slam', 'vortex_poison'];
+            const pats = ['pillar_barrage', 'charge_rush', 'nova_burst', 'cone_volley', 'shockwave_slam', 'vortex_poison'];
             const pat = pats[e.localCastIdx++ % pats.length];
             const ang = Math.atan2(player.x - e.x, player.y - e.y);
+            if (pat === 'charge_rush') {
+              const dashD = Math.min(260, Math.max(120, d + 45));
+              moveWithCollisions(e, Math.sin(ang) * dashD, Math.cos(ang) * dashD, eRad, true);
+            }
             const targets = pat === 'pillar_barrage'
               ? Array.from({ length: e.enraged ? 4 : 3 }, (_, idx) => {
                   const a2 = Math.random() * Math.PI * 2, rr = idx === 0 ? 0 : randRange(75, 145);
                   return { x: player.x + Math.cos(a2) * rr, y: player.y + Math.sin(a2) * rr };
                 })
-              : [];
+              : pat === 'charge_rush' ? [{ x: e.x, y: e.y }] : [];
             executeBossCast({
               id: e.id, bossType: e.type, skillName: sp ? sp.name : 'Jurus Boss', pattern: pat,
               color: (sp && sp.color) || e.spec.accent || '#f97316', x: e.x, y: e.y, tx: player.x, ty: player.y,
@@ -2692,8 +2705,13 @@ export function startVerdantia3D(ui) {
           }
         }
       }
-      if (d <= stopR + 18 && e.atkCd <= 0) {
+      if (d <= stopR + 28 && e.atkCd <= 0) {
         e.atkCd = e.spec.isBoss ? (e.enraged ? 0.9 : 1.15) : 1.3;
+        e.atkAnimTimer = e.spec.isBoss ? 0.38 : 0.28;
+        const atkAng = Math.atan2(player.x - e.x, player.y - e.y);
+        e.yaw = atkAng;
+        spawnFxSlash(e.x, e.y, atkAng, e.spec.isBoss ? 4.2 : 2.1, e.spec.accent || (e.spec.isBoss ? '#f43f5e' : '#f87171'), Math.random() < 0.5 ? 1 : -1, 0.24);
+        if (e.spec.isBoss) camShake = Math.max(camShake, 0.18);
         const hitDmg = e.spec.isBoss && e.enraged ? Math.round(e.dmg * 1.35) : e.dmg;
         damageLocalPlayer(hitDmg, !!e.spec.isBoss, !!(e.spec.poisonPct || e.type === 'scorpion' || e.type.startsWith('swamp_') || e.type === 'boss_venom'));
       }
@@ -2936,20 +2954,76 @@ export function startVerdantia3D(ui) {
     }
 
     for (const e of enemies) {
+      const movedDist = Math.hypot(e.x - (e.prevX ?? e.x), e.y - (e.prevY ?? e.y));
+      e.prevX = e.x; e.prevY = e.y;
       if (!e.visual.group.visible) continue;
       const m = e.visual;
       if (e.hitTimer > 0) e.hitTimer = Math.max(0, e.hitTimer - dt);
+      if (e.atkAnimTimer > 0) e.atkAnimTimer = Math.max(0, e.atkAnimTimer - dt);
+      if (e.castAnimTimer > 0) e.castAnimTimer = Math.max(0, e.castAnimTimer - dt);
+      const isMoving = movedDist > 0.25;
+      e.walkPhase = (e.walkPhase || 0) + dt * (isMoving ? (e.enraged ? 13.5 : 10.5) : 2.8);
+      const wp = Math.sin(e.walkPhase);
+
+      // Melee lunge & cast rear-up offset
+      const atkProg = e.atkAnimTimer > 0 ? Math.sin((e.atkAnimTimer / (e.spec.isBoss ? 0.38 : 0.28)) * Math.PI) : 0;
+      const castProg = e.castAnimTimer > 0 ? Math.sin((e.castAnimTimer / 0.85) * Math.PI) : 0;
+      const lungeDist = atkProg * (e.spec.isBoss ? 0.85 : 0.42);
       const eBaseH = getSurfaceY(e.x, e.y, !!e.spec.isBoss);
-      const bob = Math.abs(Math.sin(globalTime * 3.5 + e.phase)) * (e.spec.isBoss ? 0.22 : 0.08);
-      m.group.position.set(toX3(e.x), eBaseH + bob, toZ3(e.y));
+      const slimeHop = m.isSlime ? Math.abs(Math.sin(e.walkPhase * (isMoving ? 0.8 : 0.55))) * (isMoving ? 0.65 : 0.25) : 0;
+      const bob = slimeHop || (Math.abs(wp) * (isMoving ? (e.spec.isBoss ? 0.24 : 0.14) : (e.spec.isBoss ? 0.12 : 0.05)));
+      m.group.position.set(
+        toX3(e.x) + Math.sin(e.yaw) * lungeDist,
+        eBaseH + bob + castProg * (e.spec.isBoss ? 0.65 : 0.25),
+        toZ3(e.y) + Math.cos(e.yaw) * lungeDist
+      );
       m.group.rotation.y = e.yaw;
-      // Visceral squash/bounce hit recoil & enraged pulse!
+
+      // Body tilt, slime bounce, hit squash/recoil & enraged pulse!
       const hitSquash = e.hitTimer > 0 ? Math.sin((e.hitTimer / 0.16) * Math.PI) * 0.22 : 0;
-      const enrPulse = e.enraged ? 1 + Math.sin(globalTime * 10) * 0.05 : 1;
-      m.group.scale.set((1 + hitSquash) * enrPulse, (1 - hitSquash * 0.75) * enrPulse, (1 + hitSquash) * enrPulse);
-      if (m.ring) m.ring.rotation.z += dt * (e.enraged ? 3.2 : 1.4);
-      if (m.extraSpin) m.extraSpin.rotation.y += dt * (e.enraged ? 3.4 : 1.8);
-      if (m.wingL) { const fl = Math.sin(globalTime * (e.enraged ? 9 : 6) + e.phase) * 0.46; m.wingL.rotation.z = fl; m.wingR.rotation.z = -fl; }
+      const slimeSq = m.isSlime ? Math.cos(e.walkPhase * (isMoving ? 1.6 : 1.1)) * 0.12 : 0;
+      const enrPulse = (e.enraged ? 1 + Math.sin(globalTime * 10) * 0.05 : 1) + castProg * 0.08;
+      m.group.scale.set((1 + hitSquash + slimeSq) * enrPulse, (1 - hitSquash * 0.75 - slimeSq) * enrPulse, (1 + hitSquash + slimeSq) * enrPulse);
+      if (m.body) {
+        m.body.rotation.x = atkProg * 0.32 - castProg * 0.18 + (isMoving ? 0.08 : 0);
+        m.body.rotation.z = isMoving ? wp * 0.07 : Math.sin(globalTime * 2.2 + e.phase) * 0.03;
+      }
+      // Animated legs (humanoid & quadruped stride)
+      const stride = isMoving ? wp * 0.72 : Math.sin(globalTime * 2 + e.phase) * 0.06;
+      if (m.legL) m.legL.rotation.x = stride;
+      if (m.legR) m.legR.rotation.x = -stride;
+      if (m.legBL) m.legBL.rotation.x = -stride;
+      if (m.legBR) m.legBR.rotation.x = stride;
+      // Animated arms / claws (raise overhead on skill cast, fierce slam on melee attack, swing when walking!)
+      if (m.armL && m.armR) {
+        if (castProg > 0.02) {
+          m.armL.rotation.x = -2.35 * castProg;
+          m.armR.rotation.x = -2.35 * castProg;
+          m.armL.rotation.z = -0.35 * castProg;
+          m.armR.rotation.z = 0.35 * castProg;
+        } else if (atkProg > 0.02) {
+          const swing = -2.1 + (1 - e.atkAnimTimer / (e.spec.isBoss ? 0.38 : 0.28)) * 3.1;
+          m.armR.rotation.x = swing;
+          m.armL.rotation.x = -0.6 * atkProg;
+          m.armL.rotation.z = 0; m.armR.rotation.z = 0;
+        } else {
+          m.armL.rotation.x = -stride * 0.72 - 0.12;
+          m.armR.rotation.x = stride * 0.72 - 0.18;
+          m.armL.rotation.z = Math.sin(globalTime * 3 + e.phase) * 0.08;
+          m.armR.rotation.z = -Math.sin(globalTime * 3 + e.phase) * 0.08;
+        }
+      }
+      if (m.head) {
+        m.head.rotation.x = atkProg * 0.28 - castProg * 0.25 + Math.sin(globalTime * 3.2 + e.phase) * 0.06;
+        m.head.rotation.y = Math.sin(globalTime * 1.9 + e.phase) * 0.12;
+      }
+      if (m.tail) {
+        m.tail.rotation.y = Math.sin(globalTime * (isMoving ? 10 : 4.5) + e.phase) * 0.35;
+        m.tail.rotation.x = atkProg * 0.45;
+      }
+      if (m.ring) m.ring.rotation.z += dt * (castProg > 0 ? 6.5 : e.enraged ? 3.5 : 1.6);
+      if (m.extraSpin) m.extraSpin.rotation.y += dt * (castProg > 0 ? 7.0 : e.enraged ? 3.8 : 2.0);
+      if (m.wingL) { const fl = Math.sin(globalTime * (e.enraged || castProg > 0 ? 10.5 : isMoving ? 8 : 5.5) + e.phase) * 0.54; m.wingL.rotation.z = fl; m.wingR.rotation.z = -fl; }
     }
 
     // Enemy death collapse animation (matches 2D die corpse fade!)
