@@ -157,6 +157,27 @@ function publicUser(u) {
 const rooms = new Map();
 let nextClientId = 1;
 
+let GAME_DATA = null;
+let WORLD = null;
+
+const BIOME_ENEMY_POOLS = {
+  village: [],
+  meadow: [['slime', 1, 4], ['boar', 2, 5]],
+  forest: [['slime', 2, 7], ['boar', 3, 8], ['wolf', 5, 11], ['treant', 8, 14]],
+  lake: [['crab', 6, 14], ['slime', 4, 9]],
+  desert: [['scorpion', 10, 18], ['mummy', 13, 22]],
+  volcano: [['golem', 16, 24], ['drake', 18, 26]],
+  tundra: [['frost_wolf', 28, 36], ['frost_golem', 32, 40], ['frost_drake', 36, 42]],
+  swamp: [['swamp_slime', 42, 50], ['swamp_treant', 46, 54], ['swamp_drake', 50, 58]],
+  astral: [['astral_wolf', 58, 66], ['astral_golem', 62, 72], ['astral_drake', 66, 75]],
+  bali: [['bali_crab', 60, 74], ['bali_boar', 68, 84], ['bali_drake', 78, 95]],
+  sakura: [['sakura_wolf', 85, 102], ['sakura_treant', 96, 115], ['sakura_drake', 108, 125]],
+  crystal: [['crystal_wolf', 120, 136], ['crystal_golem', 132, 148], ['crystal_drake', 144, 160]],
+  undersea: [['crystal_drake', 155, 180]],
+  galaxy: [['astral_drake', 165, 195]],
+  dragon_palace: [['drake', 170, 210]],
+};
+
 function getOrCreateRoom(code) {
   const key = sanitizeRoom(code);
   let room = rooms.get(key);
@@ -167,12 +188,90 @@ function getOrCreateRoom(code) {
       shrines: [false, false, false, false],
       boss: { alive: false, hp: 1400, maxHp: 1400, defeated: false },
       altarBosses: {},
+      altarCooldowns: {},
+      enemies: new Map(),
+      nextEnemyId: 1,
+      lastSpawnAt: 0,
       structures: [],
       dirty: false,
     };
     rooms.set(key, room);
   }
   return room;
+}
+
+function createServerEnemy(room, type, x, y, level, altarId = null, forcedId = null) {
+  if (!GAME_DATA) return null;
+  const spec = GAME_DATA.ENEMY_TYPES[type] || GAME_DATA.ENEMY_TYPES.slime;
+  const isBoss = !!spec.isBoss;
+  const mult = isBoss ? 1 : (1 + (level - 1) * 0.22);
+  const maxHp = Math.round(spec.hp * mult);
+  const dmg = Math.round(spec.dmg * (isBoss ? 1 : (1 + (level - 1) * 0.12)));
+  const id = forcedId || ('e' + (room.nextEnemyId++));
+  const e = {
+    id,
+    type,
+    level,
+    x: Math.max(160, Math.min(WORLD_MAX - 160, Math.round(x))),
+    y: Math.max(160, Math.min(WORLD_MAX - 160, Math.round(y))),
+    homeX: Math.round(x),
+    homeY: Math.round(y),
+    yaw: 0,
+    hp: maxHp,
+    maxHp,
+    dmg,
+    spd: spec.spd || 80,
+    r: spec.r || 20,
+    isBoss,
+    altarId: altarId || null,
+    slowUntil: 0,
+    lastNearPlayerAt: Date.now(),
+    attackers: new Set(),
+  };
+  room.enemies.set(id, e);
+  return e;
+}
+
+function publicEnemySummary(e) {
+  return {
+    id: e.id,
+    type: e.type,
+    lvl: e.level,
+    x: Math.round(e.x),
+    y: Math.round(e.y),
+    yaw: Number((e.yaw || 0).toFixed(2)),
+    hp: Math.max(0, Math.round(e.hp)),
+    maxHp: e.maxHp,
+    isBoss: e.isBoss,
+    altarId: e.altarId || undefined,
+  };
+}
+
+function getNearbyEnemiesFor(room, viewer) {
+  const list = [];
+  for (const e of room.enemies.values()) {
+    const dx = e.x - viewer.x, dy = e.y - viewer.y;
+    const d2 = dx * dx + dy * dy;
+    if (d2 <= AOI_RADIUS_SQ || (e.isBoss && d2 <= AOI_RADIUS_SQ * 2.25)) {
+      list.push({ d2, isBoss: e.isBoss, s: publicEnemySummary(e) });
+    }
+  }
+  if (list.length > 42) {
+    list.sort((a, b) => (b.isBoss - a.isBoss) || (a.d2 - b.d2));
+    list.length = 42;
+  }
+  return list.map((n) => n.s);
+}
+
+function broadcastNearby(room, wx, wy, obj, excludeId = null) {
+  if (!room || room.players.size === 0) return;
+  const frame = encodeFrame(JSON.stringify(obj), 0x1);
+  for (const [id, c] of room.players) {
+    if (id === excludeId || c.closed || c.socket.destroyed) continue;
+    const dx = c.x - wx, dy = c.y - wy;
+    if (dx * dx + dy * dy > AOI_RADIUS_SQ * 1.5) continue;
+    try { c.socket.write(frame); } catch (_) {}
+  }
 }
 
 const VALID_STRUCT_TYPES = ['floor', 'wall', 'gate', 'tower', 'altar', 'crystal', 'lamp', 'statue'];
@@ -321,6 +420,7 @@ function handleMessage(client, text) {
       shrines: room.shrines,
       boss: room.boss,
       altarBosses: Object.values(room.altarBosses || {}),
+      enemies: getNearbyEnemiesFor(room, client),
       structures: room.structures,
     });
     broadcastRoom(room, { type: 'peer_join', player: publicPlayerSummary(client), count: room.players.size }, client.id);
@@ -469,6 +569,10 @@ function handleMessage(client, text) {
       room.shrines[idx] = true;
       if (room.shrines.every(Boolean) && !room.boss.defeated && !room.boss.alive) {
         room.boss = { alive: true, hp: 1400, maxHp: 1400, defeated: false };
+        if (WORLD && !room.enemies.has('boss_ancient')) {
+          const b = createServerEnemy(room, 'boss', WORLD.BOSS_ARENA.cx, WORLD.BOSS_ARENA.cy, 25, null, 'boss_ancient');
+          if (b) broadcastRoom(room, { type: 'enemy_spawn', enemy: publicEnemySummary(b), by: client.name });
+        }
       }
       broadcastRoom(room, {
         type: 'world_sync',
@@ -482,7 +586,71 @@ function handleMessage(client, text) {
     return;
   }
 
+  if (msg.type === 'enemy_hit') {
+    const eid = String(msg.id || '').slice(0, 40);
+    const e = room.enemies.get(eid);
+    if (!e || e.hp <= 0) return;
+    const dmg = Math.max(1, Math.min(50000000, Math.round(Number(msg.dmg) || 0)));
+    e.hp = Math.max(0, e.hp - dmg);
+    e.attackers.add(client.id);
+    const now = Date.now();
+    if (msg.slow) e.slowUntil = Math.max(e.slowUntil, now + 3000);
+    if (!e.isBoss && Number.isFinite(msg.kbX) && Number.isFinite(msg.kbY)) {
+      const kbX = Math.max(-40, Math.min(40, Number(msg.kbX)));
+      const kbY = Math.max(-40, Math.min(40, Number(msg.kbY)));
+      const nx = Math.max(160, Math.min(WORLD_MAX - 160, e.x + kbX));
+      const ny = Math.max(160, Math.min(WORLD_MAX - 160, e.y + kbY));
+      if (!WORLD || !WORLD.isSolidTile(WORLD.getTile(Math.floor(nx / GAME_DATA.TILE), Math.floor(ny / GAME_DATA.TILE)))) {
+        e.x = nx; e.y = ny;
+      }
+    }
+    if (e.hp <= 0) {
+      room.enemies.delete(e.id);
+      if (e.altarId) {
+        room.altarCooldowns[e.altarId] = now + 6000;
+        if (room.altarBosses) delete room.altarBosses[e.altarId];
+      }
+      if (e.type === 'boss') {
+        room.boss.alive = false;
+        room.boss.defeated = true;
+      }
+      broadcastRoom(room, {
+        type: 'enemy_killed',
+        id: e.id,
+        enemyType: e.type,
+        level: e.level,
+        x: Math.round(e.x),
+        y: Math.round(e.y),
+        altarId: e.altarId || null,
+        isBoss: e.isBoss,
+        killerId: client.id,
+        killerName: client.name,
+        attackers: Array.from(e.attackers),
+      });
+    } else {
+      if (e.type === 'boss') room.boss.hp = e.hp;
+      if (e.altarId && room.altarBosses && room.altarBosses[e.altarId]) room.altarBosses[e.altarId].hp = e.hp;
+      broadcastNearby(room, e.x, e.y, {
+        type: 'enemy_damaged',
+        id: e.id,
+        hp: e.hp,
+        maxHp: e.maxHp,
+        dmg,
+        isCrit: !!msg.isCrit,
+        byId: client.id,
+        x: Math.round(e.x),
+        y: Math.round(e.y),
+      });
+    }
+    return;
+  }
+
   if (msg.type === 'boss_hit') {
+    const e = room.enemies.get('boss_ancient');
+    if (e) {
+      handleMessage(client, JSON.stringify({ type: 'enemy_hit', id: e.id, dmg: msg.dmg, isCrit: msg.isCrit }));
+      return;
+    }
     if (!room.boss.alive || room.boss.defeated) return;
     const dmg = Math.max(0, Math.min(600, Math.round(Number(msg.dmg) || 0)));
     if (dmg <= 0) return;
@@ -506,26 +674,47 @@ function handleMessage(client, text) {
     const altarId = String(msg.altarId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32);
     const bossType = String(msg.bossType || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32);
     if (!altarId || !bossType.startsWith('boss_')) return;
-    const maxHp = Math.max(1000, Math.min(500000000, Math.round(Number(msg.maxHp) || 42000)));
-    const level = Math.max(1, Math.min(9999, Math.round(Number(msg.level) || 60)));
+    const now = Date.now();
+    const cdUntil = room.altarCooldowns[altarId] || 0;
+    if (now < cdUntil) {
+      wsSend(client, { type: 'toast', message: `⏳ Cooldown altar ${Math.ceil((cdUntil - now) / 1000)}d` });
+      return;
+    }
+    const forcedId = 'altar_' + altarId;
+    if (room.enemies.has(forcedId)) {
+      wsSend(client, { type: 'toast', message: 'Boss ini sudah aktif di room!' });
+      return;
+    }
+    const altarSpec = WORLD ? WORLD.bossAltars.find((a) => a.id === altarId) : null;
+    const sx = altarSpec ? altarSpec.x : (Number.isFinite(msg.x) ? msg.x : client.x);
+    const sy = altarSpec ? altarSpec.y : (Number.isFinite(msg.y) ? msg.y : client.y);
+    const lvl = altarSpec ? altarSpec.level : Math.max(1, Math.min(9999, Math.round(Number(msg.level) || 60)));
+    const e = createServerEnemy(room, bossType, sx, sy, lvl, altarId, forcedId);
+    if (!e) return;
     const b = {
       altarId,
       bossType,
-      level,
-      hp: maxHp,
-      maxHp,
-      x: Number.isFinite(msg.x) ? Math.max(0, Math.min(WORLD_MAX, Math.round(msg.x))) : 5152,
-      y: Number.isFinite(msg.y) ? Math.max(0, Math.min(WORLD_MAX, Math.round(msg.y))) : 5152,
+      level: e.level,
+      hp: e.hp,
+      maxHp: e.maxHp,
+      x: e.x,
+      y: e.y,
       by: client.name,
     };
     if (!room.altarBosses) room.altarBosses = {};
     room.altarBosses[altarId] = b;
+    broadcastRoom(room, { type: 'enemy_spawn', enemy: publicEnemySummary(e), by: client.name });
     broadcastRoom(room, { type: 'altar_boss_sync', boss: b, event: 'summon' });
     return;
   }
 
   if (msg.type === 'altar_boss_hit') {
     const altarId = String(msg.altarId || '').slice(0, 32);
+    const forcedId = 'altar_' + altarId;
+    if (room.enemies.has(forcedId)) {
+      handleMessage(client, JSON.stringify({ type: 'enemy_hit', id: forcedId, dmg: msg.dmg, isCrit: msg.isCrit }));
+      return;
+    }
     const b = room.altarBosses && room.altarBosses[altarId];
     if (!b) return;
     const dmg = Math.max(0, Math.min(2000000, Math.round(Number(msg.dmg) || 0)));
@@ -667,6 +856,114 @@ setInterval(() => {
     }
   }
 }, 80);
+
+// Authoritative Shared Room Enemy Simulation + Per-Player AOI Sync (6.25 Hz)
+const ENEMY_TICK_MS = 160;
+setInterval(() => {
+  if (!GAME_DATA || !WORLD) return;
+  const now = Date.now();
+  const dt = ENEMY_TICK_MS / 1000;
+  const TILE = GAME_DATA.TILE;
+
+  for (const room of rooms.values()) {
+    if (room.players.size === 0) {
+      if (room.enemies.size > 0) room.enemies.clear();
+      continue;
+    }
+    const players = Array.from(room.players.values()).filter((p) => !p.closed && !p.socket.destroyed);
+    if (!players.length) continue;
+
+    // 1. Spawn wild enemies around player clusters (every 2.4s)
+    if (now - room.lastSpawnAt >= 2400) {
+      room.lastSpawnAt = now;
+      let totalWild = 0;
+      for (const e of room.enemies.values()) if (!e.isBoss) totalWild++;
+      if (totalWild < 96) {
+        const checkedCenters = [];
+        for (const p of players) {
+          if (totalWild >= 96) break;
+          if (checkedCenters.some((c) => Math.hypot(c.x - p.x, c.y - p.y) < 700)) continue;
+          checkedCenters.push({ x: p.x, y: p.y });
+          let localWild = 0;
+          for (const e of room.enemies.values()) {
+            if (!e.isBoss && Math.hypot(e.x - p.x, e.y - p.y) < 1300) localWild++;
+          }
+          if (localWild >= 14) continue;
+          const btx = Math.max(0, Math.min(GAME_DATA.MAP_W - 1, Math.floor(p.x / TILE)));
+          const bty = Math.max(0, Math.min(GAME_DATA.MAP_H - 1, Math.floor(p.y / TILE)));
+          const biome = WORLD.getBiomeAtTile(btx, bty);
+          const pool = BIOME_ENEMY_POOLS[biome];
+          if (!pool || !pool.length) continue;
+          const want = Math.min(3, 14 - localWild, 96 - totalWild);
+          for (let i = 0; i < want; i++) {
+            const [etype, lo, hi] = pool[Math.floor(Math.random() * pool.length)];
+            const ang = Math.random() * Math.PI * 2;
+            const d = 360 + Math.random() * 680;
+            const ex = Math.max(300, Math.min(WORLD_MAX - 300, p.x + Math.cos(ang) * d));
+            const ey = Math.max(300, Math.min(WORLD_MAX - 300, p.y + Math.sin(ang) * d));
+            if (WORLD.isSolidTile(WORLD.getTile(Math.floor(ex / TILE), Math.floor(ey / TILE)))) continue;
+            if (Math.hypot(ex - 80.5 * TILE, ey - 80.5 * TILE) < 16 * TILE) continue;
+            const lvl = lo + Math.floor(Math.random() * (hi - lo + 1));
+            createServerEnemy(room, etype, ex, ey, lvl, null);
+            totalWild++;
+          }
+        }
+      }
+    }
+
+    // 2. Move enemies toward nearest player (or leash bosses back to altar) & despawn idle wild mobs
+    for (const [eid, e] of room.enemies) {
+      let bestP = null, bestD = Infinity;
+      for (const p of players) {
+        const d = Math.hypot(p.x - e.x, p.y - e.y);
+        if (d < bestD) { bestD = d; bestP = p; }
+      }
+      if (!e.isBoss) {
+        if (bestD <= 1850) e.lastNearPlayerAt = now;
+        else if (now - e.lastNearPlayerAt > 12000) { room.enemies.delete(eid); continue; }
+      }
+      const aggro = e.isBoss ? 820 : 500;
+      const stopR = (e.r || 20) + 46;
+      const spd = e.spd * (now < e.slowUntil ? 0.55 : 1);
+
+      if (e.isBoss) {
+        const dHome = Math.hypot(e.x - e.homeX, e.y - e.homeY);
+        if (dHome > 620 || !bestP || bestD > aggro + 100) {
+          if (dHome > 24) {
+            const ang = Math.atan2(e.homeX - e.x, e.homeY - e.y);
+            e.x += Math.sin(ang) * spd * 1.55 * dt;
+            e.y += Math.cos(ang) * spd * 1.55 * dt;
+            e.yaw = ang;
+          }
+          if (e.hp < e.maxHp) e.hp = Math.min(e.maxHp, Math.round(e.hp + e.maxHp * 0.04 * dt));
+          continue;
+        }
+      }
+
+      if (bestP && bestD < aggro && bestD > stopR) {
+        const ang = Math.atan2(bestP.x - e.x, bestP.y - e.y);
+        const mx = Math.sin(ang) * spd * dt;
+        const my = Math.cos(ang) * spd * dt;
+        const nx = Math.max(160, Math.min(WORLD_MAX - 160, e.x + mx));
+        const ny = Math.max(160, Math.min(WORLD_MAX - 160, e.y + my));
+        if (!e.isBoss && WORLD.isSolidTile(WORLD.getTile(Math.floor(nx / TILE), Math.floor(ny / TILE)))) {
+          const txOk = !WORLD.isSolidTile(WORLD.getTile(Math.floor(nx / TILE), Math.floor(e.y / TILE)));
+          const tyOk = !WORLD.isSolidTile(WORLD.getTile(Math.floor(e.x / TILE), Math.floor(ny / TILE)));
+          if (txOk) e.x = nx;
+          if (tyOk) e.y = ny;
+        } else {
+          e.x = nx; e.y = ny;
+        }
+        e.yaw = ang;
+      }
+    }
+
+    // 3. Per-player AOI broadcast of shared enemies
+    for (const viewer of players) {
+      wsSend(viewer, { type: 'room_enemies', enemies: getNearbyEnemiesFor(room, viewer) });
+    }
+  }
+}, ENEMY_TICK_MS);
 
 // Low-frequency world-map peer coordinates (every 2s) so Full Map tracks all players cheaply
 setInterval(() => {
@@ -905,6 +1202,16 @@ server.on('upgrade', (req, socket) => {
   attachWebSocket(socket);
 });
 
-server.listen(PORT, HOST, () => {
-  console.log(`Verdantia 3D HTTP+WS+Auth server listening on http://${HOST}:${PORT}`);
-});
+import('./game-data.js')
+  .then((mod) => {
+    GAME_DATA = mod;
+    WORLD = mod.generateWorldData();
+    WORLD.props = []; // Server only needs tiles, biomes & boss altars (save RAM)
+    server.listen(PORT, HOST, () => {
+      console.log(`Verdantia 3D HTTP+WS+Auth+SharedEnemies server listening on http://${HOST}:${PORT}`);
+    });
+  })
+  .catch((err) => {
+    console.error('Failed to load game-data.js:', err);
+    process.exit(1);
+  });

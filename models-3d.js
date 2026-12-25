@@ -854,6 +854,100 @@ export function createLandmarkModel(p) {
     addMesh(g, getGeo('db_b2', () => new THREE.CylinderGeometry(0.68, 0.44, 0.72, 8)), goldMat, 0, 0.92, 0);
     addMesh(g, getGeo('db_f2', () => new THREE.ConeGeometry(0.42, 1.12, 7)), stdMat('#f97316', { emissive: '#f97316', emInt: 1.65 }), 0, 1.72, 0, false);
     addMesh(g, getGeo('db_f3', () => new THREE.ConeGeometry(0.24, 0.78, 6)), stdMat('#fde047', { emissive: '#fde047', emInt: 1.8 }), 0, 1.58, 0, false);
+  } else if (t === 'market_stall') {
+    // Cozy Village Market Stall with striped awning, wooden counter & goods
+    const wd = stdMat('#8c5327', { map: getWoodPlankTex('#8c5327', '#522c10'), texKey: 'plk_ms', rough: 0.82 });
+    const awning = stdMat(p.col || '#dc2626', { rough: 0.65 });
+    const cream = stdMat('#fef3c7', { rough: 0.72 });
+    addMesh(g, getGeo('ms_cnt', () => new THREE.BoxGeometry(2.6, 0.95, 1.1)), wd, 0, 0.48, 0);
+    for (const sx of [-1.2, 1.2]) {
+      addMesh(g, getGeo('ms_p1', () => new THREE.CylinderGeometry(0.08, 0.09, 2.55, 6)), wd, sx, 1.28, -0.46);
+      addMesh(g, getGeo('ms_p2', () => new THREE.CylinderGeometry(0.08, 0.09, 2.25, 6)), wd, sx, 1.12, 0.46);
+    }
+    const roof = addMesh(g, getGeo('ms_rf', () => new THREE.BoxGeometry(2.9, 0.14, 1.65)), awning, 0, 2.42, 0);
+    roof.rotation.x = 0.22;
+    addMesh(g, getGeo('ms_st', () => new THREE.BoxGeometry(2.92, 0.16, 0.34)), cream, 0, 2.44, 0.02).rotation.x = 0.22;
+    // Crates & fruits on counter
+    addMesh(g, getGeo('ms_b1', () => new THREE.BoxGeometry(0.6, 0.36, 0.52)), wd, -0.7, 1.12, 0.06);
+    addMesh(g, getGeo('ms_fr', () => new THREE.SphereGeometry(0.14, 7, 6)), stdMat('#ef4444'), -0.82, 1.36, 0.08, false);
+    addMesh(g, getGeo('ms_fr', () => new THREE.SphereGeometry(0.14, 7, 6)), stdMat('#facc15'), -0.58, 1.36, 0.04, false);
+    addMesh(g, getGeo('ms_pot', () => new THREE.CylinderGeometry(0.12, 0.16, 0.36, 8)), stdMat('#22c55e', { emissive: '#16a34a', emInt: 0.5 }), 0.62, 1.14, 0.08, false);
+  } else if (t === 'penjor') {
+    // Iconic Balinese curving ceremonial bamboo Penjor with golden janur & hanging sampian
+    const bamMat = stdMat('#ca8a04', { rough: 0.65 });
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.08, 1.7, 0),
+      new THREE.Vector3(0.45, 3.3, 0), new THREE.Vector3(1.25, 4.35, 0),
+      new THREE.Vector3(1.85, 4.05, 0),
+    ]);
+    addMesh(g, getGeo('pj_pl', () => new THREE.TubeGeometry(curve, 14, 0.07, 6, false)), bamMat, 0, 0, 0);
+    addMesh(g, getGeo('pj_bs', () => new THREE.BoxGeometry(0.65, 0.42, 0.65)), stoneMat, 0, 0.21, 0);
+    addMesh(g, getGeo('pj_jn', () => new THREE.ConeGeometry(0.28, 1.15, 6)), stdMat('#fef08a', { emissive: '#eab308', emInt: 0.35 }), 1.85, 3.35, 0, false);
+    addMesh(g, getGeo('pj_ac', () => new THREE.BoxGeometry(0.42, 0.42, 0.42)), stdMat('#dc2626'), 0.22, 1.65, 0);
+  } else if (t === 'wooden_boat') {
+    // Tropical Balinese Jukung Outrigger Boat resting on sandy shore
+    const hull = stdMat('#92400e', { map: getWoodPlankTex('#92400e', '#522c10'), texKey: 'plk_bt', rough: 0.78 });
+    const trim = stdMat('#0ea5e9', { rough: 0.5 });
+    const bam = stdMat('#eab308', { rough: 0.7 });
+    const body = addMesh(g, getGeo('bt_h', () => new THREE.CapsuleGeometry(0.46, 2.2, 6, 10)), hull, 0, 0.36, 0);
+    body.rotation.x = Math.PI / 2; body.scale.set(1.0, 1.0, 0.62);
+    addMesh(g, getGeo('bt_tr', () => new THREE.BoxGeometry(0.95, 0.14, 2.3)), trim, 0, 0.52, 0);
+    // Outrigger crossbars & side floats
+    for (const sz of [-0.65, 0.65]) addMesh(g, getGeo('bt_cb', () => new THREE.CylinderGeometry(0.04, 0.04, 2.75, 6)), bam, 0, 0.58, sz).rotation.z = Math.PI / 2;
+    for (const sx of [-1.32, 1.32]) addMesh(g, getGeo('bt_fl', () => new THREE.CapsuleGeometry(0.08, 1.85, 4, 6)), bam, sx, 0.2, 0).rotation.x = Math.PI / 2;
+    // Mast & folded sail
+    addMesh(g, getGeo('bt_ms', () => new THREE.CylinderGeometry(0.045, 0.06, 2.35, 6)), hull, 0, 1.45, 0.2);
+    const sail = addMesh(g, getGeo('bt_sl', () => new THREE.ConeGeometry(0.75, 1.8, 3)), stdMat('#fef3c7', { side: THREE.DoubleSide }), 0, 1.65, -0.1);
+    sail.scale.set(0.25, 1, 1);
+  } else if (t === 'snowman') {
+    // Cheerful Tundra Snowman with scarf & carrot nose
+    const snw = stdMat('#f0f9ff', { rough: 0.72 });
+    const coal = stdMat('#1e293b', { rough: 0.9 });
+    addMesh(g, getGeo('sn_b1', () => new THREE.SphereGeometry(0.68, 12, 10)), snw, 0, 0.55, 0);
+    addMesh(g, getGeo('sn_b2', () => new THREE.SphereGeometry(0.48, 12, 10)), snw, 0, 1.38, 0);
+    addMesh(g, getGeo('sn_b3', () => new THREE.SphereGeometry(0.34, 12, 10)), snw, 0, 2.02, 0);
+    addMesh(g, getGeo('sn_sc', () => new THREE.TorusGeometry(0.33, 0.08, 6, 14)), stdMat('#dc2626'), 0, 1.74, 0).rotation.x = Math.PI / 2;
+    addMesh(g, getGeo('sn_ns', () => new THREE.ConeGeometry(0.07, 0.34, 6)), stdMat('#f97316'), 0, 2.02, 0.42).rotation.x = Math.PI / 2;
+    addMesh(g, getGeo('sn_ht', () => new THREE.CylinderGeometry(0.26, 0.28, 0.38, 10)), coal, 0, 2.44, 0);
+    addMesh(g, getGeo('sn_br', () => new THREE.CylinderGeometry(0.42, 0.42, 0.06, 10)), coal, 0, 2.26, 0);
+    for (const sx of [-0.12, 0.12]) addMesh(g, getGeo('sn_ey', () => new THREE.SphereGeometry(0.045, 6, 5)), coal, sx, 2.1, 0.3, false);
+  } else if (t === 'astral_monolith') {
+    // Levitating cracked Astral obelisk + orbiting violet shard
+    const obMat = stdMat('#312e81', { map: getRuneTex('#312e81', '#c084fc'), texKey: 'rn_ast', emissive: '#7c3aed', emInt: 0.35, rough: 0.55 });
+    addMesh(g, getGeo('am_bs', () => new THREE.CylinderGeometry(0.82, 1.0, 0.42, 6)), darkStone, 0, 0.21, 0);
+    const body = addMesh(g, getGeo('am_ob', () => new THREE.CylinderGeometry(0.22, 0.54, 2.9, 6)), obMat, 0, 2.15, 0);
+    const rg = new THREE.Mesh(getGeo('am_rg', () => new THREE.TorusGeometry(0.92, 0.055, 6, 20)), basicMat('#c084fc', { trans: true, op: 0.8 }));
+    rg.position.set(0, 2.15, 0); rg.rotation.set(1.1, 0.4, 0);
+    g.add(rg); g.userData.ring = rg; g.userData.float = body;
+  } else if (t === 'obelisk_mini') {
+    // Ancient Desert Sandstone Mini-Obelisk with golden capstone
+    const sandSt = stdMat('#d6b278', { map: getStoneTex('#d6b278', '#a3804c'), texKey: 'st_snd', rough: 0.84 });
+    addMesh(g, getGeo('ob_bs', () => new THREE.BoxGeometry(1.35, 0.45, 1.35)), sandSt, 0, 0.22, 0);
+    addMesh(g, getGeo('ob_bd', () => new THREE.CylinderGeometry(0.32, 0.54, 2.85, 4)), sandSt, 0, 1.85, 0).rotation.y = Math.PI / 4;
+    addMesh(g, getGeo('ob_tp', () => new THREE.ConeGeometry(0.32, 0.62, 4)), goldMat, 0, 3.58, 0).rotation.y = Math.PI / 4;
+  } else if (t === 'cosmic_ring') {
+    // Floating Galaxy Portal Energy Ring
+    addMesh(g, getGeo('cr_pd', () => new THREE.CylinderGeometry(0.9, 1.1, 0.32, 8)), stdMat('#1e1b4b', { metal: 0.6, rough: 0.35 }), 0, 0.16, 0);
+    const rg = new THREE.Mesh(getGeo('cr_rg1', () => new THREE.TorusGeometry(1.35, 0.1, 8, 28)), stdMat('#e879f9', { emissive: '#d946ef', emInt: 1.35 }));
+    rg.position.set(0, 2.05, 0);
+    const rg2 = new THREE.Mesh(getGeo('cr_rg2', () => new THREE.TorusGeometry(0.95, 0.06, 6, 24)), basicMat('#38bdf8', { trans: true, op: 0.85 }));
+    rg2.position.set(0, 2.05, 0); rg2.rotation.y = 0.6;
+    g.add(rg, rg2); g.userData.ring = rg2;
+  } else if (t === 'willow_stump') {
+    // Twisted Swamp Dead Tree / Gnarled Roots with toxic moss
+    const dkWood = stdMat('#3b2f2f', { map: getBarkTex('#3b2f2f', '#1c1515'), texKey: 'bk_swp', rough: 0.9 });
+    addMesh(g, getGeo('ws_tr', () => new THREE.CylinderGeometry(0.36, 0.72, 1.85, 7)), dkWood, 0, 0.92, 0);
+    addMesh(g, getGeo('ws_b1', () => new THREE.CapsuleGeometry(0.14, 1.15, 4, 6)), dkWood, 0.48, 1.85, 0.18).rotation.z = -0.78;
+    addMesh(g, getGeo('ws_b2', () => new THREE.CapsuleGeometry(0.12, 0.95, 4, 6)), dkWood, -0.42, 1.65, -0.16).rotation.z = 0.82;
+    addMesh(g, getGeo('ws_ms', () => new THREE.DodecahedronGeometry(0.45, 0)), stdMat('#65a30d', { flat: true, emissive: '#4d7c0f', emInt: 0.3 }), 0.22, 1.45, 0.32);
+  } else if (t === 'tea_bench') {
+    // Traditional Sakura Garden Red-Lacquer Bench & Parasol
+    const red = stdMat('#dc2626', { rough: 0.45 });
+    const wd = stdMat('#78350f', { rough: 0.8 });
+    addMesh(g, getGeo('tb_st', () => new THREE.BoxGeometry(2.1, 0.14, 0.72)), red, 0, 0.56, 0);
+    for (const sx of [-0.78, 0.78]) addMesh(g, getGeo('tb_lg', () => new THREE.BoxGeometry(0.14, 0.56, 0.62)), wd, sx, 0.28, 0);
+    addMesh(g, getGeo('tb_pl', () => new THREE.CylinderGeometry(0.05, 0.06, 2.55, 6)), wd, 0.82, 1.28, -0.25);
+    addMesh(g, getGeo('tb_um', () => new THREE.ConeGeometry(1.18, 0.42, 12)), red, 0.82, 2.56, -0.25);
   }
   return g;
 }
@@ -1023,6 +1117,198 @@ export function getInstancedPropDefs() {
       { geo: getGeo('in_cr2b', () => new THREE.CapsuleGeometry(0.1, 0.95, 4, 6)), mat: stdMat('#f43f5e', { rough: 0.55, emissive: '#be123c', emInt: 0.25 }), x: 0.42, y: 1.15, rz: -0.62 },
       { geo: getGeo('in_cr3b', () => new THREE.CapsuleGeometry(0.1, 0.85, 4, 6)), mat: stdMat('#fda4af', { rough: 0.55, emissive: '#fb7185', emInt: 0.25 }), x: -0.38, y: 1.02, z: 0.22, rz: 0.58 },
       { geo: getGeo('in_cr4b', () => new THREE.DodecahedronGeometry(0.34, 0)), mat: stdMat('#2dd4bf', { emissive: '#0d9488', emInt: 0.35 }), x: 0.35, y: 0.42, z: 0.35 },
+    ],
+
+    // === NEW RICH BIOME-SPECIFIC PLANTS & ENVIRONMENTAL OBJECTS (v6) ===
+    // 1. Meadow & Village
+    hay_bale: [
+      { geo: getGeo('in_hay', () => { const g = new THREE.CylinderGeometry(0.56, 0.56, 1.1, 10); g.rotateZ(Math.PI / 2); return g; }), mat: stdMat('#eab308', { rough: 0.92 }), y: 0.54 },
+      { geo: getGeo('in_hbd', () => { const g = new THREE.TorusGeometry(0.57, 0.04, 5, 14); g.rotateY(Math.PI / 2); return g; }), mat: stdMat('#92400e', { rough: 0.9 }), x: -0.26, y: 0.54 },
+      { geo: getGeo('in_hbd', () => { const g = new THREE.TorusGeometry(0.57, 0.04, 5, 14); g.rotateY(Math.PI / 2); return g; }), mat: stdMat('#92400e', { rough: 0.9 }), x: 0.26, y: 0.54 },
+    ],
+    wild_bush: [
+      { geo: getGeo('in_wb1', () => new THREE.DodecahedronGeometry(0.68, 1)), mat: stdMat('#16a34a', { flat: true, rough: 0.8 }), y: 0.5 },
+      { geo: getGeo('in_wb2', () => new THREE.DodecahedronGeometry(0.48, 1)), mat: stdMat('#22c55e', { flat: true, rough: 0.78 }), x: 0.44, y: 0.42, z: 0.2 },
+      { geo: getGeo('in_wbf', () => new THREE.SphereGeometry(0.1, 6, 5)), mat: stdMat('#fef08a', { emissive: '#facc15', emInt: 0.3 }), x: 0.28, y: 0.94, z: 0.26 },
+      { geo: getGeo('in_wbf', () => new THREE.SphereGeometry(0.1, 6, 5)), mat: stdMat('#f472b6', { emissive: '#ec4899', emInt: 0.25 }), x: -0.32, y: 0.84, z: -0.18 },
+    ],
+    sunflower: [
+      { geo: getGeo('in_sfst', () => new THREE.CylinderGeometry(0.045, 0.06, 1.35, 6)), mat: stdMat('#15803d'), y: 0.68 },
+      { geo: getGeo('in_sfp', () => new THREE.CylinderGeometry(0.32, 0.32, 0.07, 10)), mat: stdMat('#facc15', { emissive: '#eab308', emInt: 0.25 }), y: 1.36, z: 0.06, rx: 1.25 },
+      { geo: getGeo('in_sfc', () => new THREE.SphereGeometry(0.16, 8, 6)), mat: stdMat('#451a03', { rough: 0.9 }), y: 1.36, z: 0.12 },
+    ],
+    // 2. Forest
+    fallen_log: [
+      { geo: getGeo('in_flg', () => { const g = new THREE.CylinderGeometry(0.28, 0.34, 2.2, 8); g.rotateZ(Math.PI / 2); return g; }), mat: barkMat, y: 0.28 },
+      { geo: getGeo('in_fms', () => new THREE.DodecahedronGeometry(0.26, 0)), mat: stdMat('#22c55e', { flat: true }), x: -0.35, y: 0.48, z: 0.06 },
+      { geo: getGeo('in_fmt', () => new THREE.ConeGeometry(0.14, 0.16, 7)), mat: stdMat('#ef4444'), x: 0.42, y: 0.62, z: 0.04 },
+    ],
+    red_mushroom: [
+      { geo: getGeo('in_rmst', () => new THREE.CylinderGeometry(0.09, 0.13, 0.45, 7)), mat: stdMat('#fef3c7', { rough: 0.78 }), y: 0.22 },
+      { geo: getGeo('in_rmcp', () => new THREE.SphereGeometry(0.36, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.58)), mat: stdMat('#dc2626', { rough: 0.45 }), y: 0.4 },
+      { geo: getGeo('in_rmst2', () => new THREE.CylinderGeometry(0.06, 0.08, 0.28, 6)), mat: stdMat('#fef3c7'), x: 0.36, y: 0.14, z: 0.18 },
+      { geo: getGeo('in_rmcp2', () => new THREE.SphereGeometry(0.22, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.58)), mat: stdMat('#ef4444'), x: 0.36, y: 0.25, z: 0.18 },
+    ],
+    tree_stump: [
+      { geo: makeFlaredTrunkGeo('in_tst', 0.58, 0.38, 0.32), mat: barkMat, y: 0 },
+      { geo: getGeo('in_tstp', () => new THREE.CylinderGeometry(0.31, 0.31, 0.05, 8)), mat: stdMat('#d6b278', { rough: 0.85 }), y: 0.58 },
+      { geo: getGeo('in_tspr', () => new THREE.ConeGeometry(0.14, 0.32, 5)), mat: stdMat('#4ade80'), x: 0.22, y: 0.72, z: 0.1, rz: -0.3 },
+    ],
+    fern_bush: [
+      { geo: getGeo('in_fnb', () => new THREE.ConeGeometry(0.75, 0.62, 6)), mat: stdMat('#15803d', { flat: true, rough: 0.76 }), y: 0.31 },
+      { geo: getGeo('in_fnb2', () => new THREE.ConeGeometry(0.55, 0.78, 6)), mat: stdMat('#22c55e', { flat: true, rough: 0.72 }), y: 0.46, ry: 0.5 },
+    ],
+    // 3. Lake & Shore
+    cattail: [
+      { geo: getGeo('in_ct1', () => new THREE.CylinderGeometry(0.03, 0.04, 1.35, 5)), mat: stdMat('#4d7c0f'), y: 0.68 },
+      { geo: getGeo('in_cth', () => new THREE.CapsuleGeometry(0.075, 0.26, 4, 6)), mat: stdMat('#78350f'), y: 1.18 },
+      { geo: getGeo('in_ct1', () => new THREE.CylinderGeometry(0.03, 0.04, 1.35, 5)), mat: stdMat('#65a30d'), x: 0.22, y: 0.56, z: 0.12, rz: -0.14 },
+      { geo: getGeo('in_cth', () => new THREE.CapsuleGeometry(0.075, 0.26, 4, 6)), mat: stdMat('#78350f'), x: 0.3, y: 1.04, z: 0.12, rz: -0.14 },
+    ],
+    lotus_flower: [
+      { geo: getGeo('in_ltp', () => new THREE.CylinderGeometry(0.58, 0.58, 0.06, 10)), mat: stdMat('#16a34a', { rough: 0.6 }), y: 0.04 },
+      { geo: getGeo('in_ltf', () => new THREE.ConeGeometry(0.28, 0.28, 7)), mat: stdMat('#f472b6', { emissive: '#ec4899', emInt: 0.35 }), y: 0.18, rx: Math.PI },
+      { geo: getGeo('in_ltc', () => new THREE.SphereGeometry(0.1, 6, 5)), mat: stdMat('#fde047', { emissive: '#facc15', emInt: 0.5 }), y: 0.24 },
+    ],
+    driftwood: [
+      { geo: getGeo('in_dfw', () => { const g = new THREE.CapsuleGeometry(0.15, 1.4, 4, 7); g.rotateZ(1.38); return g; }), mat: stdMat('#a8a29e', { rough: 0.92 }), y: 0.18 },
+      { geo: getGeo('in_dfr', () => new THREE.DodecahedronGeometry(0.32, 0)), mat: stdMat('#78716c', { flat: true }), x: 0.52, y: 0.2, z: 0.22 },
+    ],
+    // 4. Desert
+    agave: [
+      { geo: getGeo('in_ag1', () => new THREE.ConeGeometry(0.22, 1.1, 5)), mat: stdMat('#0f766e', { flat: true, rough: 0.72 }), y: 0.52 },
+      { geo: getGeo('in_ag2', () => new THREE.ConeGeometry(0.18, 0.92, 5)), mat: stdMat('#14b8a6', { flat: true, rough: 0.7 }), x: 0.34, y: 0.42, rz: -0.68 },
+      { geo: getGeo('in_ag2', () => new THREE.ConeGeometry(0.18, 0.92, 5)), mat: stdMat('#14b8a6', { flat: true, rough: 0.7 }), x: -0.34, y: 0.42, rz: 0.68 },
+      { geo: getGeo('in_ag2', () => new THREE.ConeGeometry(0.18, 0.92, 5)), mat: stdMat('#0d9488', { flat: true, rough: 0.7 }), z: 0.34, y: 0.42, rx: 0.68 },
+      { geo: getGeo('in_ag2', () => new THREE.ConeGeometry(0.18, 0.92, 5)), mat: stdMat('#0d9488', { flat: true, rough: 0.7 }), z: -0.34, y: 0.42, rx: -0.68 },
+    ],
+    sand_pot: [
+      { geo: getGeo('in_sp1', () => new THREE.SphereGeometry(0.36, 9, 7)), mat: stdMat('#b45309', { rough: 0.78 }), y: 0.34 },
+      { geo: getGeo('in_spn', () => new THREE.CylinderGeometry(0.18, 0.14, 0.28, 8)), mat: stdMat('#92400e', { rough: 0.78 }), y: 0.72 },
+      { geo: getGeo('in_sp2', () => new THREE.SphereGeometry(0.24, 8, 6)), mat: stdMat('#c2410c', { rough: 0.8 }), x: 0.46, y: 0.22, z: 0.2 },
+    ],
+    dead_bush: [
+      { geo: getGeo('in_db1', () => new THREE.CylinderGeometry(0.04, 0.08, 0.82, 5)), mat: stdMat('#78350f'), y: 0.4, rz: 0.25 },
+      { geo: getGeo('in_db1', () => new THREE.CylinderGeometry(0.04, 0.08, 0.82, 5)), mat: stdMat('#92400e'), x: 0.16, y: 0.38, z: 0.1, rz: -0.45 },
+      { geo: getGeo('in_db1', () => new THREE.CylinderGeometry(0.04, 0.08, 0.82, 5)), mat: stdMat('#78350f'), x: -0.14, y: 0.35, z: -0.14, rx: -0.45 },
+    ],
+    // 5. Volcano
+    obsidian_spike: [
+      { geo: getGeo('in_obs1', () => new THREE.ConeGeometry(0.42, 2.35, 5)), mat: stdMat('#1e1b4b', { metal: 0.55, rough: 0.22, emissive: '#4c1d95', emInt: 0.25 }), y: 1.15, rz: 0.12 },
+      { geo: getGeo('in_obs2', () => new THREE.ConeGeometry(0.28, 1.55, 5)), mat: stdMat('#312e81', { metal: 0.55, rough: 0.22 }), x: 0.45, y: 0.72, z: 0.2, rz: -0.38 },
+    ],
+    magma_vent: [
+      { geo: getGeo('in_mgv', () => new THREE.CylinderGeometry(0.45, 0.92, 0.68, 8)), mat: stdMat('#292524', { flat: true, rough: 0.9 }), y: 0.34 },
+      { geo: getGeo('in_mgl', () => new THREE.CylinderGeometry(0.36, 0.36, 0.12, 8)), mat: stdMat('#f97316', { emissive: '#ea580c', emInt: 1.6 }), y: 0.66 },
+    ],
+    charred_tree: [
+      { geo: makeFlaredTrunkGeo('in_cht', 2.0, 0.3, 0.14), mat: stdMat('#1c1917', { rough: 0.92 }), y: 0 },
+      { geo: getGeo('in_chb', () => new THREE.CylinderGeometry(0.06, 0.11, 1.0, 5)), mat: stdMat('#292524'), x: 0.38, y: 1.75, rz: -0.75 },
+      { geo: getGeo('in_che', () => new THREE.OctahedronGeometry(0.15, 0)), mat: stdMat('#f97316', { emissive: '#f97316', emInt: 1.5 }), x: 0.12, y: 1.1, z: 0.2 },
+    ],
+    // 6. Tundra
+    ice_crystal: [
+      { geo: getGeo('in_ic1', () => new THREE.ConeGeometry(0.44, 2.2, 6)), mat: stdMat('#bae6fd', { trans: true, op: 0.86, rough: 0.1, metal: 0.2, emissive: '#38bdf8', emInt: 0.4 }), y: 1.08, rz: 0.08 },
+      { geo: getGeo('in_ic2', () => new THREE.ConeGeometry(0.28, 1.45, 6)), mat: stdMat('#e0f2fe', { trans: true, op: 0.86, rough: 0.1, emissive: '#7dd3fc', emInt: 0.35 }), x: 0.42, y: 0.7, z: 0.16, rz: -0.36 },
+      { geo: getGeo('in_ic2', () => new THREE.ConeGeometry(0.28, 1.45, 6)), mat: stdMat('#7dd3fc', { trans: true, op: 0.86, rough: 0.12 }), x: -0.38, y: 0.62, z: -0.18, rz: 0.42 },
+    ],
+    frozen_bush: [
+      { geo: getGeo('in_fzb1', () => new THREE.DodecahedronGeometry(0.62, 1)), mat: stdMat('#93c5fd', { flat: true, rough: 0.72 }), y: 0.46 },
+      { geo: getGeo('in_fzb2', () => new THREE.DodecahedronGeometry(0.46, 1)), mat: stdMat('#f0f9ff', { flat: true, rough: 0.68 }), x: 0.24, y: 0.68, z: 0.14 },
+    ],
+    // 7. Swamp
+    glow_shroom: [
+      { geo: getGeo('in_gsst', () => new THREE.CylinderGeometry(0.12, 0.18, 0.88, 7)), mat: stdMat('#3f6212', { rough: 0.78 }), y: 0.44 },
+      { geo: getGeo('in_gscp', () => new THREE.SphereGeometry(0.56, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.56)), mat: stdMat('#84cc16', { emissive: '#65a30d', emInt: 0.95, rough: 0.35 }), y: 0.82 },
+      { geo: getGeo('in_gsst2', () => new THREE.CylinderGeometry(0.08, 0.11, 0.48, 6)), mat: stdMat('#3f6212'), x: 0.48, y: 0.24, z: 0.22 },
+      { geo: getGeo('in_gscp2', () => new THREE.SphereGeometry(0.32, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.56)), mat: stdMat('#a3e635', { emissive: '#84cc16', emInt: 1.0 }), x: 0.48, y: 0.44, z: 0.22 },
+    ],
+    toxic_bulb: [
+      { geo: getGeo('in_txb', () => new THREE.SphereGeometry(0.42, 9, 7)), mat: stdMat('#4d7c0f', { rough: 0.45, emissive: '#84cc16', emInt: 0.55 }), y: 0.42 },
+      { geo: getGeo('in_txp', () => new THREE.SphereGeometry(0.16, 7, 5)), mat: stdMat('#bef264', { emissive: '#a3e635', emInt: 1.25 }), x: 0.22, y: 0.78, z: 0.16 },
+    ],
+    // 8. Astral
+    star_flower: [
+      { geo: getGeo('in_stfs', () => new THREE.CylinderGeometry(0.04, 0.06, 0.68, 5)), mat: stdMat('#6d28d9'), y: 0.34 },
+      { geo: getGeo('in_stfb', () => new THREE.OctahedronGeometry(0.28, 0)), mat: stdMat('#e879f9', { emissive: '#c084fc', emInt: 1.3 }), y: 0.78 },
+    ],
+    // 9. Pulau Bali & Sakura Bamboo
+    bamboo_cluster: [
+      { geo: getGeo('in_bam1', () => new THREE.CylinderGeometry(0.1, 0.12, 3.6, 6)), mat: stdMat('#65a30d', { rough: 0.55 }), y: 1.8 },
+      { geo: getGeo('in_bam2', () => new THREE.CylinderGeometry(0.085, 0.1, 3.1, 6)), mat: stdMat('#84cc16', { rough: 0.55 }), x: 0.34, y: 1.55, z: 0.16, rz: -0.06 },
+      { geo: getGeo('in_bam3', () => new THREE.CylinderGeometry(0.08, 0.095, 2.75, 6)), mat: stdMat('#4d7c0f', { rough: 0.55 }), x: -0.28, y: 1.38, z: -0.18, rz: 0.08 },
+      { geo: getGeo('in_baml', () => new THREE.DodecahedronGeometry(0.72, 0)), mat: stdMat('#4ade80', { flat: true, rough: 0.72 }), x: 0.1, y: 3.45, z: 0.05 },
+    ],
+    banana_tree: [
+      { geo: makeFlaredTrunkGeo('in_bnt', 1.95, 0.24, 0.16), mat: stdMat('#4d7c0f', { rough: 0.75 }), y: 0 },
+      { geo: frondGeo, mat: stdMat('#22c55e', { rough: 0.62, side: THREE.DoubleSide }), y: 1.95, ry: 0 },
+      { geo: frondGeo, mat: stdMat('#16a34a', { rough: 0.65, side: THREE.DoubleSide }), y: 1.95, ry: 1.25 },
+      { geo: frondGeo, mat: stdMat('#22c55e', { rough: 0.62, side: THREE.DoubleSide }), y: 1.95, ry: 2.5 },
+      { geo: frondGeo, mat: stdMat('#16a34a', { rough: 0.65, side: THREE.DoubleSide }), y: 1.95, ry: 3.75 },
+      { geo: frondGeo, mat: stdMat('#22c55e', { rough: 0.62, side: THREE.DoubleSide }), y: 1.95, ry: 5.0 },
+      { geo: getGeo('in_bnb', () => new THREE.ConeGeometry(0.22, 0.55, 6)), mat: stdMat('#facc15', { rough: 0.5 }), x: 0.25, y: 1.65, z: 0.18, rx: Math.PI },
+    ],
+    canang_shrine: [
+      // Traditional Balinese mini offering pedestal (Pelinggih) with colorful Canang Sari flowers
+      { geo: getGeo('in_cns1', () => new THREE.BoxGeometry(0.75, 1.15, 0.75)), mat: stdMat('#78716c', { map: getStoneTex('#78716c', '#44403c'), texKey: 'st_cn', rough: 0.85 }), y: 0.58 },
+      { geo: getGeo('in_cns2', () => new THREE.BoxGeometry(0.95, 0.18, 0.95)), mat: stdMat('#57534e', { rough: 0.85 }), y: 1.22 },
+      { geo: getGeo('in_cnsf', () => new THREE.CylinderGeometry(0.28, 0.28, 0.12, 6)), mat: stdMat('#facc15', { emissive: '#f59e0b', emInt: 0.35 }), y: 1.38 },
+      { geo: getGeo('in_cnsr', () => new THREE.ConeGeometry(0.72, 0.52, 4)), mat: stdMat('#292524', { flat: true }), y: 1.92, ry: Math.PI / 4 },
+    ],
+    // 10. Sakura
+    zen_rock: [
+      { geo: getGeo('in_zr1', () => new THREE.DodecahedronGeometry(0.68, 0)), mat: stdMat('#64748b', { flat: true, rough: 0.85 }), y: 0.36 },
+      { geo: getGeo('in_zr2', () => new THREE.DodecahedronGeometry(0.42, 0)), mat: stdMat('#94a3b8', { flat: true, rough: 0.82 }), y: 0.94 },
+      { geo: getGeo('in_zr3', () => new THREE.DodecahedronGeometry(0.24, 0)), mat: stdMat('#cbd5e1', { flat: true, rough: 0.8 }), y: 1.36 },
+    ],
+    pink_bush: [
+      { geo: getGeo('in_pkb1', () => new THREE.DodecahedronGeometry(0.64, 1)), mat: stdMat('#f472b6', { flat: true, rough: 0.75 }), y: 0.48 },
+      { geo: getGeo('in_pkb2', () => new THREE.DodecahedronGeometry(0.46, 1)), mat: stdMat('#fbcfe8', { flat: true, rough: 0.72 }), x: 0.4, y: 0.42, z: 0.2 },
+    ],
+    // 11. Crystal Canyon
+    prism_cluster: [
+      { geo: getGeo('in_prc1', () => new THREE.OctahedronGeometry(0.55, 0)), mat: stdMat('#22d3ee', { emissive: '#06b6d4', emInt: 0.95, rough: 0.12, metal: 0.3 }), y: 1.1 },
+      { geo: getGeo('in_prc2', () => new THREE.OctahedronGeometry(0.32, 0)), mat: stdMat('#a855f7', { emissive: '#9333ea', emInt: 0.9, rough: 0.14 }), x: 0.56, y: 0.72, z: 0.2 },
+    ],
+    crystal_flower: [
+      { geo: getGeo('in_crf', () => new THREE.OctahedronGeometry(0.28, 0)), mat: stdMat('#7dd3fc', { emissive: '#38bdf8', emInt: 1.1, rough: 0.1 }), y: 0.34 },
+      { geo: getGeo('in_crfb', () => new THREE.CylinderGeometry(0.36, 0.42, 0.12, 6)), mat: stdMat('#1e3a8a'), y: 0.08 },
+    ],
+    // 12. Undersea Kingdom
+    sea_kelp: [
+      { geo: makeCurvedTrunkGeo('in_klp1', [[0, 0, 0], [0.16, 0.9, 0.08], [-0.12, 1.8, -0.06], [0.18, 2.7, 0.05]], 0.11, 0.05), mat: stdMat('#10b981', { emissive: '#059669', emInt: 0.35, rough: 0.5 }), y: 0 },
+      { geo: makeCurvedTrunkGeo('in_klp2', [[0.28, 0, 0.15], [0.14, 0.75, 0.2], [0.36, 1.5, 0.1], [0.22, 2.2, 0.18]], 0.09, 0.04), mat: stdMat('#34d399', { emissive: '#10b981', emInt: 0.35, rough: 0.5 }), y: 0 },
+    ],
+    giant_clam: [
+      { geo: getGeo('in_clm1', () => new THREE.CylinderGeometry(0.74, 0.62, 0.24, 10)), mat: stdMat('#c084fc', { rough: 0.48 }), y: 0.14 },
+      { geo: getGeo('in_clm2', () => new THREE.CylinderGeometry(0.72, 0.64, 0.2, 10)), mat: stdMat('#a855f7', { rough: 0.48 }), y: 0.52, z: -0.22, rx: -0.62 },
+      { geo: getGeo('in_prl', () => new THREE.SphereGeometry(0.24, 10, 8)), mat: stdMat('#f0f9ff', { emissive: '#bae6fd', emInt: 1.2, rough: 0.08, metal: 0.2 }), y: 0.38 },
+    ],
+    anemone: [
+      { geo: getGeo('in_anb', () => new THREE.DodecahedronGeometry(0.38, 0)), mat: stdMat('#0d9488', { flat: true }), y: 0.22 },
+      { geo: getGeo('in_ant', () => new THREE.ConeGeometry(0.1, 0.56, 5)), mat: stdMat('#f472b6', { emissive: '#ec4899', emInt: 0.8 }), x: 0.16, y: 0.52, rz: -0.3 },
+      { geo: getGeo('in_ant', () => new THREE.ConeGeometry(0.1, 0.56, 5)), mat: stdMat('#22d3ee', { emissive: '#06b6d4', emInt: 0.8 }), x: -0.16, y: 0.52, rz: 0.3 },
+      { geo: getGeo('in_ant', () => new THREE.ConeGeometry(0.1, 0.56, 5)), mat: stdMat('#f472b6', { emissive: '#ec4899', emInt: 0.8 }), z: 0.18, y: 0.52, rx: 0.3 },
+    ],
+    // 13. Galaxy Realm
+    star_crystal: [
+      { geo: getGeo('in_stc1', () => new THREE.OctahedronGeometry(0.56, 0)), mat: stdMat('#e879f9', { emissive: '#c084fc', emInt: 1.15, rough: 0.15 }), y: 1.35 },
+      { geo: getGeo('in_stcr', () => new THREE.TorusGeometry(0.88, 0.06, 6, 18)), mat: basicMat('#38bdf8', { trans: true, op: 0.82 }), y: 1.35, rx: 1.2 },
+    ],
+    // 14. Dragon Palace
+    dragon_banner: [
+      { geo: getGeo('in_dgbp', () => new THREE.CylinderGeometry(0.06, 0.08, 3.3, 6)), mat: stdMat('#fbbf24', { metal: 0.75, rough: 0.25 }), y: 1.65 },
+      { geo: getGeo('in_dgbc', () => new THREE.BoxGeometry(0.92, 1.55, 0.06)), mat: stdMat('#dc2626', { rough: 0.55, emissive: '#991b1b', emInt: 0.25 }), y: 2.25, z: 0.08 },
+      { geo: getGeo('in_dgbt', () => new THREE.BoxGeometry(1.06, 0.12, 0.12)), mat: stdMat('#fbbf24', { metal: 0.75, rough: 0.25 }), y: 3.05 },
+    ],
+    jade_urn: [
+      { geo: getGeo('in_jub', () => new THREE.CylinderGeometry(0.56, 0.42, 0.75, 10)), mat: stdMat('#059669', { metal: 0.4, rough: 0.28, emissive: '#047857', emInt: 0.2 }), y: 0.58 },
+      { geo: getGeo('in_jur', () => new THREE.TorusGeometry(0.54, 0.08, 6, 14)), mat: stdMat('#fbbf24', { metal: 0.8, rough: 0.22 }), y: 0.94, rx: Math.PI / 2 },
+      { geo: getGeo('in_juf', () => new THREE.SphereGeometry(0.32, 8, 6)), mat: stdMat('#fb923c', { emissive: '#f97316', emInt: 1.4 }), y: 1.02 },
+    ],
+    ember_fern: [
+      { geo: getGeo('in_ebf1', () => new THREE.ConeGeometry(0.58, 0.62, 6)), mat: stdMat('#b91c1c', { flat: true, emissive: '#ea580c', emInt: 0.55 }), y: 0.31 },
+      { geo: getGeo('in_ebf2', () => new THREE.ConeGeometry(0.34, 0.76, 5)), mat: stdMat('#f97316', { flat: true, emissive: '#fb923c', emInt: 0.85 }), y: 0.46 },
     ],
   };
 }

@@ -940,61 +940,104 @@ export function generateWorldData() {
 
     for (let ty = 4; ty < MAP_H - 4; ty++) for (let tx = 4; tx < MAP_W - 4; tx++) {
       const t = getTile(tx, ty);
-      if (t === T_WATER || t === T_LAVA || t === T_ROAD || t === T_BRIDGE || t === T_PLAZA) continue;
+      if (t === T_WATER || t === T_TROPICAL_WATER || t === T_LAVA || t === T_ROAD || t === T_BRIDGE || t === T_PLAZA) continue;
       const wx = (tx + 0.25 + rng() * 0.5) * TILE, wy = (ty + 0.25 + rng() * 0.5) * TILE;
       if (reserved(wx, wy, 48)) continue;
       const r = rng();
       if (t === T_FOREST) {
-        if (r < 0.24) props.push({ type: rng() < 0.5 ? 'pine' : 'oak', x: wx, y: wy, r: 19, hp: 3, maxHp: 3, shake: 0, respawn: 0 });
-        else if (r < 0.31) props.push({ type: 'berry', x: wx, y: wy, r: 15, hp: 2, maxHp: 2, shake: 0, respawn: 0 });
-        else if (r < 0.335) props.push({ type: 'rock', x: wx, y: wy, r: 16, hp: 3, maxHp: 3, shake: 0, respawn: 0 });
+        if (r < 0.21) props.push({ type: rng() < 0.5 ? 'pine' : 'oak', x: wx, y: wy, r: 19, hp: 3, maxHp: 3, shake: 0, respawn: 0 });
+        else if (r < 0.26) props.push({ type: 'berry', x: wx, y: wy, r: 15, hp: 2, maxHp: 2, shake: 0, respawn: 0 });
+        else if (r < 0.285) props.push({ type: 'rock', x: wx, y: wy, r: 16, hp: 3, maxHp: 3, shake: 0, respawn: 0 });
+        else if (r < 0.305) props.push({ type: 'fallen_log', x: wx, y: wy, r: 18, hp: 3, maxHp: 3, shake: 0, respawn: 0 });
+        else if (r < 0.325) props.push({ type: 'tree_stump', x: wx, y: wy, r: 13, hp: 3, maxHp: 3, shake: 0, respawn: 0 });
+        else if (r < 0.365) props.push({ type: 'red_mushroom', x: wx, y: wy, r: 0, hp: 99, maxHp: 99, respawn: 0 });
+        else if (r < 0.415) props.push({ type: 'fern_bush', x: wx, y: wy, r: 0, hp: 99, maxHp: 99, respawn: 0 });
       } else if (t === T_GRASS) {
         const inV = dist(tx, ty, VILLAGE_CX, VILLAGE_CY) < 17;
-        if (!inV && r < 0.09) props.push({ type: 'oak', x: wx, y: wy, r: 18, hp: 3, maxHp: 3, shake: 0, respawn: 0 });
-        else if (r < (inV ? 0.03 : 0.14)) props.push({ type: 'berry', x: wx, y: wy, r: 14, hp: 2, maxHp: 2, shake: 0, respawn: 0 });
-        else if (r < (inV ? 0.08 : 0.20)) props.push({ type: 'flower', x: wx, y: wy, r: 0, hp: 99, maxHp: 99, col: rng() < 0.5 ? '#fde047' : '#f472b6', respawn: 0 });
+        if (!inV && r < 0.08) props.push({ type: 'oak', x: wx, y: wy, r: 18, hp: 3, maxHp: 3, shake: 0, respawn: 0 });
+        else if (r < (inV ? 0.03 : 0.125)) props.push({ type: 'berry', x: wx, y: wy, r: 14, hp: 2, maxHp: 2, shake: 0, respawn: 0 });
+        else if (!inV && r < 0.165) props.push({ type: 'wild_bush', x: wx, y: wy, r: 15, hp: 2, maxHp: 2, shake: 0, respawn: 0 });
+        else if (r < (inV ? 0.055 : 0.195)) props.push({ type: 'sunflower', x: wx, y: wy, r: 0, hp: 99, maxHp: 99, respawn: 0 });
+        else if (r < (inV ? 0.075 : 0.215)) props.push({ type: 'hay_bale', x: wx, y: wy, r: 16, hp: 99, maxHp: 99, respawn: 0 });
+        else if (r < (inV ? 0.115 : 0.27)) props.push({ type: 'flower', x: wx, y: wy, r: 0, hp: 99, maxHp: 99, col: rng() < 0.5 ? '#fde047' : '#f472b6', respawn: 0 });
+      } else if (t === T_SHALLOW) {
+        if (r < 0.075) props.push({ type: 'cattail', x: wx, y: wy, r: 0, hp: 99, maxHp: 99, respawn: 0 });
+        else if (r < 0.14) props.push({ type: 'lotus_flower', x: wx, y: wy, r: 0, hp: 99, maxHp: 99, respawn: 0 });
       } else if (t === T_SAND) {
-        if (r < 0.055) props.push({ type: 'cactus', x: wx, y: wy, r: 14, hp: 2, maxHp: 2, shake: 0, respawn: 0 });
-        else if (r < 0.075) props.push({ type: 'ruin', x: wx, y: wy, r: 22, hp: 999, maxHp: 999, shake: 0, respawn: 0 });
-        else if (r < 0.10) props.push({ type: 'ore', x: wx, y: wy, r: 17, hp: 4, maxHp: 4, shake: 0, respawn: 0 });
+        if (r < 0.05) props.push({ type: 'cactus', x: wx, y: wy, r: 14, hp: 2, maxHp: 2, shake: 0, respawn: 0 });
+        else if (r < 0.068) props.push({ type: 'ruin', x: wx, y: wy, r: 22, hp: 999, maxHp: 999, shake: 0, respawn: 0 });
+        else if (r < 0.092) props.push({ type: 'ore', x: wx, y: wy, r: 17, hp: 4, maxHp: 4, shake: 0, respawn: 0 });
+        else if (r < 0.125) props.push({ type: 'agave', x: wx, y: wy, r: 12, hp: 2, maxHp: 2, shake: 0, respawn: 0 });
+        else if (r < 0.145) props.push({ type: 'sand_pot', x: wx, y: wy, r: 12, hp: 2, maxHp: 2, shake: 0, respawn: 0 });
+        else if (r < 0.17) props.push({ type: 'dead_bush', x: wx, y: wy, r: 0, hp: 99, maxHp: 99, respawn: 0 });
+        else if (r < 0.188) props.push({ type: 'driftwood', x: wx, y: wy, r: 12, hp: 3, maxHp: 3, respawn: 0 });
       } else if (t === T_BASALT || t === T_STONE) {
-        if (r < 0.085) props.push({ type: 'ore', x: wx, y: wy, r: 18, hp: 4, maxHp: 4, shake: 0, respawn: 0 });
-        else if (r < 0.125) props.push({ type: 'lavaRock', x: wx, y: wy, r: 20, hp: 5, maxHp: 5, shake: 0, respawn: 0 });
+        if (r < 0.075) props.push({ type: 'ore', x: wx, y: wy, r: 18, hp: 4, maxHp: 4, shake: 0, respawn: 0 });
+        else if (r < 0.11) props.push({ type: 'lavaRock', x: wx, y: wy, r: 20, hp: 5, maxHp: 5, shake: 0, respawn: 0 });
+        else if (r < 0.14) props.push({ type: 'obsidian_spike', x: wx, y: wy, r: 16, hp: 5, maxHp: 5, shake: 0, respawn: 0 });
+        else if (r < 0.165) props.push({ type: 'magma_vent', x: wx, y: wy, r: 18, hp: 999, maxHp: 999, respawn: 0 });
+        else if (r < 0.188) props.push({ type: 'charred_tree', x: wx, y: wy, r: 14, hp: 3, maxHp: 3, respawn: 0 });
       } else if (t === T_SNOW) {
-        if (r < 0.12) props.push({ type: 'pine', x: wx, y: wy, r: 19, hp: 3, maxHp: 3, shake: 0, respawn: 0 });
-        else if (r < 0.18) props.push({ type: 'ore', x: wx, y: wy, r: 17, hp: 4, maxHp: 4, shake: 0, respawn: 0 });
+        if (r < 0.11) props.push({ type: 'pine', x: wx, y: wy, r: 19, hp: 3, maxHp: 3, shake: 0, respawn: 0 });
+        else if (r < 0.155) props.push({ type: 'ore', x: wx, y: wy, r: 17, hp: 4, maxHp: 4, shake: 0, respawn: 0 });
+        else if (r < 0.195) props.push({ type: 'ice_crystal', x: wx, y: wy, r: 16, hp: 4, maxHp: 4, shake: 0, respawn: 0 });
+        else if (r < 0.235) props.push({ type: 'frozen_bush', x: wx, y: wy, r: 14, hp: 2, maxHp: 2, respawn: 0 });
       } else if (t === T_SWAMP) {
-        if (r < 0.10) props.push({ type: 'oak', x: wx, y: wy, r: 19, hp: 3, maxHp: 3, shake: 0, respawn: 0 });
-        else if (r < 0.17) props.push({ type: 'berry', x: wx, y: wy, r: 14, hp: 2, maxHp: 2, shake: 0, respawn: 0 });
+        if (r < 0.085) props.push({ type: 'oak', x: wx, y: wy, r: 19, hp: 3, maxHp: 3, shake: 0, respawn: 0 });
+        else if (r < 0.13) props.push({ type: 'berry', x: wx, y: wy, r: 14, hp: 2, maxHp: 2, shake: 0, respawn: 0 });
+        else if (r < 0.18) props.push({ type: 'glow_shroom', x: wx, y: wy, r: 14, hp: 3, maxHp: 3, respawn: 0 });
+        else if (r < 0.215) props.push({ type: 'toxic_bulb', x: wx, y: wy, r: 12, hp: 2, maxHp: 2, respawn: 0 });
+        else if (r < 0.232) props.push({ type: 'willow_stump', x: wx, y: wy, r: 18, hp: 999, maxHp: 999, respawn: 0 });
       } else if (t === T_ASTRAL) {
-        if (r < 0.09) props.push({ type: 'ore', x: wx, y: wy, r: 18, hp: 4, maxHp: 4, shake: 0, respawn: 0 });
-        else if (r < 0.13) props.push({ type: 'ruin', x: wx, y: wy, r: 22, hp: 999, maxHp: 999, shake: 0, respawn: 0 });
+        if (r < 0.08) props.push({ type: 'ore', x: wx, y: wy, r: 18, hp: 4, maxHp: 4, shake: 0, respawn: 0 });
+        else if (r < 0.115) props.push({ type: 'ruin', x: wx, y: wy, r: 22, hp: 999, maxHp: 999, shake: 0, respawn: 0 });
+        else if (r < 0.165) props.push({ type: 'star_flower', x: wx, y: wy, r: 0, hp: 99, maxHp: 99, respawn: 0 });
+        else if (r < 0.19) props.push({ type: 'prism_cluster', x: wx, y: wy, r: 15, hp: 4, maxHp: 4, respawn: 0 });
       } else if (t === T_WHITE_SAND) {
-        if (r < 0.09) props.push({ type: 'palm', x: wx, y: wy, r: 18, hp: 4, maxHp: 4, shake: 0, respawn: 0 });
-        else if (r < 0.115) props.push({ type: 'bali_umbrella', x: wx, y: wy, r: 14, hp: 999, maxHp: 999, col: rng() < 0.5 ? '#ef4444' : '#facc15', respawn: 0 });
+        if (r < 0.085) props.push({ type: 'palm', x: wx, y: wy, r: 18, hp: 4, maxHp: 4, shake: 0, respawn: 0 });
+        else if (r < 0.11) props.push({ type: 'bali_umbrella', x: wx, y: wy, r: 14, hp: 999, maxHp: 999, col: rng() < 0.5 ? '#ef4444' : '#facc15', respawn: 0 });
+        else if (r < 0.135) props.push({ type: 'driftwood', x: wx, y: wy, r: 12, hp: 3, maxHp: 3, respawn: 0 });
+        else if (r < 0.16) props.push({ type: 'agave', x: wx, y: wy, r: 11, hp: 2, maxHp: 2, respawn: 0 });
       } else if (t === T_TROPICAL) {
-        if (r < 0.09) props.push({ type: 'palm', x: wx, y: wy, r: 18, hp: 4, maxHp: 4, shake: 0, respawn: 0 });
-        else if (r < 0.135) props.push({ type: 'frangipani', x: wx, y: wy, r: 16, hp: 3, maxHp: 3, shake: 0, respawn: 0 });
-        else if (r < 0.15) props.push({ type: 'bali_lamp', x: wx, y: wy, r: 10, hp: 999, maxHp: 999, shake: 0, respawn: 0 });
-        else if (r < 0.175) props.push({ type: 'flower', x: wx, y: wy, r: 0, hp: 99, maxHp: 99, col: rng() < 0.5 ? '#fef08a' : '#fb7185', respawn: 0 });
+        if (r < 0.075) props.push({ type: 'palm', x: wx, y: wy, r: 18, hp: 4, maxHp: 4, shake: 0, respawn: 0 });
+        else if (r < 0.115) props.push({ type: 'frangipani', x: wx, y: wy, r: 16, hp: 3, maxHp: 3, shake: 0, respawn: 0 });
+        else if (r < 0.15) props.push({ type: 'banana_tree', x: wx, y: wy, r: 14, hp: 3, maxHp: 3, shake: 0, respawn: 0 });
+        else if (r < 0.185) props.push({ type: 'bamboo_cluster', x: wx, y: wy, r: 15, hp: 3, maxHp: 3, shake: 0, respawn: 0 });
+        else if (r < 0.205) props.push({ type: 'canang_shrine', x: wx, y: wy, r: 15, hp: 999, maxHp: 999, respawn: 0 });
+        else if (r < 0.22) props.push({ type: 'bali_lamp', x: wx, y: wy, r: 10, hp: 999, maxHp: 999, shake: 0, respawn: 0 });
+        else if (r < 0.255) props.push({ type: 'flower', x: wx, y: wy, r: 0, hp: 99, maxHp: 99, col: rng() < 0.5 ? '#fef08a' : '#fb7185', respawn: 0 });
       } else if (t === T_RICE) {
-        if (r < 0.04) props.push({ type: 'bali_umbrella', x: wx, y: wy, r: 14, hp: 999, maxHp: 999, col: '#facc15', respawn: 0 });
+        if (r < 0.035) props.push({ type: 'bali_umbrella', x: wx, y: wy, r: 14, hp: 999, maxHp: 999, col: '#facc15', respawn: 0 });
+        else if (r < 0.055) props.push({ type: 'canang_shrine', x: wx, y: wy, r: 15, hp: 999, maxHp: 999, respawn: 0 });
       } else if (t === T_SAKURA) {
-        if (r < 0.12) props.push({ type: 'sakura_tree', x: wx, y: wy, r: 20, hp: 4, maxHp: 4, shake: 0, respawn: 0 });
-        else if (r < 0.145) props.push({ type: 'toro_lamp', x: wx, y: wy, r: 12, hp: 999, maxHp: 999, shake: 0, respawn: 0 });
-        else if (r < 0.18) props.push({ type: 'flower', x: wx, y: wy, r: 0, hp: 99, maxHp: 99, col: '#f9a8d4', respawn: 0 });
+        if (r < 0.11) props.push({ type: 'sakura_tree', x: wx, y: wy, r: 20, hp: 4, maxHp: 4, shake: 0, respawn: 0 });
+        else if (r < 0.135) props.push({ type: 'toro_lamp', x: wx, y: wy, r: 12, hp: 999, maxHp: 999, shake: 0, respawn: 0 });
+        else if (r < 0.165) props.push({ type: 'bamboo_cluster', x: wx, y: wy, r: 15, hp: 3, maxHp: 3, respawn: 0 });
+        else if (r < 0.19) props.push({ type: 'zen_rock', x: wx, y: wy, r: 16, hp: 999, maxHp: 999, respawn: 0 });
+        else if (r < 0.22) props.push({ type: 'pink_bush', x: wx, y: wy, r: 14, hp: 2, maxHp: 2, respawn: 0 });
+        else if (r < 0.255) props.push({ type: 'flower', x: wx, y: wy, r: 0, hp: 99, maxHp: 99, col: '#f9a8d4', respawn: 0 });
       } else if (t === T_CRYSTAL) {
-        if (r < 0.085) props.push({ type: 'crystal_spire', x: wx, y: wy, r: 20, hp: 5, maxHp: 5, shake: 0, respawn: 0 });
-        else if (r < 0.115) props.push({ type: 'rune_stone', x: wx, y: wy, r: 18, hp: 999, maxHp: 999, shake: 0, respawn: 0 });
+        if (r < 0.075) props.push({ type: 'crystal_spire', x: wx, y: wy, r: 20, hp: 5, maxHp: 5, shake: 0, respawn: 0 });
+        else if (r < 0.10) props.push({ type: 'rune_stone', x: wx, y: wy, r: 18, hp: 999, maxHp: 999, shake: 0, respawn: 0 });
+        else if (r < 0.135) props.push({ type: 'prism_cluster', x: wx, y: wy, r: 16, hp: 4, maxHp: 4, respawn: 0 });
+        else if (r < 0.175) props.push({ type: 'crystal_flower', x: wx, y: wy, r: 0, hp: 99, maxHp: 99, respawn: 0 });
       } else if (t === T_UNDERSEA) {
-        if (r < 0.075) props.push({ type: 'coral_tree', x: wx, y: wy, r: 16, hp: 999, maxHp: 999, col: rng() < 0.5 ? '#fb7185' : '#2dd4bf', respawn: 0 });
-        else if (r < 0.105) props.push({ type: 'sea_pillar', x: wx, y: wy, r: 18, hp: 999, maxHp: 999, respawn: 0 });
+        if (r < 0.065) props.push({ type: 'coral_tree', x: wx, y: wy, r: 16, hp: 999, maxHp: 999, col: rng() < 0.5 ? '#fb7185' : '#2dd4bf', respawn: 0 });
+        else if (r < 0.09) props.push({ type: 'sea_pillar', x: wx, y: wy, r: 18, hp: 999, maxHp: 999, respawn: 0 });
+        else if (r < 0.145) props.push({ type: 'sea_kelp', x: wx, y: wy, r: 0, hp: 99, maxHp: 99, respawn: 0 });
+        else if (r < 0.175) props.push({ type: 'giant_clam', x: wx, y: wy, r: 18, hp: 999, maxHp: 999, respawn: 0 });
+        else if (r < 0.215) props.push({ type: 'anemone', x: wx, y: wy, r: 0, hp: 99, maxHp: 99, respawn: 0 });
       } else if (t === T_GALAXY) {
-        if (r < 0.06) props.push({ type: 'mini_planet', x: wx, y: wy, r: 16, hp: 999, maxHp: 999, col: ['#38bdf8','#c084fc','#fde047'][Math.floor(rng()*3)], respawn: 0 });
-        else if (r < 0.09) props.push({ type: 'rune_stone', x: wx, y: wy, r: 18, hp: 999, maxHp: 999, respawn: 0 });
+        if (r < 0.05) props.push({ type: 'mini_planet', x: wx, y: wy, r: 16, hp: 999, maxHp: 999, col: ['#38bdf8','#c084fc','#fde047'][Math.floor(rng()*3)], respawn: 0 });
+        else if (r < 0.075) props.push({ type: 'rune_stone', x: wx, y: wy, r: 18, hp: 999, maxHp: 999, respawn: 0 });
+        else if (r < 0.12) props.push({ type: 'star_crystal', x: wx, y: wy, r: 16, hp: 999, maxHp: 999, respawn: 0 });
+        else if (r < 0.16) props.push({ type: 'star_flower', x: wx, y: wy, r: 0, hp: 99, maxHp: 99, respawn: 0 });
       } else if (t === T_DRAGON_FLOOR) {
-        if (r < 0.065) props.push({ type: 'dragon_brazier', x: wx, y: wy, r: 14, hp: 999, maxHp: 999, respawn: 0 });
-        else if (r < 0.095) props.push({ type: 'dragon_pillar', x: wx, y: wy, r: 20, hp: 999, maxHp: 999, respawn: 0 });
+        if (r < 0.055) props.push({ type: 'dragon_brazier', x: wx, y: wy, r: 14, hp: 999, maxHp: 999, respawn: 0 });
+        else if (r < 0.08) props.push({ type: 'dragon_pillar', x: wx, y: wy, r: 20, hp: 999, maxHp: 999, respawn: 0 });
+        else if (r < 0.105) props.push({ type: 'dragon_banner', x: wx, y: wy, r: 11, hp: 999, maxHp: 999, respawn: 0 });
+        else if (r < 0.13) props.push({ type: 'jade_urn', x: wx, y: wy, r: 16, hp: 999, maxHp: 999, respawn: 0 });
+        else if (r < 0.17) props.push({ type: 'ember_fern', x: wx, y: wy, r: 0, hp: 99, maxHp: 99, respawn: 0 });
       }
     }
 
@@ -1045,6 +1088,37 @@ export function generateWorldData() {
     addLandmark('sea_pillar', 306, 148, 20);
     addLandmark('mini_planet', 146, 286, 18, { col: '#e879f9' });
     addLandmark('mini_planet', 166, 286, 18, { col: '#38bdf8' });
+
+    // === NEW BIOME-THEMED HANDCRAFTED LANDMARKS (v6) ===
+    // Cozy Village Market Stalls
+    addLandmark('market_stall', 76, 85, 28, { col: '#dc2626' });
+    addLandmark('market_stall', 85, 85, 28, { col: '#0284c7' });
+    // Balinese Ceremonial Penjor poles lining Pura Agung road & Beach Jukung Boats
+    addLandmark('penjor', 180, 81, 14); addLandmark('penjor', 180, 87, 14);
+    addLandmark('penjor', 190, 81, 14); addLandmark('penjor', 202, 81, 14);
+    addLandmark('penjor', 194, 92, 14); addLandmark('penjor', 198, 92, 14);
+    addLandmark('wooden_boat', 218, 108, 30);
+    addLandmark('wooden_boat', 221, 90, 30);
+    addLandmark('wooden_boat', 216, 118, 30);
+    // Sakura Garden Tea Benches
+    addLandmark('tea_bench', 72, 192, 22);
+    addLandmark('tea_bench', 88, 192, 22);
+    addLandmark('tea_bench', 76, 174, 22);
+    // Desert Sandstone Obelisks
+    addLandmark('obelisk_mini', 110, 116, 22);
+    addLandmark('obelisk_mini', 124, 128, 22);
+    addLandmark('obelisk_mini', 136, 114, 22);
+    // Tundra Cheerful Snowmen
+    addLandmark('snowman', 26, 40, 18);
+    addLandmark('snowman', 18, 52, 18);
+    addLandmark('snowman', 30, 26, 18);
+    // Astral Levitating Monoliths & Galaxy Cosmic Rings
+    addLandmark('astral_monolith', 126, 126, 22);
+    addLandmark('astral_monolith', 138, 138, 22);
+    addLandmark('astral_monolith', 142, 124, 22);
+    addLandmark('cosmic_ring', 92, 270, 26);
+    addLandmark('cosmic_ring', 132, 282, 26);
+    addLandmark('cosmic_ring', 70, 284, 26);
   }
 
   generateWorld();

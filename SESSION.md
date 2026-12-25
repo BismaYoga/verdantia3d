@@ -5,8 +5,24 @@
 > **3D Reference Gallery:** `https://bisma1821.tail5d542c.ts.net/game3d/refs/`  
 > **Directory:** `/root/verdantia-3d/` *(100% terpisah dari `/root/openworld-game/` / `/game`)*  
 > **Port:** `127.0.0.1:8094` (`verdantia-3d.service`)  
-> **PWA Cache:** `verdantia3d-pwa-v5`  
+> **PWA Cache:** `verdantia3d-pwa-v6`  
 > **Last Updated:** `2026-12-25` (UTC)
+
+## Pembaruan v6 (`2026-12-25`, `fd431ff1-efda-406b-b5ac-584cbe4b3688`)
+1. **Sinkronisasi Musuh & Boss Multiplayer Co-op (`server.js`, `engine-3d.js`):**
+   - `server.js` kini memuat `game-data.js` secara langsung dan menjalankan simulasi musuh liar + boss altar + `Penjaga Kuno` secara **server-authoritative per room** (`room.enemies`, tick `6.25 Hz`, AOI culling per pemain radius `2400px`).
+   - Semua pemain di room yang sama melihat **musuh & boss yang 100% sama** (posisi, arah, HP real-time, summon altar boss, serta floating damage rekan tim).
+   - Semua pemain yang ikut menyerang (`attackers`) mendapat **reward co-op bersama** (XP, koin, loot, & unlock jurus/mount boss).
+   - Perbaikan sinkronisasi `build_place` (`structure: st`) & listener `structure_placed`/`structure_removed`.
+2. **35+ Aset Tumbuhan, Benda & Landmark 3D Baru Sesuai Tiap Bioma (`models-3d.js`, `game-data.js`, `engine-3d.js`):**
+   - **Desa & Padang:** `market_stall` (kios pasar berkanopi), `hay_bale`, `wild_bush`, `sunflower`.
+   - **Hutan & Danau:** `fallen_log` (batang tumbang berjamur), `red_mushroom`, `tree_stump`, `fern_bush`, `cattail` (ilalang danau), `lotus_flower` (teratai), `driftwood`.
+   - **Gurun & Vulkanik:** `obelisk_mini`, `agave`, `sand_pot` (guci tanah liat), `dead_bush`, `obsidian_spike`, `magma_vent`, `charred_tree`.
+   - **Tundra, Rawa & Astral:** `snowman`, `ice_crystal`, `frozen_bush`, `glow_shroom`, `toxic_bulb`, `willow_stump`, `astral_monolith`, `star_flower`.
+   - **Pulau Bali & Sakura:** `penjor` (penjor Bali melengkung), `wooden_boat` (perahu jukung pantai), `bamboo_cluster`, `banana_tree`, `canang_shrine` (pelinggih canang), `tea_bench` (bangku taman sakura + payung), `zen_rock`, `pink_bush`.
+   - **Kristal, Bawah Laut, Galaksi & Istana Naga:** `prism_cluster`, `crystal_flower`, `sea_kelp`, `giant_clam` (kerang mutiara bercahaya), `anemone`, `star_crystal`, `cosmic_ring`, `dragon_banner`, `jade_urn`, `ember_fern`.
+   - Semua tumbuhan/benda berulang memakai `InstancedMesh` (tetap smooth 60 FPS) dan objek padat otomatis terdaftar ke Spatial Hash Collision Grid.
+   - Cache PWA dinaikkan ke **`verdantia3d-pwa-v6`**.
 
 ## Pembaruan v5 (`2026-12-25`, `fd431ff1-efda-406b-b5ac-584cbe4b3688`)
 1. **Perbaikan Tembus Terrain (Continuous Watertight Heightfield & Camera Anti-Clip):**

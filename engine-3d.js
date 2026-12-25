@@ -479,12 +479,13 @@ export function startVerdantia3D(ui) {
       }
     }
 
+    const NO_SHADOW_TYPES = new Set(['flower', 'sunflower', 'lotus_flower', 'star_flower', 'crystal_flower', 'anemone', 'ember_fern', 'cattail', 'red_mushroom', 'fern_bush', 'dead_bush', 'sea_kelp']);
     for (const [type, arr] of byType) {
       const parts = instDefs[type];
       const count = arr.length;
       for (const part of parts) {
         const im = new THREE.InstancedMesh(part.geo, part.mat, count);
-        im.castShadow = gfx.shadows && type !== 'flower';
+        im.castShadow = gfx.shadows && !NO_SHADOW_TYPES.has(type);
         im.receiveShadow = true;
         for (let i = 0; i < count; i++) {
           const p = arr[i];
@@ -644,6 +645,15 @@ export function startVerdantia3D(ui) {
     bali_umbrella: 10, bali_lamp: 13, toro_lamp: 13,
     ruin: 20, rune_stone: 20, sea_pillar: 20,
     mini_planet: 18, dragon_pillar: 18, dragon_brazier: 17,
+    // New v6 biome props & landmarks
+    hay_bale: 16, wild_bush: 15, fallen_log: 18, tree_stump: 13, driftwood: 13,
+    agave: 12, sand_pot: 12, obsidian_spike: 16, magma_vent: 19, charred_tree: 14,
+    ice_crystal: 16, frozen_bush: 14, glow_shroom: 14, toxic_bulb: 12,
+    bamboo_cluster: 15, banana_tree: 14, canang_shrine: 15,
+    zen_rock: 16, pink_bush: 14, prism_cluster: 16, giant_clam: 18,
+    star_crystal: 16, dragon_banner: 11, jade_urn: 16,
+    market_stall: 32, penjor: 12, wooden_boat: 30, snowman: 18,
+    astral_monolith: 22, obelisk_mini: 22, cosmic_ring: 24, willow_stump: 18, tea_bench: 22,
   };
   const GATE_PILLARS = {
     candi_bentar: { off: 1.62 / UNIT_SCALE, r: 18 },
@@ -945,25 +955,63 @@ export function startVerdantia3D(ui) {
   }
 
   /* =========================================================
-     ENEMIES, ALLIES & 3D FX POOL
+     ENEMIES, ALLIES & 3D FX POOL (Server-Synced Co-op + Offline Fallback)
      ========================================================= */
   const enemies = [], allies = [], fxList = [], projectiles = [];
+  const enemiesById = new Map();
   let nextEid = 1;
 
-  function spawnEnemy(type, x, y, level, altarId = null) {
+  function spawnEnemy(type, x, y, level, altarId = null, netSpec = null) {
     const spec = ENEMY_TYPES[type] || ENEMY_TYPES.slime;
     const mult = spec.isBoss ? 1 : (1 + (level - 1) * 0.22);
-    const maxHp = Math.round(spec.hp * mult);
+    const maxHp = netSpec ? netSpec.maxHp : Math.round(spec.hp * mult);
+    const hp = netSpec ? netSpec.hp : maxHp;
     const dmg = Math.round(spec.dmg * (spec.isBoss ? 1 : (1 + (level - 1) * 0.12)));
     const visual = createEnemyModel(type, spec);
-    const e = { id: nextEid++, type, spec, level, x, y, hp: maxHp, maxHp, dmg, spd: spec.spd || 80, atkCd: randRange(0.4, 1.0), slowTimer: 0, altarId, visual, yaw: 0, phase: Math.random() * Math.PI * 2 };
+    const id = netSpec ? netSpec.id : ('loc_' + (nextEid++));
+    const e = {
+      id, net: !!netSpec, type, spec, level, x, y, targetX: x, targetY: y, targetYaw: netSpec?.yaw || 0,
+      hp, maxHp, dmg, spd: spec.spd || 80, atkCd: randRange(0.4, 1.0), slowTimer: 0,
+      altarId, visual, yaw: netSpec?.yaw || 0, phase: Math.random() * Math.PI * 2,
+    };
     if (!spec.isBoss) resolveCollisions(e, Math.min(24, (spec.r || 18) * 0.75), true);
     visual.group.position.set(toX3(e.x), getSurfaceY(e.x, e.y), toZ3(e.y));
     entityGroup.add(visual.group);
     enemies.push(e);
+    enemiesById.set(id, e);
     return e;
   }
-  function removeEnemy(e) { entityGroup.remove(e.visual.group); const i = enemies.indexOf(e); if (i >= 0) enemies.splice(i, 1); }
+  function removeEnemy(e) {
+    entityGroup.remove(e.visual.group);
+    enemiesById.delete(e.id);
+    const i = enemies.indexOf(e);
+    if (i >= 0) enemies.splice(i, 1);
+  }
+  function upsertNetEnemy(se) {
+    if (!se || !se.id) return null;
+    let e = enemiesById.get(se.id);
+    if (!e) {
+      e = spawnEnemy(se.type, se.x, se.y, se.lvl || 1, se.altarId || null, se);
+    } else {
+      e.targetX = se.x; e.targetY = se.y;
+      if (Number.isFinite(se.yaw)) e.targetYaw = se.yaw;
+      if (Number.isFinite(se.hp)) e.hp = se.hp;
+      if (Number.isFinite(se.maxHp)) e.maxHp = se.maxHp;
+    }
+    return e;
+  }
+  function syncRoomEnemies(list) {
+    if (!Array.isArray(list)) return;
+    const activeIds = new Set();
+    for (const se of list) {
+      if (!se || !se.id) continue;
+      activeIds.add(se.id);
+      upsertNetEnemy(se);
+    }
+    for (const e of [...enemies]) {
+      if (!activeIds.has(e.id)) removeEnemy(e);
+    }
+  }
 
   function spawnEnemiesAroundPlayer() {
     if (enemies.filter(e => !e.spec.isBoss).length >= 26) return;
@@ -1022,39 +1070,55 @@ export function startVerdantia3D(ui) {
     }
   }
 
-  function damageEnemy(e, rawDmg, isCrit = false, source = 'player') {
+  function damageEnemy(e, rawDmg, isCrit = false, source = 'player', opts = null) {
     const dmg = Math.max(1, Math.round(rawDmg));
-    e.hp -= dmg;
     spawnFloatText(e.x, e.y, `${isCrit ? '⚡' : ''}${dmg}`, isCrit ? '#fde047' : '#ffffff');
-    if (e.spec.isBoss && wsReady()) {
-      wsSend({ type: e.altarId ? 'altar_boss_hit' : 'boss_hit', altarId: e.altarId, dmg, hp: Math.max(0, e.hp), maxHp: e.maxHp, bossType: e.type });
+    if (e.net && wsReady()) {
+      // Optimistic HP display + authoritative server hit
+      e.hp = Math.max(0, e.hp - dmg);
+      wsSend({
+        type: 'enemy_hit',
+        id: e.id,
+        dmg,
+        isCrit: !!isCrit,
+        slow: !!(opts && opts.slow),
+        kbX: opts && Number.isFinite(opts.kbX) ? Math.round(opts.kbX) : undefined,
+        kbY: opts && Number.isFinite(opts.kbY) ? Math.round(opts.kbY) : undefined,
+      });
+      return;
     }
+    e.hp -= dmg;
     if (e.hp <= 0) handleEnemyDeath(e, source);
   }
 
-  function handleEnemyDeath(e, source) {
-    spawnFxBurst(e.x, e.y, e.spec.accent || '#fde047', e.spec.isBoss ? 14 : 6);
-    gs.xp += e.spec.xp || 20; gs.coins += e.spec.coins || 10;
-    if (e.type.includes('golem') || e.type.includes('crab')) gs.ore += 2;
-    if (e.type.includes('treant') || e.type.includes('boar')) gs.wood += 2;
+  function grantEnemyKillRewards(type, spec, x, y, altarId, participated = true, killerName = null) {
+    spawnFxBurst(x, y, spec.accent || '#fde047', spec.isBoss ? 14 : 6);
+    if (altarId) { const al = world.bossAltars.find(a => a.id === altarId); if (al) al.cd = 6; }
+    if (!participated) return;
 
-    const sigW = ENEMY_WEAPON_DROP[e.type];
+    gs.xp += spec.xp || 20; gs.coins += spec.coins || 10;
+    if (type.includes('golem') || type.includes('crab')) gs.ore += 2;
+    if (type.includes('treant') || type.includes('boar')) gs.wood += 2;
+
+    const sigW = ENEMY_WEAPON_DROP[type];
     if (sigW && ITEMS[sigW]) {
       if (!gs.bag[sigW] || Math.random() < 0.35) { gs.bag[sigW] = (gs.bag[sigW] || 0) + 1; ui.toast(`🎁 Drop: ${ITEMS[sigW].icon} ${ITEMS[sigW].name}!`); }
     } else {
       const luck = ((gs.upgrades?.luck || 1) - 1) * 0.04;
-      const gId = rollGearLoot(e.type, luck);
+      const gId = rollGearLoot(type, luck);
       if (gId && ITEMS[gId]) { gs.bag[gId] = (gs.bag[gId] || 0) + 1; ui.toast(`🎒 Loot: ${ITEMS[gId].icon} ${ITEMS[gId].name}`); }
-      const pId = rollPartLoot(e.type, luck);
+      const pId = rollPartLoot(type, luck);
       if (pId && PARTS[pId]) gs.parts[pId] = (gs.parts[pId] || 0) + 1;
     }
 
-    if (e.spec.isBoss && source === 'player') {
-      if (e.type === 'boss') gs.bossDefeated = true;
-      const sk = BOSS_SKILL_BY_TYPE[e.type] || e.spec.dropSkill;
+    if (spec.isBoss) {
+      if (type === 'boss') gs.bossDefeated = true;
+      const sk = BOSS_SKILL_BY_TYPE[type] || spec.dropSkill;
       if (sk && SPELLS[sk] && !gs.unlockedSpells.includes(sk)) { gs.unlockedSpells.push(sk); ui.toast(`👑 Jurus Boss: ${SPELLS[sk].icon} ${SPELLS[sk].name}!`); }
-      if (e.spec.mountDrop && MOUNTS[e.spec.mountDrop] && !gs.unlockedMounts.includes(e.spec.mountDrop)) {
-        gs.unlockedMounts.push(e.spec.mountDrop); ui.toast(`🎉 Mount Baru: ${MOUNTS[e.spec.mountDrop].icon} ${MOUNTS[e.spec.mountDrop].name}!`);
+      if (spec.mountDrop && MOUNTS[spec.mountDrop] && !gs.unlockedMounts.includes(spec.mountDrop)) {
+        gs.unlockedMounts.push(spec.mountDrop); ui.toast(`🎉 Mount Baru: ${MOUNTS[spec.mountDrop].icon} ${MOUNTS[spec.mountDrop].name}!`);
+      } else if (killerName) {
+        ui.toast(`🏆 ${spec.label} dikalahkan! (${killerName})`);
       }
       audio.sfxTone(523, 0.25, 'triangle', 0.2, 1046);
     }
@@ -1065,9 +1129,12 @@ export function startVerdantia3D(ui) {
       ui.toast(`⬆️ NAIK LEVEL ${gs.level}!`); spawnFxPillar(player.x, player.y, 2.2, '#fde047', 0.8);
       audio.sfxTone(440, 0.25, 'sine', 0.18, 880); needed = calcStats().xpNeed;
     }
-    if (e.altarId) { const al = world.bossAltars.find(a => a.id === e.altarId); if (al) al.cd = 6; }
-    removeEnemy(e);
     saveProgress();
+  }
+
+  function handleEnemyDeath(e, source) {
+    grantEnemyKillRewards(e.type, e.spec, e.x, e.y, e.altarId, source === 'player', null);
+    removeEnemy(e);
   }
 
   /* =========================================================
@@ -1094,10 +1161,12 @@ export function startVerdantia3D(ui) {
       if (dist(player.x, player.y, e.x, e.y) <= st.range + (e.spec.r || 20)) {
         const isCrit = Math.random() < st.crit;
         const dmg = st.atk * (isCrit ? 1.85 : 1) * randRange(0.92, 1.08);
-        damageEnemy(e, dmg, isCrit, 'player');
+        const ang = Math.atan2(e.x - player.x, e.y - player.y);
+        const kb = !e.spec.isBoss ? { kbX: Math.sin(ang) * 24, kbY: Math.cos(ang) * 24 } : null;
+        damageEnemy(e, dmg, isCrit, 'player', kb);
         hitAny = true;
         if (st.lifesteal > 0) player.hp = Math.min(st.maxHp, player.hp + Math.round(dmg * st.lifesteal));
-        if (!e.spec.isBoss) { const ang = Math.atan2(e.x - player.x, e.y - player.y); moveWithCollisions(e, Math.sin(ang) * 24, Math.cos(ang) * 24, Math.min(24, (e.spec.r || 18) * 0.75), true); }
+        if (!e.spec.isBoss && !e.net) moveWithCollisions(e, Math.sin(ang) * 24, Math.cos(ang) * 24, Math.min(24, (e.spec.r || 18) * 0.75), true);
       }
     }
     if (hitAny) camShake = Math.max(camShake, 0.16);
@@ -1164,8 +1233,9 @@ export function startVerdantia3D(ui) {
       spawnFxBurst(cx, cy, sp.color, 10);
       for (const e of [...enemies]) {
         if (dist(cx, cy, e.x, e.y) <= rPx + (e.spec.r || 20)) {
-          damageEnemy(e, dmgBase * 1.12, Math.random() < st.crit, 'player');
-          if (sp.id === 'ice' || sp.id === 'poison_pool' || sp.id === 'chrono_freeze') e.slowTimer = 3.0;
+          const isSlow = sp.id === 'ice' || sp.id === 'poison_pool' || sp.id === 'chrono_freeze';
+          damageEnemy(e, dmgBase * 1.12, Math.random() < st.crit, 'player', isSlow ? { slow: true } : null);
+          if (isSlow) e.slowTimer = 3.0;
         }
       }
       camShake = 0.26; return;
@@ -1205,16 +1275,19 @@ export function startVerdantia3D(ui) {
       gs.shrines[sv.data.id] = true; spawnFxPillar(sv.data.x, sv.data.y, 2.8, sv.data.color, 1.0);
       ui.toast(`⛩️ ${sv.data.name} Aktif! (${gs.shrines.filter(Boolean).length}/4)`);
       if (wsReady()) wsSend({ type: 'shrine', id: sv.data.id });
-      if (gs.shrines.filter(Boolean).length === 4 && !gs.bossDefeated) { spawnEnemy('boss', world.BOSS_ARENA.cx, world.BOSS_ARENA.cy, 25); ui.toast('🔥 PENJAGA KUNO Lv.25 bangkit!'); }
+      else if (gs.shrines.filter(Boolean).length === 4 && !gs.bossDefeated) { spawnEnemy('boss', world.BOSS_ARENA.cx, world.BOSS_ARENA.cy, 25); ui.toast('🔥 PENJAGA KUNO Lv.25 bangkit!'); }
       saveProgress(); return;
     }
     for (const av of altarVisuals) if (dist(player.x, player.y, av.data.x, av.data.y) < 195) {
       if (av.data.cd > 0) { ui.toast(`⏳ Cooldown altar ${Math.ceil(av.data.cd)}d`); return; }
       if (enemies.find(e => e.altarId === av.data.id)) { ui.toast('Boss ini sudah aktif!'); return; }
-      spawnEnemy(av.data.bossType, av.data.x, av.data.y, av.data.level, av.data.id);
-      spawnFxPillar(av.data.x, av.data.y, 3.6, av.data.color, 1.2);
-      ui.toast(`💀 ${av.data.name} (Lv.${av.data.level}) Disummon!`);
-      if (wsReady()) wsSend({ type: 'altar_summon', altarId: av.data.id, bossType: av.data.bossType, level: av.data.level, x: av.data.x, y: av.data.y });
+      if (wsReady()) {
+        wsSend({ type: 'altar_summon', altarId: av.data.id, bossType: av.data.bossType, level: av.data.level, x: av.data.x, y: av.data.y });
+      } else {
+        spawnEnemy(av.data.bossType, av.data.x, av.data.y, av.data.level, av.data.id);
+        spawnFxPillar(av.data.x, av.data.y, 3.6, av.data.color, 1.2);
+        ui.toast(`💀 ${av.data.name} (Lv.${av.data.level}) Disummon!`);
+      }
       return;
     }
   }
@@ -1243,7 +1316,7 @@ export function startVerdantia3D(ui) {
     addStructureLocal(st);
     resolveCollisions(player, PLAYER_R, false);
     gs.structures = gs.structures || []; gs.structures.push(st);
-    if (wsReady()) wsSend({ type: 'build_place', struct: st });
+    if (wsReady()) wsSend({ type: 'build_place', structure: st });
     spawnFxBurst(gx, gy, '#fde047', 6);
     saveProgress();
   }
@@ -1271,10 +1344,40 @@ export function startVerdantia3D(ui) {
         if (m.count) onlineCount = m.count;
         if (m.type === 'welcome') {
           myId = m.id;
+          if (Array.isArray(m.shrines)) for (let i = 0; i < 4; i++) if (m.shrines[i]) gs.shrines[i] = true;
           if (Array.isArray(m.structures)) m.structures.forEach(addStructureLocal);
           if (Array.isArray(m.players)) syncNearbyPeers(m.players);
+          if (Array.isArray(m.enemies)) syncRoomEnemies(m.enemies);
         } else if (m.type === 'room_state' && Array.isArray(m.players)) {
           syncNearbyPeers(m.players);
+        } else if (m.type === 'room_enemies' && Array.isArray(m.enemies)) {
+          syncRoomEnemies(m.enemies);
+        } else if (m.type === 'enemy_spawn' && m.enemy) {
+          const e = upsertNetEnemy(m.enemy);
+          if (e && e.spec.isBoss) {
+            spawnFxPillar(e.x, e.y, 3.6, e.spec.accent || '#fde047', 1.2);
+            ui.toast(`💀 ${e.spec.label} (Lv.${e.level}) disummon${m.by ? ' oleh ' + m.by : ''}!`);
+          }
+        } else if (m.type === 'enemy_damaged' && m.id) {
+          const e = enemiesById.get(m.id);
+          if (e) {
+            e.hp = Math.max(0, m.hp);
+            if (m.byId !== myId) spawnFloatText(e.x, e.y, `${m.isCrit ? '⚡' : ''}${m.dmg}`, m.isCrit ? '#fde047' : '#93c5fd');
+          }
+        } else if (m.type === 'enemy_killed' && m.id) {
+          const e = enemiesById.get(m.id);
+          const spec = ENEMY_TYPES[m.enemyType] || (e ? e.spec : ENEMY_TYPES.slime);
+          const kx = Number.isFinite(m.x) ? m.x : (e ? e.x : player.x);
+          const ky = Number.isFinite(m.y) ? m.y : (e ? e.y : player.y);
+          if (e) removeEnemy(e);
+          const attackers = Array.isArray(m.attackers) ? m.attackers : [];
+          const participated = m.killerId === myId || attackers.includes(myId) || (!!m.isBoss && dist(player.x, player.y, kx, ky) < 950);
+          grantEnemyKillRewards(m.enemyType || 'slime', spec, kx, ky, m.altarId || null, participated, m.killerName || null);
+        } else if (m.type === 'world_sync' && Array.isArray(m.shrines)) {
+          for (let i = 0; i < 4; i++) if (m.shrines[i]) gs.shrines[i] = true;
+          if (m.event === 'shrine' && m.by) ui.toast(`⛩️ ${m.by} mengaktifkan Kuil!`);
+        } else if (m.type === 'toast' && m.message) {
+          ui.toast(m.message);
         } else if (m.type === 'map_peers' && Array.isArray(m.players)) {
           mapPeers = m.players.filter(p => p.id !== myId);
         } else if (m.type === 'peer_join' && m.player && m.player.id !== myId) {
@@ -1283,7 +1386,11 @@ export function startVerdantia3D(ui) {
           removePeer(m.id);
         } else if (m.type === 'build_place' && m.struct) {
           addStructureLocal(m.struct);
+        } else if (m.type === 'structure_placed' && m.structure) {
+          addStructureLocal(m.structure);
         } else if (m.type === 'build_remove' && m.id) {
+          removeStructureLocal(m.id);
+        } else if (m.type === 'structure_removed' && m.id) {
           removeStructureLocal(m.id);
         } else if (m.type === 'structures_bulk' && Array.isArray(m.structures)) {
           m.structures.forEach(addStructureLocal);
@@ -1645,21 +1752,38 @@ export function startVerdantia3D(ui) {
     for (const al of world.bossAltars) if (al.cd > 0) al.cd = Math.max(0, al.cd - dt);
 
     spawnTimer -= dt;
-    if (spawnTimer <= 0) { spawnTimer = 3.2; spawnEnemiesAroundPlayer(); }
+    if (spawnTimer <= 0) {
+      spawnTimer = 3.2;
+      if (!wsReady()) spawnEnemiesAroundPlayer(); // Online rooms use server-authoritative shared enemies!
+    }
 
     for (const e of [...enemies]) {
       if (e.slowTimer > 0) e.slowTimer -= dt;
       if (e.atkCd > 0) e.atkCd -= dt;
       const d = dist(e.x, e.y, player.x, player.y);
       e.visual.group.visible = d < gfx.cullDist;
-      if (!e.spec.isBoss && d > 1750) { removeEnemy(e); continue; }
-      const aggro = e.spec.isBoss ? 780 : 480, stopR = (e.spec.r || 20) + 46;
-      if (d < aggro && d > stopR) {
-        const ang = Math.atan2(player.x - e.x, player.y - e.y);
-        const spd = e.spd * (e.slowTimer > 0 ? 0.55 : 1);
-        const eRad = e.spec.isBoss ? Math.min(36, (e.spec.r || 36) * 0.75) : Math.min(22, (e.spec.r || 18) * 0.75);
-        moveWithCollisions(e, Math.sin(ang) * spd * dt, Math.cos(ang) * spd * dt, eRad, !e.spec.isBoss);
-        e.yaw = ang;
+      const stopR = (e.spec.r || 20) + 46;
+      const eRad = e.spec.isBoss ? Math.min(36, (e.spec.r || 36) * 0.75) : Math.min(22, (e.spec.r || 18) * 0.75);
+
+      if (e.net) {
+        // Smoothly follow authoritative server coordinates + keep clear of local 3D obstacles
+        const lf = Math.min(1, dt * 8.5);
+        e.x = lerp(e.x, e.targetX, lf);
+        e.y = lerp(e.y, e.targetY, lf);
+        if (!e.spec.isBoss) resolveCollisions(e, eRad, true);
+        let dyaw = e.targetYaw - e.yaw;
+        while (dyaw > Math.PI) dyaw -= Math.PI * 2;
+        while (dyaw < -Math.PI) dyaw += Math.PI * 2;
+        e.yaw += dyaw * Math.min(1, dt * 10);
+      } else {
+        if (!e.spec.isBoss && d > 1750) { removeEnemy(e); continue; }
+        const aggro = e.spec.isBoss ? 780 : 480;
+        if (d < aggro && d > stopR) {
+          const ang = Math.atan2(player.x - e.x, player.y - e.y);
+          const spd = e.spd * (e.slowTimer > 0 ? 0.55 : 1);
+          moveWithCollisions(e, Math.sin(ang) * spd * dt, Math.cos(ang) * spd * dt, eRad, !e.spec.isBoss);
+          e.yaw = ang;
+        }
       }
       if (d <= stopR + 18 && e.atkCd <= 0) {
         e.atkCd = e.spec.isBoss ? 1.15 : 1.3;
