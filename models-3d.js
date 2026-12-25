@@ -580,7 +580,28 @@ export function createHeroModel(cloakColor = '#059669', weaponSpec = null, shiel
   blob.position.y = 0.04;
   root.add(blob);
 
-  return { root, body, head, legL, legR, armL, armR, capePivot, weaponSlot, shieldSlot, mountSlot, shieldDome, torso };
+  // Evolving 3D Player Aura (dual counter-rotating energy rings, rising wisps & glowing aura veil!)
+  const auraGroup = new THREE.Group();
+  const auraMat = new THREE.MeshBasicMaterial({ color: cloakColor || '#38bdf8', transparent: true, opacity: 0.52, side: THREE.DoubleSide, depthWrite: false });
+  const auraVeilMat = new THREE.MeshBasicMaterial({ color: cloakColor || '#38bdf8', transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false });
+  const auraOuter = new THREE.Mesh(getGeo('h_au_out', () => new THREE.TorusGeometry(0.92, 0.036, 6, 22)), auraMat);
+  auraOuter.rotation.x = Math.PI / 2; auraOuter.position.y = 0.08;
+  const auraInner = new THREE.Mesh(getGeo('h_au_in', () => new THREE.TorusGeometry(0.64, 0.026, 6, 18)), auraMat);
+  auraInner.rotation.x = Math.PI / 2; auraInner.position.y = 0.14;
+  const auraVeil = new THREE.Mesh(getGeo('h_au_vl', () => new THREE.CylinderGeometry(0.68, 0.86, 1.85, 10, 1, true)), auraVeilMat);
+  auraVeil.position.y = 0.98;
+  auraGroup.add(auraOuter, auraInner, auraVeil);
+  const wispGeo = getGeo('h_au_wsp', () => new THREE.OctahedronGeometry(0.11, 0));
+  const auraWisps = [];
+  for (let i = 0; i < 4; i++) {
+    const wm = new THREE.Mesh(wispGeo, auraMat);
+    auraGroup.add(wm);
+    auraWisps.push(wm);
+  }
+  root.add(auraGroup);
+  const aura = { group: auraGroup, outer: auraOuter, inner: auraInner, veil: auraVeil, wisps: auraWisps, mat: auraMat, veilMat: auraVeilMat };
+
+  return { root, body, head, legL, legR, armL, armR, capePivot, weaponSlot, shieldSlot, mountSlot, shieldDome, torso, aura };
 }
 
 export function createNpcModel(npc) {

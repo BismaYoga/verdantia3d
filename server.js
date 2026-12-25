@@ -534,7 +534,7 @@ function handleMessage(client, text) {
       type: 'peer_action',
       id: client.id,
       kind,
-      spellId: typeof msg.spellId === 'string' ? msg.spellId.slice(0, 24) : undefined,
+      spellId: typeof msg.spellId === 'string' ? msg.spellId.slice(0, 36) : undefined,
       angle: Number.isFinite(msg.angle) ? Number(msg.angle.toFixed(2)) : client.angle,
       x: Number.isFinite(msg.x) ? Math.max(0, Math.min(WORLD_MAX, Math.round(msg.x))) : client.x,
       y: Number.isFinite(msg.y) ? Math.max(0, Math.min(WORLD_MAX, Math.round(msg.y))) : client.y,
@@ -1333,6 +1333,34 @@ const server = http.createServer(async (req, res) => {
   if (/^\/sfx\/[a-z0-9_]+\.(wav|ogg)$/.test(p)) {
     const ct = p.endsWith('.ogg') ? 'audio/ogg' : 'audio/wav';
     sendFile(res, path.join(DIR, p.slice(1)), ct, 'public, max-age=86400');
+    return;
+  }
+  if (/^\/bgm\/[a-z0-9_]+\.(mp3|ogg)$/.test(p)) {
+    const filePath = path.join(DIR, p.slice(1));
+    const ct = p.endsWith('.ogg') ? 'audio/ogg' : 'audio/mpeg';
+    fs.stat(filePath, (err, st) => {
+      if (err || !st.isFile()) { res.writeHead(404); res.end('Not Found'); return; }
+      const total = st.size;
+      const range = req.headers.range;
+      if (range) {
+        const m = /^bytes=(\d*)-(\d*)$/.exec(range);
+        const start = m && m[1] ? parseInt(m[1], 10) : 0;
+        const end = m && m[2] ? Math.min(total - 1, parseInt(m[2], 10)) : total - 1;
+        if (start >= total || start > end) { res.writeHead(416, { 'Content-Range': `bytes */${total}` }); res.end(); return; }
+        res.writeHead(206, {
+          'Content-Type': ct, 'Accept-Ranges': 'bytes',
+          'Content-Range': `bytes ${start}-${end}/${total}`,
+          'Content-Length': end - start + 1, 'Cache-Control': 'public, max-age=86400',
+        });
+        fs.createReadStream(filePath, { start, end }).pipe(res);
+      } else {
+        res.writeHead(200, {
+          'Content-Type': ct, 'Accept-Ranges': 'bytes',
+          'Content-Length': total, 'Cache-Control': 'public, max-age=86400',
+        });
+        fs.createReadStream(filePath).pipe(res);
+      }
+    });
     return;
   }
 

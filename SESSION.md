@@ -5,8 +5,16 @@
 > **3D Reference Gallery:** `https://bisma1821.tail5d542c.ts.net/game3d/refs/`  
 > **Directory:** `/root/verdantia-3d/` *(100% terpisah dari `/root/openworld-game/` / `/game`)*  
 > **Port:** `127.0.0.1:8094` (`verdantia-3d.service`)  
-> **PWA Cache:** `verdantia3d-pwa-v19`  
+> **PWA Cache:** `verdantia3d-pwa-v20`  
 > **Last Updated:** `2026-12-25` (UTC)
+
+## Pembaruan v20 (`2026-12-25`, `fd431ff1-efda-406b-b5ac-584cbe4b3688`)
+1. **Efek Aura 3D Berevolusi di Hero & Pemain Lain (`models-3d.js`, `engine-3d.js`):**
+   - Menambahkan **Aura 3D** pada Hero & setiap pemain lain berupa 2 cincin rune berputar berlawanan, 2–4 partikel energi melingkar naik (*aura wisps*), serta selubung cahaya vertikal (*aura veil*) yang warnanya berevolusi otomatis mengikuti **Level + Kelangkaan/Permata Senjata** dan menyala lebih besar + cepat saat merapal jurus.
+2. **Ganti BGM dengan 5 Musik Orkestra RPG Epik CC0 Nyata (`bgm/*.mp3`, `server.js`, `engine-3d.js`):**
+   - Menghapus synth chiptune lama dan mengunduh **5 lagu orkestra fantasi CC0 MP3** (`adventure.mp3`, `battle.mp3`, `boss.mp3`, `desert.mp3`, `night.mp3`) yang di-stream dengan dukungan `HTTP 206 Range` (lancar & loop mulus di Android, iOS Safari, & Desktop).
+3. **Animasi 3D Penuh untuk Semua 54 Jurus Pemain Lain (`engine-3d.js`, `server.js`):**
+   - Meningkatkan handler `peer_action` (`magic`) agar setiap jurus yang dikeluarkan pemain lain tampil persis dalam 3D: proyektil (`arcane`, `fireball`, `ice`, `crystal_barrage`, `crescent_moon`), laser/beam, petir langit & chain lightning, meteor jatuh & meledak (`visualOnly`), pusaran vortex & genangan racun, bayangan `shadow_step`, `holy_shield` dome, hingga seluruh 360° Ultimate Boss Skills + pose kedua tangan terangkat + audio spasial. Cache PWA: **`verdantia3d-pwa-v20`**.
 
 ## Pembaruan v19 (`2026-12-25`, `fd431ff1-efda-406b-b5ac-584cbe4b3688`)
 1. **Fix Error Startup `Cannot access 'ambGeo' before initialization` (`engine-3d.js`):** memindahkan deklarasi `ambGeo`, `ambPoints`, `loadedChunks`, `chunkQueue`, & `queuedKeys` ke atas `applyGfxPreset(gfxKey)` agar tidak lagi terkena TDZ saat membuka game.

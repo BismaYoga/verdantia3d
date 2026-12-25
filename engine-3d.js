@@ -72,10 +72,18 @@ const MAP_BIOME_LABELS = [
 
 const apiBase = () => (location.pathname.startsWith('/game3d') ? '/game3d/api' : '/api');
 const sfxBase = () => (location.pathname.startsWith('/game3d') ? '/game3d/sfx/' : '/sfx/');
+const bgmBase = () => (location.pathname.startsWith('/game3d') ? '/game3d/bgm/' : '/bgm/');
 
 /* =========================================================
-   REAL RECORDED CC0 AUDIO ENGINE + BGM SYNTHESIZER
+   REAL RECORDED CC0 AUDIO ENGINE + EPIC ORCHESTRAL MP3 BGM
    ========================================================= */
+const BGM_FILE_MAP = {
+  adventure: 'adventure.mp3',
+  battle:    'battle.mp3',
+  boss:      'boss.mp3',
+  desert:    'desert.mp3',
+  night:     'night.mp3',
+};
 const SFX_MANIFEST = {
   sword1:    ['sword1.wav'],
   sword2:    ['sword2.wav'],
@@ -105,34 +113,69 @@ const SFX_MANIFEST = {
 
 class AudioEngine {
   constructor() {
-    this.ctx = null; this.master = null; this.sfxGain = null;
-    this.timer = null; this.step = 0; this.track = 'adventure'; this.muted = false; this.nextTime = 0;
+    this.ctx = null; this.sfxGain = null;
+    this.track = 'adventure'; this.muted = false; this.unlocked = false;
     this.buffers = new Map();
     this.loading = new Set();
     this.lastPlayed = new Map();
     this.preloaded = false;
+    this.bgmAudios = new Map();
+    this.activeBgm = null;
+    this.bgmTargetVol = 0.34;
     this.canOgg = (() => {
       try { return !!document.createElement('audio').canPlayType('audio/ogg; codecs="vorbis"'); } catch (_) { return false; }
     })();
   }
+  resolveBgmKey(name) {
+    if (BGM_FILE_MAP[name]) return name;
+    if (!name) return 'adventure';
+    const s = String(name).toLowerCase();
+    if (s.includes('boss') || s.includes('dragon') || s.includes('omega') || s.includes('coloss')) return 'boss';
+    if (s.includes('battle') || s.includes('combat')) return 'battle';
+    if (s.includes('desert') || s.includes('volcan') || s.includes('sun')) return 'desert';
+    if (s.includes('night') || s.includes('void') || s.includes('astral') || s.includes('galaxy') || s.includes('shadow')) return 'night';
+    return 'adventure';
+  }
+  getOrCreateBgm(key) {
+    let a = this.bgmAudios.get(key);
+    if (!a) {
+      a = new Audio(bgmBase() + (BGM_FILE_MAP[key] || 'adventure.mp3'));
+      a.loop = true;
+      a.preload = 'auto';
+      a.volume = this.muted ? 0 : this.bgmTargetVol;
+      this.bgmAudios.set(key, a);
+    }
+    return a;
+  }
+  startActiveBgm() {
+    if (!this.unlocked || this.muted) return;
+    const key = this.resolveBgmKey(this.track);
+    const next = this.getOrCreateBgm(key);
+    if (this.activeBgm && this.activeBgm !== next) {
+      const prev = this.activeBgm;
+      try { prev.pause(); } catch (_) {}
+    }
+    this.activeBgm = next;
+    next.volume = this.muted ? 0 : this.bgmTargetVol;
+    if (next.paused) next.play().catch(() => {});
+  }
   unlock() {
+    this.unlocked = true;
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      this.ctx = new AC();
-      this.master = this.ctx.createGain();
-      this.master.gain.value = this.muted ? 0 : 0.14;
-      this.master.connect(this.ctx.destination);
-      this.sfxGain = this.ctx.createGain();
-      this.sfxGain.gain.value = this.muted ? 0 : 0.72;
-      this.sfxGain.connect(this.ctx.destination);
+      if (AC) {
+        this.ctx = new AC();
+        this.sfxGain = this.ctx.createGain();
+        this.sfxGain.gain.value = this.muted ? 0 : 0.72;
+        this.sfxGain.connect(this.ctx.destination);
+      }
     }
-    if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
-    if (!this.preloaded) {
+    if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+    if (!this.preloaded && this.ctx) {
       this.preloaded = true;
       for (const key of Object.keys(SFX_MANIFEST)) this.loadSfx(key);
     }
-    if (!this.timer) { this.nextTime = this.ctx.currentTime + 0.06; this.timer = setInterval(() => this.tick(), 65); }
+    this.startActiveBgm();
   }
   loadSfx(key) {
     if (!this.ctx || this.buffers.has(key) || this.loading.has(key)) return;
@@ -172,32 +215,23 @@ class AudioEngine {
   }
   setMuted(m) {
     this.muted = m;
-    if (this.master && this.ctx) this.master.gain.setTargetAtTime(m ? 0 : 0.14, this.ctx.currentTime, 0.05);
     if (this.sfxGain && this.ctx) this.sfxGain.gain.setTargetAtTime(m ? 0 : 0.72, this.ctx.currentTime, 0.05);
-  }
-  setTrack(name) { const k = BGM_TRACKS[name] ? name : 'adventure'; if (this.track !== k) { this.track = k; this.step = 0; } }
-  sfxTone(freq, dur = 0.08, type = 'triangle', vol = 0.13, endFreq = null) {
-    this.playSfx(freq > 450 ? 'levelup' : freq < 180 ? 'boom' : 'magic', Math.min(0.6, vol * 2.5));
-  }
-  tick() {
-    if (this.muted || !this.ctx || this.ctx.state !== 'running' || !this.master) return;
-    const tr = BGM_TRACKS[this.track] || BGM_TRACKS.adventure;
-    const stepDur = (60 / tr.bpm) / 2, now = this.ctx.currentTime;
-    if (this.nextTime < now) this.nextTime = now + 0.02;
-    while (this.nextTime < now + 0.16) {
-      const s = this.step;
-      const mn = tr.mel[s % tr.mel.length], an = tr.arp[s % tr.arp.length], bn = tr.bass[s % tr.bass.length];
-      if (mn && NOTE[mn]) this.note(NOTE[mn], this.nextTime, stepDur * 1.1, tr.melType, tr.melVol * 0.4);
-      if (an && NOTE[an]) this.note(NOTE[an], this.nextTime, stepDur * 0.72, tr.arpType, tr.arpVol * 0.34);
-      if (bn && NOTE[bn]) this.note(NOTE[bn], this.nextTime, stepDur * 1.4, 'triangle', tr.bassVol * 0.36);
-      this.step++; this.nextTime += stepDur;
+    if (this.activeBgm) {
+      if (m) { try { this.activeBgm.pause(); } catch (_) {} }
+      else if (this.unlocked) { this.activeBgm.volume = this.bgmTargetVol; this.activeBgm.play().catch(() => {}); }
     }
   }
-  note(freq, t, dur, type, vol) {
-    const o = this.ctx.createOscillator(), g = this.ctx.createGain();
-    o.type = type; o.frequency.setValueAtTime(freq, t);
-    g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(vol, t + 0.015); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    o.connect(g); g.connect(this.master); o.start(t); o.stop(t + dur + 0.02);
+  setTrack(name) {
+    const k = this.resolveBgmKey(name);
+    if (this.track !== k) {
+      this.track = k;
+      this.startActiveBgm();
+    } else if (this.unlocked && !this.muted && this.activeBgm && this.activeBgm.paused) {
+      this.activeBgm.play().catch(() => {});
+    }
+  }
+  sfxTone(freq, dur = 0.08, type = 'triangle', vol = 0.13, endFreq = null) {
+    this.playSfx(freq > 450 ? 'levelup' : freq < 180 ? 'boom' : 'magic', Math.min(0.6, vol * 2.5));
   }
 }
 
@@ -1504,7 +1538,7 @@ export function startVerdantia3D(ui) {
     }
   }
   function spawnPlayerProjectile(x, y, vx, vy, color, dmg, opts = null) {
-    if (projectiles.length > 72) return;
+    if (projectiles.length > 88) return;
     const pGeo = getGeo('proj_s2', () => new THREE.SphereGeometry(0.36, 8, 6));
     const mesh = new THREE.Mesh(pGeo, basicMat(color));
     mesh.scale.setScalar((opts && opts.size) || 1);
@@ -1515,9 +1549,10 @@ export function startVerdantia3D(ui) {
       life: (opts && opts.life) || 0.85,
       aoe: (opts && opts.aoe) || 0,
       slow: !!(opts && opts.slow),
+      visualOnly: !!(opts && opts.visualOnly),
     });
   }
-  function spawnPlayerMeteor(x, y, radiusPx, color, dmg, delay = 0.5) {
+  function spawnPlayerMeteor(x, y, radiusPx, color, dmg, delay = 0.5, visualOnly = false) {
     const r3 = Math.max(1.5, radiusPx * UNIT_SCALE);
     const groundY = getSurfaceY(x, y);
     const ring = new THREE.Mesh(ringGeo, borrowFxMat(color, 0.55, true));
@@ -1527,16 +1562,16 @@ export function startVerdantia3D(ui) {
     const rock = new THREE.Mesh(meteorGeo, basicMat(color));
     rock.position.set(toX3(x) + 3.5, groundY + 13.5, toZ3(y) - 2.5);
     fxGroup.add(ring, rock);
-    playerMeteors.push({ ring, rock, x, y, groundY, radiusPx, r3, color, dmg, life: delay, maxLife: delay });
+    playerMeteors.push({ ring, rock, x, y, groundY, radiusPx, r3, color, dmg, life: delay, maxLife: delay, visualOnly: !!visualOnly });
   }
-  function spawnPlayerZone(kind, x, y, radiusPx, color, dmg, dur = 3.0, tick = 0.35) {
+  function spawnPlayerZone(kind, x, y, radiusPx, color, dmg, dur = 3.0, tick = 0.35, visualOnly = false) {
     const r3 = Math.max(1.8, radiusPx * UNIT_SCALE);
     const mesh = new THREE.Mesh(ringGeo, borrowFxMat(color, 0.44, true));
     mesh.rotation.x = -Math.PI / 2;
     mesh.position.set(toX3(x), getSurfaceY(x, y) + 0.14, toZ3(y));
     mesh.scale.setScalar(r3);
     fxGroup.add(mesh);
-    playerZones.push({ kind, mesh, x, y, radiusPx, color, dmg, life: dur, maxLife: dur, tick: 0.15, tickRate: tick });
+    playerZones.push({ kind, mesh, x, y, radiusPx, color, dmg, life: dur, maxLife: dur, tick: 0.15, tickRate: tick, visualOnly: !!visualOnly });
   }
   function hitAreaEnemies(cx, cy, rPx, dmg, opts = null) {
     const st = calcStats();
@@ -1852,7 +1887,8 @@ export function startVerdantia3D(ui) {
     audio.unlock();
     const st = calcStats();
     player.skillCds[slotIdx] = dev.noCd && isDevAccount() ? 0.25 : sp.cd;
-    player.skillAnimTimer = 0.38;
+    player.skillAnimTimer = 0.42;
+    player.skillColor = sp.color || '#38bdf8';
     const target = findNearestEnemy(Math.max(460, sp.range || 380));
     const tx = target ? target.x : player.x + Math.sin(player.yaw) * Math.min(300, sp.range || 240);
     const ty = target ? target.y : player.y + Math.cos(player.yaw) * Math.min(300, sp.range || 240);
@@ -2254,26 +2290,125 @@ export function startVerdantia3D(ui) {
           removePeer(m.id);
         } else if (m.type === 'peer_action' && m.id && m.id !== myId) {
           const pr = peers.get(m.id);
-          if (pr) {
-            const ax = Number.isFinite(m.x) ? m.x : (pr.data.x || 0);
-            const ay = Number.isFinite(m.y) ? m.y : (pr.data.y || 0);
-            const ang = Number.isFinite(m.angle) ? m.angle : (pr.data.angle || 0);
-            pr.data.angle = ang;
+          const ax = Number.isFinite(m.x) ? m.x : (pr ? (pr.data.x || 0) : 0);
+          const ay = Number.isFinite(m.y) ? m.y : (pr ? (pr.data.y || 0) : 0);
+          const ang = Number.isFinite(m.angle) ? m.angle : (pr ? (pr.data.angle || 0) : 0);
+          const dPeer = dist(player.x, player.y, ax, ay);
+          if (pr) pr.data.angle = ang;
+          if (dPeer < gfx.cullDist + 300) {
             if (m.kind === 'slash') {
-              pr.swingTimer = 0.28;
+              if (pr) pr.swingTimer = 0.28;
               spawnFxSlash(ax, ay, ang, 2.8, m.color || '#fde047', 1, 0.22);
+              if (dPeer < 750) audio.playSfx('sword1', 0.22, 0.1);
             } else if (m.kind === 'dash') {
-              spawnAfterimage(ax, ay, ang, pr.data.color || '#38bdf8', 0.28);
+              spawnAfterimage(ax, ay, ang, (pr && pr.data.color) || '#38bdf8', 0.3);
               spawnFxBurst(ax, ay, '#e2e8f0', 5);
+              if (dPeer < 750) audio.playSfx('dash', 0.22, 0.1);
             } else if (m.kind === 'magic') {
-              pr.swingTimer = 0.28;
-              const tx = Number.isFinite(m.tx) ? m.tx : ax, ty = Number.isFinite(m.ty) ? m.ty : ay;
-              const sp = SPELLS[m.spellId];
-              if (sp && (sp.id === 'beam' || sp.id === 'glacier_spike' || sp.id === 'celestial_ray' || sp.id === 'prism_fracture' || sp.id === 'prism_leviathan' || sp.id === 'chain_bolt')) {
-                spawnFxBeam(ax, ay, tx, ty, sp.aoeR || 32, m.color || '#38bdf8', 0.36);
+              const tx = Number.isFinite(m.tx) ? m.tx : (ax + Math.sin(ang) * 240);
+              const ty = Number.isFinite(m.ty) ? m.ty : (ay + Math.cos(ang) * 240);
+              const sp = SPELLS[m.spellId] || null;
+              const id = sp ? sp.id : (m.spellId || '');
+              const col = m.color || (sp && sp.color) || '#a78bfa';
+              if (pr) {
+                pr.skillAnimTimer = 0.46;
+                pr.skillColor = col;
+                if (id === 'holy_shield') pr.shieldTimer = 3.5;
+              }
+              if (dPeer < 950) {
+                const isFireSp = /fire|meteor|magma|flame|solar|dragon|inferno|ember|lava|sun/.test(id);
+                const isArcSp = /beam|bolt|lightning|prism|crystal|astral|galaxy|void|chrono|star|thunder/.test(id);
+                audio.playSfx(id === 'heal_aura' ? 'heal' : isFireSp ? 'fire' : isArcSp ? 'spell' : 'magic', 0.26, 0.08);
+              }
+              // Render FULL 3D visual animation matching ALL 54 base & boss skills!
+              if (id === 'heal_aura') {
+                spawnFxPillar(ax, ay, 2.8, '#4ade80', 0.75); spawnFxRing(ax, ay, 4.2, '#4ade80', 0.6);
+              } else if (id === 'holy_shield' || id === 'blade_orbit') {
+                spawnFxRing(ax, ay, 3.0, col, 0.55); spawnFxBurst(ax, ay, col, 7);
+              } else if (id === 'arcane') {
+                [-0.23, 0, 0.23].forEach(off => { const a = ang + off; spawnPlayerProjectile(ax + Math.sin(a) * 20, ay + Math.cos(a) * 20, Math.sin(a) * 520, Math.cos(a) * 520, col, 0, { life: 0.85, visualOnly: true }); });
+              } else if (id === 'fireball') {
+                spawnPlayerProjectile(ax + Math.sin(ang) * 22, ay + Math.cos(ang) * 22, Math.sin(ang) * 430, Math.cos(ang) * 430, col, 0, { life: 1.05, aoe: (sp && sp.aoeR) || 105, size: 1.45, visualOnly: true });
+              } else if (id === 'ice') {
+                [-0.42, -0.21, 0, 0.21, 0.42].forEach(off => { const a = ang + off; spawnPlayerProjectile(ax + Math.sin(a) * 18, ay + Math.cos(a) * 18, Math.sin(a) * 520, Math.cos(a) * 520, col, 0, { life: 0.78, size: 0.85, visualOnly: true }); });
+              } else if (id === 'beam' || id === 'glacier_spike' || id === 'celestial_ray' || id === 'prism_fracture' || id === 'prism_leviathan') {
+                const ex = ax + Math.sin(ang) * ((sp && sp.range) || 440), ey = ay + Math.cos(ang) * ((sp && sp.range) || 440);
+                const wPx = (sp && sp.aoeR) || 44;
+                spawnFxBeam(ax, ay, ex, ey, wPx, col, 0.45);
+                spawnFxBeam(ax, ay, ex, ey, wPx * 0.42, '#ffffff', 0.34);
+                if (id === 'celestial_ray') spawnFxPillar(ex, ey, 2.8, '#fde047', 0.5);
+                spawnFxBurst(ex, ey, col, 8);
+              } else if (id === 'chain_bolt') {
+                spawnFxBeam(ax, ay, tx, ty, 16, col, 0.34);
+                spawnFxBolt(tx, ty, '#e0f2fe', 0.26);
+              } else if (id === 'wind_wave') {
+                const r3 = ((sp && sp.range) || 240) * UNIT_SCALE;
+                spawnFxCone(ax, ay, ang, r3, col, 0.3);
+                spawnFxSlash(ax, ay, ang, r3 * 0.72, col, 1, 0.26);
+              } else if (id === 'meteor' || id === 'inferno_crown' || id === 'astral_cataclysm' || id === 'foxfire_mirage' || id === 'coral_quake' || id === 'sakura_thunder' || id === 'diamond_cataclysm') {
+                const cnt = id === 'meteor' ? 1 : id === 'inferno_crown' ? 4 : 5;
+                for (let i = 0; i < cnt; i++) {
+                  const mx = cnt === 1 ? tx : tx + Math.cos(i * 1.15) * (i === 0 ? 0 : 95);
+                  const my = cnt === 1 ? ty : ty + Math.sin(i * 1.15) * (i === 0 ? 0 : 85);
+                  spawnPlayerMeteor(mx, my, (sp && sp.aoeR) || 115, col, 0, 0.25 + i * 0.12, true);
+                  if (id === 'sakura_thunder') spawnFxBolt(mx, my, col, 0.4);
+                }
+              } else if (id === 'lightning' || id === 'titan_tempest') {
+                const cnt = id === 'titan_tempest' ? 5 : 1;
+                for (let i = 0; i < cnt; i++) {
+                  const bx = cnt === 1 ? tx : tx + Math.cos(i * 1.25) * (i === 0 ? 0 : 78);
+                  const by = cnt === 1 ? ty : ty + Math.sin(i * 1.25) * (i === 0 ? 0 : 65);
+                  spawnFxBolt(bx, by, col, 0.36);
+                }
+              } else if (id === 'vortex' || id === 'sand_vortex' || id === 'abyss_maw' || id === 'void_singularity' || id === 'rangda_curse' || id === 'galaxy_collapse' || id === 'singularity_lord') {
+                spawnPlayerZone('vortex', tx, ty, (sp && sp.aoeR) || 145, col, 0, 3.0, 0.4, true);
+                spawnFxRing(tx, ty, ((sp && sp.aoeR) || 145) * UNIT_SCALE, col, 0.45);
+                if (id === 'void_singularity' || id === 'rangda_curse' || id === 'galaxy_collapse' || id === 'singularity_lord') {
+                  for (let i = 0; i < 14; i++) { const a = (Math.PI * 2 * i) / 14; spawnPlayerProjectile(tx, ty, Math.sin(a) * 360, Math.cos(a) * 360, col, 0, { life: 0.72, visualOnly: true }); }
+                }
+              } else if (id === 'poison_pool' || id === 'emerald_roots' || id === 'hydra_acid') {
+                const cnt = id === 'hydra_acid' ? 3 : 1;
+                for (let i = 0; i < cnt; i++) {
+                  spawnPlayerZone('poison', tx + (cnt === 1 ? 0 : (i - 1) * 70), ty + (cnt === 1 ? 0 : (i === 1 ? -25 : 22)), (sp && sp.aoeR) || 120, col, 0, 3.2, 0.5, true);
+                }
+              } else if (id === 'shadow_step' || id === 'flame_stampede' || id === 'star_valkyrie') {
+                for (let s = 0; s < 4; s++) spawnAfterimage(ax + Math.sin(ang) * s * 55, ay + Math.cos(ang) * s * 55, ang, col, 0.32);
+                spawnFxRing(tx, ty, 3.6, col, 0.38);
+                spawnFxSlash(tx, ty, ang, 3.2, col, 1, 0.28);
+                if (id === 'star_valkyrie') spawnFxPillar(tx, ty, 2.8, '#fde047', 0.55);
+              } else if (id === 'crystal_barrage' || id === 'crescent_moon') {
+                if (id === 'crescent_moon') {
+                  [-0.36, 0, 0.36].forEach(off => {
+                    const a = ang + off;
+                    spawnFxBeam(ax, ay, ax + Math.sin(a) * 360, ay + Math.cos(a) * 360, 24, '#bae6fd', 0.34);
+                    spawnPlayerProjectile(ax + Math.sin(a) * 20, ay + Math.cos(a) * 20, Math.sin(a) * 520, Math.cos(a) * 520, '#e0f2fe', 0, { life: 0.8, size: 1.2, visualOnly: true });
+                  });
+                } else {
+                  spawnFxCone(ax, ay, ang, 5.5, '#7dd3fc', 0.28);
+                  for (let k = -3; k <= 3; k++) { const a = ang + k * 0.16; spawnPlayerProjectile(ax + Math.sin(a) * 18, ay + Math.cos(a) * 18, Math.sin(a) * 490, Math.cos(a) * 490, '#38bdf8', 0, { life: 0.85, visualOnly: true }); }
+                }
+              } else if (id === 'rune_pillar' || id === 'chrono_freeze' || id === 'seraph_judgment') {
+                if (id === 'seraph_judgment') {
+                  for (let i = 0; i < 6; i++) { const a = (Math.PI * 2 * i) / 6; spawnFxPillar(ax + Math.sin(a) * 145, ay + Math.cos(a) * 145, 2.2, '#fde047', 0.55); }
+                } else if (id === 'chrono_freeze') {
+                  spawnFxRing(ax, ay, 8.5, '#38bdf8', 0.55); spawnFxRing(ax, ay, 5.5, '#fde047', 0.48);
+                } else {
+                  spawnFxPillar(tx, ty, 3.0, '#ef4444', 0.6); spawnFxRing(tx, ty, 5.0, '#fde047', 0.45);
+                }
               } else {
-                spawnFxRing(tx, ty, 3.2, m.color || '#a78bfa', 0.45);
-                spawnFxPillar(tx, ty, 1.8, m.color || '#a78bfa', 0.55);
+                // 360° Nova / Supernova / Boss Ultimate Skills cast by other players!
+                const novaCnt = id === 'nova' ? 10 : id === 'multiverse_end' ? 20 : 14;
+                const rainbow = id === 'omega_finale' || id === 'eternal_nova' || id === 'multiverse_end';
+                const pal = ['#fde047', '#e879f9', '#38bdf8', '#f43f5e'];
+                for (let i = 0; i < novaCnt; i++) {
+                  const a = (Math.PI * 2 * i) / novaCnt;
+                  spawnPlayerProjectile(ax + Math.sin(a) * 18, ay + Math.cos(a) * 18, Math.sin(a) * 420, Math.cos(a) * 420, rainbow ? pal[i % 4] : col, 0, { life: 0.8, size: 1.1, visualOnly: true });
+                }
+                spawnFxRing(ax, ay, Math.max(4.0, ((sp && sp.aoeR) || 190) * UNIT_SCALE), col, 0.55);
+                spawnFxPillar(ax, ay, 2.4, col, 0.55);
+                if (id === 'barong_roar' || id === 'pura_judgment' || id === 'petal_eternity' || id === 'omega_finale' || id === 'void_deity') {
+                  for (let i = 0; i < 6; i++) { const a = (Math.PI * 2 * i) / 6; spawnFxPillar(ax + Math.sin(a) * 155, ay + Math.cos(a) * 155, 2.2, col, 0.56); }
+                }
               }
             }
           }
@@ -2325,7 +2460,7 @@ export function startVerdantia3D(ui) {
         data: { ...p }, model: m, mountId: null, mountVisual: null,
         weaponId: p.weaponId || 'wood_sword', shieldId: p.shieldId || null,
         curX: px, curY: py, curYaw: Number.isFinite(p.angle) ? p.angle : 0,
-        walkPhase: Math.random() * Math.PI * 2, swingTimer: 0,
+        walkPhase: Math.random() * Math.PI * 2, swingTimer: 0, skillAnimTimer: 0, skillColor: null, shieldTimer: 0,
       };
       peers.set(p.id, entry);
     }
@@ -2989,8 +3124,8 @@ export function startVerdantia3D(ui) {
         if (dist(pr.x, pr.y, e.x, e.y) < (e.spec.r || 20) + 34) {
           if (pr.aoe > 0) {
             spawnFxRing(pr.x, pr.y, pr.aoe * UNIT_SCALE, pr.color, 0.36);
-            hitAreaEnemies(pr.x, pr.y, pr.aoe, pr.dmg, { slow: pr.slow });
-          } else {
+            if (!pr.visualOnly) hitAreaEnemies(pr.x, pr.y, pr.aoe, pr.dmg, { slow: pr.slow });
+          } else if (!pr.visualOnly) {
             damageEnemy(e, pr.dmg, false, 'player', pr.slow ? { slow: true } : null);
             if (pr.slow) e.slowTimer = Math.max(e.slowTimer, 3.0);
           }
@@ -3016,8 +3151,12 @@ export function startVerdantia3D(ui) {
         spawnFxPillar(mt.x, mt.y, Math.max(1.8, mt.r3 * 0.65), mt.color, 0.55);
         spawnFxRing(mt.x, mt.y, mt.r3, mt.color, 0.45);
         spawnFxBurst(mt.x, mt.y, mt.color, 10);
-        audio.playSfx('boom', 0.58, 0.08);
-        hitAreaEnemies(mt.x, mt.y, mt.radiusPx, mt.dmg, { crit: true });
+        if (!mt.visualOnly) {
+          audio.playSfx('boom', 0.58, 0.08);
+          hitAreaEnemies(mt.x, mt.y, mt.radiusPx, mt.dmg, { crit: true });
+        } else if (dist(player.x, player.y, mt.x, mt.y) < 950) {
+          audio.playSfx('boom', 0.28, 0.1);
+        }
       }
     }
 
@@ -3027,7 +3166,7 @@ export function startVerdantia3D(ui) {
       zn.life -= dt; zn.tick -= dt;
       zn.mesh.rotation.z += dt * (zn.kind === 'vortex' ? 4.2 : 1.1);
       zn.mesh.material.opacity = clamp(zn.life / zn.maxLife, 0, 1) * 0.48;
-      if (zn.kind === 'vortex') {
+      if (!zn.visualOnly && zn.kind === 'vortex') {
         for (const e of enemies) {
           if (!e.spec.isBoss && !e.net && dist(e.x, e.y, zn.x, zn.y) < zn.radiusPx) {
             const a = Math.atan2(zn.x - e.x, zn.y - e.y);
@@ -3037,7 +3176,7 @@ export function startVerdantia3D(ui) {
       }
       if (zn.tick <= 0) {
         zn.tick = zn.tickRate;
-        hitAreaEnemies(zn.x, zn.y, zn.radiusPx, zn.dmg, { slow: zn.kind === 'poison' });
+        if (!zn.visualOnly) hitAreaEnemies(zn.x, zn.y, zn.radiusPx, zn.dmg, { slow: zn.kind === 'poison' });
       }
       if (zn.life <= 0) {
         fxGroup.remove(zn.mesh);
@@ -3117,6 +3256,46 @@ export function startVerdantia3D(ui) {
     else audio.setTrack('adventure');
   }
 
+  function updateHeroAura(model, dt, lvl, weapon, cloakCol, skillTimer, skillCol, phaseOff = 0) {
+    if (!model || !model.aura) return;
+    const au = model.aura;
+    const isCasting = skillTimer > 0;
+    const isMythic = lvl >= 200 || (weapon && (weapon.rarity === 'mythic' || weapon.rarity === 'legendary'));
+    const isChamp = lvl >= 40 || (weapon && weapon.rarity === 'epic');
+    const baseCol = isCasting && skillCol
+      ? skillCol
+      : (weapon && weapon.gemColor) || (isMythic ? '#e879f9' : isChamp ? '#facc15' : lvl >= 12 ? '#38bdf8' : cloakCol || '#34d399');
+    au.mat.color.set(baseCol);
+    au.veilMat.color.set(baseCol);
+    const pulse = 0.5 + 0.5 * Math.sin(globalTime * (isCasting ? 14 : 4.2) + phaseOff);
+    const spinSpd = isCasting ? 5.2 : isMythic ? 2.4 : isChamp ? 1.7 : 1.15;
+    au.outer.rotation.z += dt * spinSpd;
+    au.inner.rotation.z -= dt * spinSpd * 1.45;
+    const sc = (isCasting ? 1.24 : isMythic ? 1.12 : isChamp ? 1.04 : 0.94) + pulse * 0.08;
+    au.outer.scale.setScalar(sc);
+    au.inner.scale.setScalar(sc * (0.95 + pulse * 0.1));
+    au.mat.opacity = isCasting ? 0.85 : isMythic ? (0.58 + pulse * 0.22) : (0.38 + pulse * 0.18);
+    au.veil.visible = isCasting || isChamp || isMythic || lvl >= 10;
+    if (au.veil.visible) {
+      au.veil.rotation.y += dt * (isCasting ? 3.5 : 1.2);
+      au.veil.scale.set(sc * 0.95, 0.92 + pulse * 0.16, sc * 0.95);
+      au.veilMat.opacity = isCasting ? 0.34 : isMythic ? (0.18 + pulse * 0.1) : (0.09 + pulse * 0.06);
+    }
+    const wispCount = isCasting || isMythic ? 4 : isChamp ? 3 : 2;
+    for (let i = 0; i < au.wisps.length; i++) {
+      const w = au.wisps[i];
+      w.visible = i < wispCount;
+      if (!w.visible) continue;
+      const t = (globalTime * (isCasting ? 2.4 : 1.1) + i * 0.25 + phaseOff * 0.1) % 1;
+      const ang = globalTime * (isCasting ? 5.5 : 2.3) + i * (Math.PI * 2 / wispCount) + phaseOff;
+      const rad = (0.72 + Math.sin(t * Math.PI) * 0.28) * (isCasting ? 1.2 : 1.0);
+      w.position.set(Math.cos(ang) * rad, 0.2 + t * 2.1, Math.sin(ang) * rad);
+      const ws = Math.sin(t * Math.PI) * (isCasting ? 1.35 : isMythic ? 1.15 : 0.9);
+      w.scale.setScalar(Math.max(0.01, ws));
+      w.rotation.y += dt * 4;
+    }
+  }
+
   function updateVisuals(dt) {
     const heroBaseH = getSurfaceY(player.x, player.y, !!activeMountVisual);
     if (heroModel) {
@@ -3137,6 +3316,7 @@ export function startVerdantia3D(ui) {
         heroModel.armR.rotation.x = player.swingTimer > 0 ? -1.55 + (0.24 - player.swingTimer) * 8.2 : wp * 0.45;
       }
       heroModel.capePivot.rotation.x = 0.18 + Math.abs(wp) * 0.26 + Math.sin(globalTime * 3) * 0.04;
+      updateHeroAura(heroModel, dt, gs.level || 1, getItem(gs.weaponId, gs.customItems), gs.cloak, player.skillAnimTimer, player.skillColor, 0);
       if (orbitBladesMesh && orbitBladesMesh.visible) orbitBladesMesh.rotation.y += dt * 4.5;
       if (activeMountVisual) {
         if (activeMountVisual.wingL) { const fl = Math.sin(globalTime * 7.5) * 0.52; activeMountVisual.wingL.rotation.z = fl; activeMountVisual.wingR.rotation.z = -fl; }
@@ -3257,16 +3437,27 @@ export function startVerdantia3D(ui) {
       m.root.rotation.y = pr.curYaw;
       m.root.scale.setScalar(clamp(d.scale || 1, 0.5, 3));
 
-      // Full character limb, cape, swing & mount animations (matches local hero!)
+      // Full character limb, cape, swing, skill cast pose, aura & mount animations (matches local hero!)
       if (isMoving) pr.walkPhase += dt * Math.min(18, 9.5 + (movedDist / Math.max(0.008, dt)) * 0.015);
       if (pr.swingTimer > 0) pr.swingTimer = Math.max(0, pr.swingTimer - dt);
+      if (pr.skillAnimTimer > 0) pr.skillAnimTimer = Math.max(0, pr.skillAnimTimer - dt);
+      if (pr.shieldTimer > 0) {
+        pr.shieldTimer = Math.max(0, pr.shieldTimer - dt);
+        if (m.shieldDome) m.shieldDome.visible = pr.shieldTimer > 0;
+      }
       const wp = isMoving ? Math.sin(pr.walkPhase) : 0;
       m.body.position.y = rideY + (isMoving ? Math.abs(Math.sin(pr.walkPhase)) * 0.09 : Math.sin(globalTime * 2.6 + pr.walkPhase) * 0.03);
       m.legL.rotation.x = pr.mountVisual ? 0.35 : wp * 0.62;
       m.legR.rotation.x = pr.mountVisual ? 0.35 : -wp * 0.62;
-      m.armL.rotation.x = -wp * 0.45;
-      m.armR.rotation.x = pr.swingTimer > 0 ? -1.45 + (0.28 - pr.swingTimer) * 7.2 : wp * 0.45;
+      if (pr.skillAnimTimer > 0) {
+        m.armL.rotation.x = -2.25;
+        m.armR.rotation.x = -2.25;
+      } else {
+        m.armL.rotation.x = -wp * 0.45;
+        m.armR.rotation.x = pr.swingTimer > 0 ? -1.45 + (0.28 - pr.swingTimer) * 7.2 : wp * 0.45;
+      }
       m.capePivot.rotation.x = 0.18 + Math.abs(wp) * 0.26 + Math.sin(globalTime * 3) * 0.04;
+      updateHeroAura(m, dt, d.lvl || 1, getItem(pr.weaponId), d.color, pr.skillAnimTimer, pr.skillColor, pr.walkPhase * 0.5);
       if (pr.mountVisual) {
         if (pr.mountVisual.wingL) { const fl = Math.sin(globalTime * 7.5) * 0.52; pr.mountVisual.wingL.rotation.z = fl; pr.mountVisual.wingR.rotation.z = -fl; }
         if (pr.mountVisual.tail) pr.mountVisual.tail.rotation.y = Math.sin(globalTime * 6) * 0.3;
