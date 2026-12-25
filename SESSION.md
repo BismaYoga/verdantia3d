@@ -5,8 +5,15 @@
 > **3D Reference Gallery:** `https://bisma1821.tail5d542c.ts.net/game3d/refs/`  
 > **Directory:** `/root/verdantia-3d/` *(100% terpisah dari `/root/openworld-game/` / `/game`)*  
 > **Port:** `127.0.0.1:8094` (`verdantia-3d.service`)  
-> **PWA Cache:** `verdantia3d-pwa-v8`  
+> **PWA Cache:** `verdantia3d-pwa-v9`  
 > **Last Updated:** `2026-12-25` (UTC)
+
+## Pembaruan v9 (`2026-12-25`, `fd431ff1-efda-406b-b5ac-584cbe4b3688`)
+- **Rebalance Anti-Ngumpul & Anti-Keroyokan Musuh Liar (`server.js`, `engine-3d.js`):**
+  - **Jarak Spawn Tersebar:** batas musuh liar per area diturunkan (`14 → 8` lokal, `96 → 64` per room), spawn lebih tenang (`1–2` tiap `3.2d` di radius `480–1240px`), dengan **jarak minimal `280px` antar musuh** saat spawn.
+  - **Anti-Keroyokan (Maks 2 Pengejar/Pemain):** radius aggro musuh liar diperkecil (`500 → 330px`) + leash `580px` dari titik spawn, dan **maksimal 2 musuh liar terdekat** yang mengejar 1 pemain secara bersamaan (sisanya tetap menjaga jarak / kembali ke titik asalnya).
+  - **Separasi Antar-Musuh (`115px`):** musuh liar saling menjaga jarak agar tidak menumpuk di satu titik.
+  - Cache PWA dinaikkan ke **`verdantia3d-pwa-v9`**.
 
 ## Pembaruan v8 (`2026-12-25`, `fd431ff1-efda-406b-b5ac-584cbe4b3688`)
 1. **Zona Aman Desa Rimbun Anti-Musuh (`server.js`, `engine-3d.js`):**

@@ -1082,7 +1082,7 @@ export function startVerdantia3D(ui) {
   }
 
   function spawnEnemiesAroundPlayer() {
-    if (enemies.filter(e => !e.spec.isBoss).length >= 26) return;
+    if (enemies.filter(e => !e.spec.isBoss).length >= 9) return;
     const pools = {
       village: [], meadow: [['slime',1,4],['boar',2,5]],
       forest: [['slime',2,7],['boar',3,8],['wolf',5,11],['treant',8,14]],
@@ -1098,14 +1098,18 @@ export function startVerdantia3D(ui) {
     };
     const pool = pools[currentBiome] || [];
     if (!pool.length) return;
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 2; i++) {
       const [type, lo, hi] = pool[Math.floor(Math.random() * pool.length)];
-      const ang = Math.random() * Math.PI * 2, d = randRange(380, 1080);
-      const ex = clamp(player.x + Math.cos(ang) * d, 300, WORLD_W - 300);
-      const ey = clamp(player.y + Math.sin(ang) * d, 300, WORLD_H - 300);
-      if (world.isSolidTile(world.getTile(Math.floor(ex / TILE), Math.floor(ey / TILE)))) continue;
-      if (dist(ex, ey, VILLAGE_CX_PX, VILLAGE_CY_PX) < 21 * TILE) continue;
-      spawnEnemy(type, ex, ey, Math.floor(randRange(lo, hi + 1)));
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const ang = Math.random() * Math.PI * 2, d = randRange(480, 1220);
+        const ex = clamp(player.x + Math.cos(ang) * d, 300, WORLD_W - 300);
+        const ey = clamp(player.y + Math.sin(ang) * d, 300, WORLD_H - 300);
+        if (world.isSolidTile(world.getTile(Math.floor(ex / TILE), Math.floor(ey / TILE)))) continue;
+        if (dist(ex, ey, VILLAGE_CX_PX, VILLAGE_CY_PX) < 21 * TILE) continue;
+        if (enemies.some(o => dist(o.x, o.y, ex, ey) < 280)) continue;
+        spawnEnemy(type, ex, ey, Math.floor(randRange(lo, hi + 1)));
+        break;
+      }
     }
   }
 
@@ -1994,13 +1998,25 @@ export function startVerdantia3D(ui) {
         e.yaw += dyaw * Math.min(1, dt * 10);
       } else {
         if (!e.spec.isBoss && d > 1750) { removeEnemy(e); continue; }
-        const aggro = e.spec.isBoss ? 780 : 480;
+        const aggro = e.spec.isBoss ? 780 : 330;
         const playerInVillage = dist(player.x, player.y, VILLAGE_CX_PX, VILLAGE_CY_PX) < VILLAGE_SAFE_R;
-        if (!playerInVillage && d < aggro && d > stopR) {
+        const closerWild = e.spec.isBoss ? 0 : enemies.filter(o => !o.spec.isBoss && o !== e && dist(o.x, o.y, player.x, player.y) < d).length;
+        if (!playerInVillage && closerWild < 2 && d < aggro && d > stopR) {
           const ang = Math.atan2(player.x - e.x, player.y - e.y);
           const spd = e.spd * (e.slowTimer > 0 ? 0.55 : 1);
           moveWithCollisions(e, Math.sin(ang) * spd * dt, Math.cos(ang) * spd * dt, eRad, true);
           e.yaw = ang;
+        }
+        // Keep wild enemies gently separated offline too
+        if (!e.spec.isBoss) {
+          for (const o of enemies) {
+            if (o === e || o.spec.isBoss) continue;
+            const od = dist(e.x, e.y, o.x, o.y);
+            if (od > 0.1 && od < 110) {
+              const push = (110 - od) * dt * 2.2;
+              moveWithCollisions(e, ((e.x - o.x) / od) * push, ((e.y - o.y) / od) * push, eRad, true);
+            }
+          }
         }
       }
       if (d <= stopR + 18 && e.atkCd <= 0) {

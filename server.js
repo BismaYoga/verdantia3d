@@ -904,47 +904,81 @@ setInterval(() => {
     const players = Array.from(room.players.values()).filter((p) => !p.closed && !p.socket.destroyed);
     if (!players.length) continue;
 
-    // 1. Spawn wild enemies around player clusters (every 2.4s)
-    if (now - room.lastSpawnAt >= 2400) {
+    // 1. Spawn wild enemies well-spaced around player clusters (every 3.2s, never clumped!)
+    const MIN_SPAWN_SEP = 280;
+    const LOCAL_WILD_CAP = 8;
+    const ROOM_WILD_CAP = 64;
+    if (now - room.lastSpawnAt >= 3200) {
       room.lastSpawnAt = now;
       let totalWild = 0;
       for (const e of room.enemies.values()) if (!e.isBoss) totalWild++;
-      if (totalWild < 96) {
+      if (totalWild < ROOM_WILD_CAP) {
         const checkedCenters = [];
         for (const p of players) {
-          if (totalWild >= 96) break;
-          if (checkedCenters.some((c) => Math.hypot(c.x - p.x, c.y - p.y) < 700)) continue;
+          if (totalWild >= ROOM_WILD_CAP) break;
+          if (checkedCenters.some((c) => Math.hypot(c.x - p.x, c.y - p.y) < 820)) continue;
           checkedCenters.push({ x: p.x, y: p.y });
           let localWild = 0;
           for (const e of room.enemies.values()) {
-            if (!e.isBoss && Math.hypot(e.x - p.x, e.y - p.y) < 1300) localWild++;
+            if (!e.isBoss && Math.hypot(e.x - p.x, e.y - p.y) < 1350) localWild++;
           }
-          if (localWild >= 14) continue;
+          if (localWild >= LOCAL_WILD_CAP) continue;
           const btx = Math.max(0, Math.min(GAME_DATA.MAP_W - 1, Math.floor(p.x / TILE)));
           const bty = Math.max(0, Math.min(GAME_DATA.MAP_H - 1, Math.floor(p.y / TILE)));
           const biome = WORLD.getBiomeAtTile(btx, bty);
           const pool = BIOME_ENEMY_POOLS[biome];
           if (!pool || !pool.length) continue;
-          const want = Math.min(3, 14 - localWild, 96 - totalWild);
+          const want = Math.min(2, LOCAL_WILD_CAP - localWild, ROOM_WILD_CAP - totalWild);
           for (let i = 0; i < want; i++) {
             const [etype, lo, hi] = pool[Math.floor(Math.random() * pool.length)];
-            const ang = Math.random() * Math.PI * 2;
-            const d = 360 + Math.random() * 680;
-            const ex = Math.max(300, Math.min(WORLD_MAX - 300, p.x + Math.cos(ang) * d));
-            const ey = Math.max(300, Math.min(WORLD_MAX - 300, p.y + Math.sin(ang) * d));
-            if (WORLD.isSolidTile(WORLD.getTile(Math.floor(ex / TILE), Math.floor(ey / TILE)))) continue;
-            if (Math.hypot(ex - 80.5 * TILE, ey - 80.5 * TILE) < 21 * TILE) continue;
-            const lvl = lo + Math.floor(Math.random() * (hi - lo + 1));
-            createServerEnemy(room, etype, ex, ey, lvl, null);
-            totalWild++;
+            // Try up to 5 candidate points to guarantee wide spacing from other enemies!
+            for (let attempt = 0; attempt < 5; attempt++) {
+              const ang = Math.random() * Math.PI * 2;
+              const d = 480 + Math.random() * 760;
+              const ex = Math.max(300, Math.min(WORLD_MAX - 300, p.x + Math.cos(ang) * d));
+              const ey = Math.max(300, Math.min(WORLD_MAX - 300, p.y + Math.sin(ang) * d));
+              if (WORLD.isSolidTile(WORLD.getTile(Math.floor(ex / TILE), Math.floor(ey / TILE)))) continue;
+              if (Math.hypot(ex - 80.5 * TILE, ey - 80.5 * TILE) < 21 * TILE) continue;
+              let tooClose = false;
+              for (const other of room.enemies.values()) {
+                if (Math.hypot(other.x - ex, other.y - ey) < MIN_SPAWN_SEP) { tooClose = true; break; }
+              }
+              if (tooClose) continue;
+              const lvl = lo + Math.floor(Math.random() * (hi - lo + 1));
+              createServerEnemy(room, etype, ex, ey, lvl, null);
+              totalWild++;
+              break;
+            }
           }
         }
       }
     }
 
-    // 2. Move enemies toward nearest player outside Village Safe Zone & despawn idle wild mobs
+    // 2. Move enemies with anti-swarm cap (max 2 wild chasers/player), leash, village safe zone & separation
     const vCx = 80.5 * TILE, vCy = 80.5 * TILE, villageSafeR = 18.5 * TILE;
-    for (const [eid, e] of room.enemies) {
+    const MAX_WILD_CHASERS = 2;
+    const WILD_AGGRO_R = 330;
+    const WILD_LEASH_R = 580;
+
+    // Pre-assign at most MAX_WILD_CHASERS closest wild monsters per player so mobs don't gang up!
+    const allowedChasers = new Set();
+    for (const p of players) {
+      if (Math.hypot(p.x - vCx, p.y - vCy) < villageSafeR) continue;
+      const cands = [];
+      for (const e of room.enemies.values()) {
+        if (e.isBoss) continue;
+        const d = Math.hypot(p.x - e.x, p.y - e.y);
+        const aggroR = e.attackers.has(p.id) ? 460 : WILD_AGGRO_R;
+        if (d < aggroR && Math.hypot(e.x - e.homeX, e.y - e.homeY) < WILD_LEASH_R) {
+          cands.push({ id: e.id, d: e.attackers.has(p.id) ? d * 0.5 : d });
+        }
+      }
+      cands.sort((a, b) => a.d - b.d);
+      for (let i = 0; i < Math.min(MAX_WILD_CHASERS, cands.length); i++) allowedChasers.add(cands[i].id);
+    }
+
+    const allEnemies = Array.from(room.enemies.values());
+    for (const e of allEnemies) {
       let bestP = null, bestD = Infinity, anyPlayerD = Infinity;
       for (const p of players) {
         const d = Math.hypot(p.x - e.x, p.y - e.y);
@@ -955,9 +989,9 @@ setInterval(() => {
       }
       if (!e.isBoss) {
         if (anyPlayerD <= 1850) e.lastNearPlayerAt = now;
-        else if (now - e.lastNearPlayerAt > 12000) { room.enemies.delete(eid); continue; }
+        else if (now - e.lastNearPlayerAt > 12000) { room.enemies.delete(e.id); continue; }
       }
-      const aggro = e.isBoss ? 820 : 500;
+      const aggro = e.isBoss ? 820 : (bestP && e.attackers.has(bestP.id) ? 460 : WILD_AGGRO_R);
       const stopR = (e.r || 20) + 46;
       const spd = e.spd * (now < e.slowUntil ? 0.55 : 1);
 
@@ -983,7 +1017,8 @@ setInterval(() => {
         }
       }
 
-      if (bestP && bestD < aggro && bestD > stopR) {
+      const canChase = e.isBoss || allowedChasers.has(e.id);
+      if (canChase && bestP && bestD < aggro && bestD > stopR) {
         const ang = Math.atan2(bestP.x - e.x, bestP.y - e.y);
         const mx = Math.sin(ang) * spd * dt;
         const my = Math.cos(ang) * spd * dt;
@@ -1006,14 +1041,38 @@ setInterval(() => {
         }
         e.yaw = ang;
       } else if (!e.isBoss) {
-        // Drift back toward home if no valid target outside village
+        // Return toward home when leashed or not among the active chasers
         const dHome = Math.hypot(e.x - e.homeX, e.y - e.homeY);
-        if (dHome > 180) {
+        if (dHome > 140) {
           const ang = Math.atan2(e.homeX - e.x, e.homeY - e.y);
-          const nx = e.x + Math.sin(ang) * spd * 0.7 * dt;
-          const ny = e.y + Math.cos(ang) * spd * 0.7 * dt;
+          const nx = e.x + Math.sin(ang) * spd * 0.75 * dt;
+          const ny = e.y + Math.cos(ang) * spd * 0.75 * dt;
           if (Math.hypot(nx - vCx, ny - vCy) >= villageSafeR && !WORLD.isSolidTile(WORLD.getTile(Math.floor(nx / TILE), Math.floor(ny / TILE)))) {
             e.x = nx; e.y = ny; e.yaw = ang;
+          }
+        }
+      }
+
+      // Enemy-vs-Enemy separation so wild mobs never stack on top of each other!
+      if (!e.isBoss) {
+        const minSep = 115;
+        let sx = 0, sy = 0;
+        for (const o of allEnemies) {
+          if (o === e || o.isBoss) continue;
+          const dx = e.x - o.x, dy = e.y - o.y;
+          const d2 = dx * dx + dy * dy;
+          if (d2 > 0.01 && d2 < minSep * minSep) {
+            const d = Math.sqrt(d2);
+            const push = (minSep - d) * 0.35;
+            sx += (dx / d) * push;
+            sy += (dy / d) * push;
+          }
+        }
+        if (sx !== 0 || sy !== 0) {
+          const nx = Math.max(160, Math.min(WORLD_MAX - 160, e.x + sx));
+          const ny = Math.max(160, Math.min(WORLD_MAX - 160, e.y + sy));
+          if (Math.hypot(nx - vCx, ny - vCy) >= villageSafeR && !WORLD.isSolidTile(WORLD.getTile(Math.floor(nx / TILE), Math.floor(ny / TILE)))) {
+            e.x = nx; e.y = ny;
           }
         }
       }
