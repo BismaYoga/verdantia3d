@@ -861,7 +861,7 @@ function attachWebSocket(socket) {
     id: 'p' + (nextClientId++),
     socket, room: null, name: 'Pengelana', color: '#059669', team: 'SOLO',
     x: 5152, y: 5152, angle: 1.57, hp: 100, maxHp: 100, lvl: 1,
-    weaponId: 'wood_sword', armorId: 'traveler_tunic', weaponVisual: null,
+    weaponId: 'wood_sword', armorId: 'traveler_tunic', shieldId: null, weaponVisual: null, outfit: null, mountId: null, scale: 1,
     walking: false, alive: true, closed: false, buf: Buffer.alloc(0), fragOpcode: 0, fragChunks: [],
   };
   socket.setNoDelay(true);

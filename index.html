@@ -316,6 +316,7 @@ window.addEventListener('error', (e) => {
 });
 
 const $ = (id) => document.getElementById(id);
+const escHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const LAYOUT_KEY = 'verdantia3d_layout_v1';
 let toastTimer = null;
 function toast(msg) {
@@ -359,7 +360,7 @@ const ui = {
     const gfxBadge = s.gfxKey === 'ultra' ? '⚡' : s.gfxKey === 'low' ? '🍃' : s.gfxKey === 'high' ? '✨' : '⚖️';
     $('h-fps').textContent = `${gfxBadge} ${s.fps} FPS`;
     $('h-fps').style.color = s.fps >= 45 ? '#5eead4' : s.fps >= 30 ? '#fde047' : '#fb7185';
-    $('heal-count').textContent = s.potions;
+    $('heal-count').textContent = (s.potions || 0) + (s.elixirs || 0);
     $('biome-pill').textContent = s.mount ? `${s.biome} · ${s.mount.icon}` : s.biome;
     $('d-dev').style.display = s.isDev ? 'inline-block' : 'none';
     if (!document.body.classList.contains('editing-layout')) $('btn-interact').style.display = s.canInteract ? 'flex' : 'none';
@@ -424,21 +425,32 @@ $('auth-tabs').querySelectorAll('.tab').forEach(btn => {
 });
 
 game.tryRestoreAuth().then(u => {
-  if (u) { $('inp-name').value = u.displayName || u.username; applySavedLayout(); toast(`Selamat datang kembali, ${u.displayName}!`); }
+  if (u) {
+    $('inp-name').value = u.displayName || u.username;
+    if ($('inp-bgm')) $('inp-bgm').value = game.getBgmState().defaultBgm;
+    applySavedLayout();
+    toast(`Selamat datang kembali, ${u.displayName}!`);
+  }
 });
 
 $('btn-play').onclick = async () => {
   $('auth-err').textContent = '';
-  if (authTab !== 'play') {
+  const isCloudAuth = authTab !== 'play';
+  if (isCloudAuth) {
     try {
       const u = await game.loginOrRegister(authTab, $('inp-user').value.trim(), $('inp-pass').value, $('inp-user').value.trim(), pickedCloak);
+      if ($('inp-bgm')) $('inp-bgm').value = game.getBgmState().defaultBgm;
       toast(`✅ Masuk sebagai ${u.displayName}`);
     } catch (e) { $('auth-err').textContent = e.message; return; }
   }
   $('lobby').style.display = 'none';
   $('hud').style.display = 'block';
   applySavedLayout();
-  game.startGame($('inp-name').value.trim() || 'Pengelana', pickedCloak, $('inp-room').value.trim() || 'PUBLIK');
+  game.startGame(
+    isCloudAuth ? null : ($('inp-name').value.trim() || 'Pengelana'),
+    isCloudAuth ? null : pickedCloak,
+    $('inp-room').value.trim() || 'PUBLIK'
+  );
 };
 
 /* =========================================================
@@ -867,7 +879,7 @@ function buildHeroPreviewCard(gs, sourceModal) {
   const info = document.createElement('div');
   info.className = 'char-info';
   info.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-    <strong style="font-size:13.5px;color:#fde047;">${gs.name} (Lv.${gs.level})</strong>
+    <strong style="font-size:13.5px;color:#fde047;">${escHtml(gs.name)} (Lv.${gs.level})</strong>
     <span style="font-size:11px;color:#5eead4;font-weight:700;">👗 ${(gs.ownedCostumes || []).length}/${D.COSTUME_ORDER.length}</span>
   </div>`;
 
@@ -903,7 +915,7 @@ function buildHeroPreviewCard(gs, sourceModal) {
     const chip = document.createElement('div');
     chip.className = 'slot-chip';
     chip.style.borderColor = 'rgba(245,158,11,0.35)';
-    chip.innerHTML = `<span class="sl-t" title="${txt}">${ic} ${txt}</span>`;
+    chip.innerHTML = `<span class="sl-t" title="${escHtml(txt)}">${ic} ${escHtml(txt)}</span>`;
     slots.appendChild(chip);
   });
   info.appendChild(slots);
@@ -985,7 +997,7 @@ function openModal(name) {
     body.appendChild(filterRow);
 
     const shownBase = selectedCostumeFilter === 'owned' ? slotOwned : slotAll;
-    // Biome filter + search bar for effortless browsing across 380 modular costumes!
+    // Biome filter + live search bar (updates only the grid so search input NEVER loses focus!)
     const searchRow = document.createElement('div');
     searchRow.className = 'row';
     searchRow.style.marginBottom = '10px';
@@ -995,22 +1007,24 @@ function openModal(name) {
       Object.entries(D.BIOME_NAMES).map(([bk, bn]) => `<option value="${bk}">${bn}</option>`).join('') +
       `<option value="boss">👑 Khusus Boss</option><option value="chest">🧰 Khusus Peti</option>`;
     bSel.value = selectedCostumeBiome;
-    bSel.onchange = (e) => { selectedCostumeBiome = e.target.value; openModal('costume'); };
     const sInp = document.createElement('input');
     sInp.type = 'text'; sInp.placeholder = '🔍 Cari nama/tema...'; sInp.value = costumeSearchQuery; sInp.style.flex = '1';
-    sInp.oninput = (e) => { costumeSearchQuery = e.target.value; openModal('costume'); };
     searchRow.appendChild(bSel); searchRow.appendChild(sInp);
     body.appendChild(searchRow);
-    const q = costumeSearchQuery.trim().toLowerCase();
-    const shown = shownBase.filter(c => {
-      if (selectedCostumeBiome !== 'all' && c.biome !== selectedCostumeBiome) return false;
-      if (q && !(c.name.toLowerCase().includes(q) || c.theme.toLowerCase().includes(q) || c.desc.toLowerCase().includes(q))) return false;
-      return true;
-    });
+
     const list = document.createElement('div'); list.className = 'grid-list';
-    if (!shown.length) {
-      list.innerHTML = `<div class="item-card" style="grid-column:1/-1;"><div class="name">Belum ada kostum di slot ini</div><div class="sub">Tebang pohon, tambang batu/kristal, buka peti harta karun, kalahkan musuh atau boss untuk mendapatkan kostum! Klik <strong>📖 Semua</strong> untuk melihat daftar & lokasi drop.</div></div>`;
-    } else {
+    const renderCostumeGrid = () => {
+      list.innerHTML = '';
+      const q = costumeSearchQuery.trim().toLowerCase();
+      const shown = shownBase.filter(c => {
+        if (selectedCostumeBiome !== 'all' && c.biome !== selectedCostumeBiome) return false;
+        if (q && !(c.name.toLowerCase().includes(q) || c.theme.toLowerCase().includes(q) || c.desc.toLowerCase().includes(q))) return false;
+        return true;
+      });
+      if (!shown.length) {
+        list.innerHTML = `<div class="item-card" style="grid-column:1/-1;"><div class="name">Belum ada kostum yang cocok</div><div class="sub">Tebang pohon, tambang batu/kristal, buka peti harta karun, kalahkan musuh atau boss untuk mendapatkan kostum! Klik <strong>📖 Semua</strong> untuk melihat daftar & lokasi drop.</div></div>`;
+        return;
+      }
       const RARITY_COL = { common: '#94a3b8', uncommon: '#4ade80', rare: '#38bdf8', epic: '#c084fc', legendary: '#facc15', mythic: '#fb7185' };
       shown.forEach(c => {
         const owned = isDev || ownedSet.has(c.id);
@@ -1020,9 +1034,9 @@ function openModal(name) {
         card.className = 'item-card';
         card.style.opacity = owned ? '1' : '0.58';
         if (equipped) card.style.borderColor = '#5eead4';
-        card.innerHTML = `<div class="name"><span class="cos-swatch" style="background:${c.color};box-shadow:inset 0 0 0 2px ${c.accent}"></span>${c.name}</div>
+        card.innerHTML = `<div class="name"><span class="cos-swatch" style="background:${c.color};box-shadow:inset 0 0 0 2px ${c.accent}"></span>${escHtml(c.name)}</div>
           <div><span class="rarity-pill" style="background:${rCol}22;color:${rCol};border:1px solid ${rCol}66;">${c.rarity.toUpperCase()}</span></div>
-          <div class="sub">${c.desc}</div>`;
+          <div class="sub">${escHtml(c.desc)}</div>`;
         const b = document.createElement('button');
         b.className = 'btn btn-sm ' + (equipped ? 'btn-gold' : owned ? '' : 'btn-dark');
         b.textContent = equipped ? '✅ Dipakai (Lepas)' : owned ? 'Pakai' : '🔒 Belum Dimiliki';
@@ -1034,7 +1048,10 @@ function openModal(name) {
         card.appendChild(b);
         list.appendChild(card);
       });
-    }
+    };
+    bSel.onchange = (e) => { selectedCostumeBiome = e.target.value; renderCostumeGrid(); };
+    sInp.oninput = (e) => { costumeSearchQuery = e.target.value; renderCostumeGrid(); };
+    renderCostumeGrid();
     body.appendChild(list);
   }
   else if (name === 'bag') {
@@ -1044,7 +1061,7 @@ function openModal(name) {
     const eq = document.createElement('div'); eq.className = 'grid-list'; eq.style.marginBottom = '12px';
     [['Senjata', gs.weaponId], ['Zirah', gs.armorId], ['Perisai', gs.shieldId], ['Aksesori', gs.accessoryId]].forEach(([lbl, id]) => {
       const it = D.getItem(id, gs.customItems);
-      eq.innerHTML += `<div class="item-card"><div class="name">${it ? it.icon + ' ' + it.name : '— Kosong'}</div><div class="sub">${lbl}${it ? ' · ' + D.itemStatText(it) : ''}</div></div>`;
+      eq.innerHTML += `<div class="item-card"><div class="name">${it ? it.icon + ' ' + escHtml(it.name) : '— Kosong'}</div><div class="sub">${lbl}${it ? ' · ' + escHtml(D.itemStatText(it)) : ''}</div></div>`;
     });
     body.appendChild(eq);
     const list = document.createElement('div'); list.className = 'grid-list';
@@ -1053,7 +1070,7 @@ function openModal(name) {
       const isEq = gs.weaponId === id || gs.armorId === id || gs.shieldId === id || gs.accessoryId === id;
       const card = document.createElement('div'); card.className = 'item-card';
       if (isEq) card.style.borderColor = '#f59e0b';
-      card.innerHTML = `<div class="name">${it.icon} ${it.name} ×${qty}</div><div class="sub">${D.itemStatText(it)}</div>`;
+      card.innerHTML = `<div class="name">${it.icon} ${escHtml(it.name)} ×${qty}</div><div class="sub">${escHtml(D.itemStatText(it))}</div>`;
       const b = document.createElement('button'); b.className = 'btn btn-sm ' + (isEq ? 'btn-gold' : ''); b.textContent = isEq ? '✅ Dipakai' : 'Pakai';
       b.onclick = () => { game.equipItem(id); openModal('bag'); };
       card.appendChild(b); list.appendChild(card);
@@ -1204,7 +1221,7 @@ function openModal(name) {
         const pct = Math.max(0, Math.min(100, (hp / mx) * 100));
         const col = pct > 50 ? '#22c55e' : pct > 25 ? '#facc15' : '#ef4444';
         const card = document.createElement('div'); card.className = 'item-card';
-        card.innerHTML = `<div class="name">👤 ${p.name || 'Pemain'} (Lv.${p.lvl || 1})</div>
+        card.innerHTML = `<div class="name">👤 ${escHtml(p.name || 'Pemain')} (Lv.${p.lvl || 1})</div>
           <div class="bar" style="height:7px;margin:2px 0"><i style="width:${pct}%;background:${col}"></i></div>
           <div class="sub">❤️ ${hp.toLocaleString()} / ${mx.toLocaleString()} · Posisi (${Math.round((p.x||0)/D.TILE)}, ${Math.round((p.y||0)/D.TILE)})</div>`;
         const pin = document.createElement('button'); pin.className = 'btn btn-dark btn-sm'; pin.textContent = '🎯 Kompas';

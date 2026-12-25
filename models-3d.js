@@ -522,12 +522,12 @@ export function createShieldMesh(color = '#a16207', id = '') {
     const d = addMesh(g, getGeo('sh_rnd', () => new THREE.CylinderGeometry(0.32, 0.32, 0.07, 14)), stdMat('#92400e'), 0, 0, 0);
     d.rotation.x = Math.PI / 2;
     addMesh(g, getGeo('sh_rim', () => new THREE.TorusGeometry(0.32, 0.032, 6, 16)), stdMat('#94a3b8'), 0, 0, 0.01);
-    addMesh(g, getGeo('sh_bs', () => new THREE.SphereGeometry(0.095, 10, 8)), stdMat('#cbd5e1'), 0, 0, 0.04);
+    addMesh(g, getGeo('sh_bs_wood', () => new THREE.SphereGeometry(0.095, 10, 8)), stdMat('#cbd5e1'), 0, 0, 0.04);
   } else if (id === 'forest_shield') {
     // Emerald Leaf-Shaped Elven Shield
     const leaf = makeExtrudeBlade('sh_leaf', [[0, 0.4], [0.28, 0.18], [0.26, -0.14], [0, -0.4], [-0.26, -0.14], [-0.28, 0.18]], 0.06);
     addMesh(g, leaf, stdMat('#16a34a', { emissive: '#22c55e', emInt: 0.25 }), 0, 0, 0);
-    addMesh(g, getGeo('sh_emb', () => new THREE.OctahedronGeometry(0.11, 0)), stdMat('#86efac', { emissive: '#4ade80', emInt: 1.0 }), 0, 0.02, 0.06, false);
+    addMesh(g, getGeo('sh_emb_for', () => new THREE.OctahedronGeometry(0.11, 0)), stdMat('#86efac', { emissive: '#4ade80', emInt: 1.0 }), 0, 0.02, 0.06, false);
   } else if (id === 'sun_shield') {
     // Golden Sunburst Shield with radiating sun spikes!
     const d = addMesh(g, getGeo('sh_sun', () => new THREE.CylinderGeometry(0.34, 0.34, 0.07, 14)), goldMat, 0, 0, 0);
@@ -537,18 +537,18 @@ export function createShieldMesh(color = '#a16207', id = '') {
       const sp = addMesh(g, getGeo('sh_ray', () => new THREE.ConeGeometry(0.055, 0.2, 4)), goldMat, Math.cos(a) * 0.38, Math.sin(a) * 0.38, 0);
       sp.rotation.z = a - Math.PI / 2;
     }
-    addMesh(g, getGeo('sh_bs', () => new THREE.SphereGeometry(0.11, 10, 8)), stdMat('#fef08a', { emissive: '#f59e0b', emInt: 1.2 }), 0, 0, 0.05, false);
+    addMesh(g, getGeo('sh_bs_sun', () => new THREE.SphereGeometry(0.11, 10, 8)), stdMat('#fef08a', { emissive: '#f59e0b', emInt: 1.2 }), 0, 0, 0.05, false);
   } else if (id === 'crystal_shield') {
     // Faceted Hexagonal Translucent Prism Crystal Shield!
     const hex = addMesh(g, getGeo('sh_hex', () => new THREE.CylinderGeometry(0.38, 0.38, 0.08, 6)), stdMat('#38bdf8', { trans: true, op: 0.86, emissive: '#06b6d4', emInt: 0.55 }), 0, 0, 0);
     hex.rotation.x = Math.PI / 2;
-    addMesh(g, getGeo('sh_emb', () => new THREE.OctahedronGeometry(0.14, 0)), stdMat('#e0f2fe', { emissive: '#38bdf8', emInt: 1.3 }), 0, 0, 0.06, false);
+    addMesh(g, getGeo('sh_emb_big', () => new THREE.OctahedronGeometry(0.14, 0)), stdMat('#e0f2fe', { emissive: '#38bdf8', emInt: 1.3 }), 0, 0, 0.06, false);
   } else if (id === 'dragon_shield') {
     // Grand Crimson & Gold Winged Dragon Emperor Shield with Fiery Core!
     const kite = makeExtrudeBlade('sh_drg', [[-0.36, 0.38], [0, 0.28], [0.36, 0.38], [0.34, -0.06], [0, -0.46], [-0.34, -0.06]], 0.075);
     addMesh(g, kite, stdMat('#991b1b', { emissive: '#ef4444', emInt: 0.3 }), 0, 0, 0);
     addMesh(g, getGeo('sh_dc1', () => new THREE.BoxGeometry(0.58, 0.08, 0.09)), goldMat, 0, 0.26, 0.02);
-    addMesh(g, getGeo('sh_emb', () => new THREE.OctahedronGeometry(0.14, 0)), stdMat('#fde047', { emissive: '#f97316', emInt: 1.5 }), 0, -0.02, 0.07, false);
+    addMesh(g, getGeo('sh_emb_big', () => new THREE.OctahedronGeometry(0.14, 0)), stdMat('#fde047', { emissive: '#f97316', emInt: 1.5 }), 0, -0.02, 0.07, false);
   } else {
     // Steel Knight Heater Shield with embossed cross
     const kite = makeExtrudeBlade('sh_kite', [[-0.28, 0.3], [0.28, 0.3], [0.3, -0.05], [0, -0.38], [-0.3, -0.05]], 0.06);
@@ -1130,6 +1130,12 @@ export function createHeroModel(cloakColor = '#059669', weaponSpec = null, shiel
   };
 }
 
+export function disposeHeroModel(m) {
+  if (!m || !m.aura) return;
+  if (m.aura.mat) m.aura.mat.dispose();
+  if (m.aura.veilMat) m.aura.veilMat.dispose();
+}
+
 export function createNpcModel(npc) {
   const id = npc.id;
   const opts = id === 'elder'
@@ -1578,7 +1584,7 @@ export function createLandmarkModel(p) {
     addMesh(g, getGeo('dp_bs', () => new THREE.BoxGeometry(1.25, 0.45, 1.25)), darkStone, 0, 0.22, 0);
     addMesh(g, getGeo('dp_b2', () => new THREE.CylinderGeometry(0.38, 0.5, 3.7, 10)), stdMat('#b45309', { metal: 0.62, rough: 0.3 }), 0, 2.1, 0);
     addMesh(g, getGeo('dp_g2', () => new THREE.TorusGeometry(0.48, 0.09, 6, 14)), goldMat, 0, 3.1, 0).rotation.x = Math.PI / 2;
-    addMesh(g, getGeo('dp_orb', () => new THREE.SphereGeometry(0.34, 10, 8)), stdMat('#f97316', { emissive: '#f97316', emInt: 1.2 }), 0, 4.25, 0, false);
+    addMesh(g, getGeo('dp_orb_pil', () => new THREE.SphereGeometry(0.34, 10, 8)), stdMat('#f97316', { emissive: '#f97316', emInt: 1.2 }), 0, 4.25, 0, false);
   } else if (t === 'dragon_brazier') {
     addMesh(g, getGeo('db_pd', () => new THREE.BoxGeometry(1.15, 0.58, 1.15)), darkStone, 0, 0.29, 0);
     addMesh(g, getGeo('db_b2', () => new THREE.CylinderGeometry(0.68, 0.44, 0.72, 8)), goldMat, 0, 0.92, 0);
@@ -2304,7 +2310,7 @@ export function createHouseModel(h, unitScale) {
     // Upper pavilion roof + golden dragon orb
     const r2 = addMesh(g, new THREE.ConeGeometry(Math.max(w, d) * 0.6, 1.35, 4), redMat, 0, 4.95, 0);
     r2.rotation.y = Math.PI / 4;
-    addMesh(g, getGeo('dp_orb', () => new THREE.OctahedronGeometry(0.32, 0)), goldMat, 0, 5.82, 0, false);
+    addMesh(g, getGeo('dp_orb_pag', () => new THREE.OctahedronGeometry(0.32, 0)), goldMat, 0, 5.82, 0, false);
     addMesh(g, new THREE.BoxGeometry(1.0, 1.52, 0.18), goldMat, 0, 1.24, d * 0.43 + 0.04);
     for (const sx of [-w * 0.28, w * 0.28]) {
       addMesh(g, new THREE.BoxGeometry(0.56, 0.64, 0.15), glowMat, sx, 1.7, d * 0.43 + 0.05, false);
@@ -2368,8 +2374,8 @@ export function createVillageSupportProp(kind) {
     addMesh(g, getGeo('vs_lg', () => new THREE.BoxGeometry(0.32, 0.42, 0.32)), stdMat('#fef08a', { emissive: '#f59e0b', emInt: 1.5 }), 0.46, 2.4, 0, false);
   } else if (kind === 'signpost') {
     addMesh(g, getGeo('vs_sp', () => new THREE.CylinderGeometry(0.08, 0.1, 2.0, 6)), wd, 0, 1.0, 0);
-    addMesh(g, getGeo('vs_sb', () => new THREE.BoxGeometry(1.15, 0.34, 0.09)), wd, 0.16, 1.72, 0).rotation.z = 0.06;
-    addMesh(g, getGeo('vs_sb', () => new THREE.BoxGeometry(1.0, 0.3, 0.09)), wd, -0.14, 1.32, 0).rotation.y = 0.7;
+    addMesh(g, getGeo('vs_sb1', () => new THREE.BoxGeometry(1.15, 0.34, 0.09)), wd, 0.16, 1.72, 0).rotation.z = 0.06;
+    addMesh(g, getGeo('vs_sb2', () => new THREE.BoxGeometry(1.0, 0.3, 0.09)), wd, -0.14, 1.32, 0).rotation.y = 0.7;
   }
   return g;
 }

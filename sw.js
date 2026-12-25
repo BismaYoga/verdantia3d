@@ -1,4 +1,4 @@
-const CACHE_NAME = 'verdantia3d-pwa-v24';
+const CACHE_NAME = 'verdantia3d-pwa-v25';
 const ASSETS = [
   './',
   './index.html',
@@ -25,7 +25,7 @@ self.addEventListener('activate', (e) => {
 
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
-  if (url.pathname.includes('/api/') || url.pathname.endsWith('/ws')) return;
+  if (url.pathname.includes('/api/') || url.pathname.endsWith('/ws') || url.pathname.includes('/bgm/')) return;
   if (e.request.method !== 'GET') return;
   e.respondWith(
     fetch(e.request)

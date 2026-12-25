@@ -5,8 +5,18 @@
 > **3D Reference Gallery:** `https://bisma1821.tail5d542c.ts.net/game3d/refs/`  
 > **Directory:** `/root/verdantia-3d/` *(100% terpisah dari `/root/openworld-game/` / `/game`)*  
 > **Port:** `127.0.0.1:8094` (`verdantia-3d.service`)  
-> **PWA Cache:** `verdantia3d-pwa-v24`  
+> **PWA Cache:** `verdantia3d-pwa-v25`  
 > **Last Updated:** `2026-12-25` (UTC)
+
+## Pembaruan v25 (`2026-12-25`, `fd431ff1-efda-406b-b5ac-584cbe4b3688`)
+- **Audit & Perbaikan Menyeluruh 14 Bug (`models-3d.js`, `engine-3d.js`, `index.html`, `server.js`, `sw.js`):**
+  1. **Animasi Recoil / Angkat Perisai saat Kena Hit (`engine-3d.js`):** mengeset `player.hurtTimer = 0.25` di `damageLocalPlayer()` & menurunkannya tiap frame di `updateSimulation()`.
+  2. **Fix Fokus Input Pencarian `🔍` di Modal `👗 Lemari Kostum` (`index.html`):** memisahkan fungsi `renderCostumeGrid()` sehingga mengetik pencarian / ganti filter bioma tidak lagi mereset seluruh modal atau memutus fokus keyboard.
+  3. **Fix 4 Bentrok Cache Geometri 3D (`models-3d.js`):** memisahkan kunci `getGeo` untuk `sh_bs_wood`/`sh_bs_sun`, `sh_emb_for`/`sh_emb_big`, `dp_orb_pil`/`dp_orb_pag`, dan `vs_sb1`/`vs_sb2` (terverifikasi `0` bentrok dari 528 geometri).
+  4. **Fix XSS (`index.html`):** menambahkan helper `escHtml()` pada semua render `gs.name`, `p.name`, `it.name`, & deskripsi item di `innerHTML`.
+  5. **Fix Cloud Save Login Overwrite & Pemulihan Lengkap (`index.html`, `engine-3d.js`):** login Cloud tidak lagi menimpa nama/jubah dengan form guest; `applyCloudUserData()` memulihkan `bgm`, `defaultBgm`, `zoom`, `layout`, status tutup peti terbuka (`chestVisuals`), dan struktur istana (`gs.structures`).
+  6. **Fix Sinkronisasi Multiplayer Senjata Tempa Kustom, Istana & Error Room (`engine-3d.js`, `server.js`):** mengirim `weaponVisual` di `join`/`state` & merender fallback `weaponVisual` di `upsertPeer()`, mengirim `structures_sync` saat join, menangani `error`/`team_changed`/`pvp_fx`, dan menginisialisasi field default client WS.
+  7. **Fix Kebocoran Material GPU WebGL & Bloat Cache PWA (`models-3d.js`, `engine-3d.js`, `sw.js`):** menambahkan `disposeHeroModel()` untuk membebaskan `auraMat`/`auraVeilMat` saat ganti kostum/peer keluar/sekutu habis, mengecualikan `/bgm/` dari Cache Storage PWA di `sw.js`, & menampilkan total `potions + elixirs` di tombol `🧪 RAMUAN`. Cache PWA: **`verdantia3d-pwa-v25`**.
 
 ## Pembaruan v24 (`2026-12-25`, `fd431ff1-efda-406b-b5ac-584cbe4b3688`)
 1. **BGM Dinamis Otomatis per Bioma/Tempat & Boss per Daerah (Total 21 Lagu CC0) (`bgm/*`, `engine-3d.js`, `index.html`):**
