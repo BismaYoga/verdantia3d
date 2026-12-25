@@ -1605,7 +1605,16 @@ function openModal(name) {
     wrap.appendChild(cv);
 
     const regRow = document.createElement('div'); regRow.className = 'tabs'; regRow.style.width = '100%';
-    [['Desa','castle',100.5,102.8,'#fef08a'],['Bali','sun',245,105,'#5eead4'],['Sakura','flower',100,232,'#fbcfe8'],['Kristal','crystal',245,245,'#7dd3fc'],['Laut','wave',342,135,'#22d3ee'],['Galaksi','moon',138,345,'#c084fc'],['Naga','flame',355,355,'#fb923c']].forEach(([lbl, ic, tx, ty, col]) => {
+    const mapCoord = (ox, oy) => { const [nx, ny] = D.mapV30ToV31(ox, oy); return [Math.round(nx), Math.round(ny)]; };
+    [
+      ['Desa','castle',D.VILLAGE_CX + 0.5,D.VILLAGE_CY + 2.8,'#fef08a'],
+      ['Bali','sun',...mapCoord(245,105),'#5eead4'],
+      ['Sakura','flower',...mapCoord(100,232),'#fbcfe8'],
+      ['Kristal','crystal',...mapCoord(245,245),'#7dd3fc'],
+      ['Laut','wave',...mapCoord(342,135),'#22d3ee'],
+      ['Galaksi','moon',...mapCoord(138,345),'#c084fc'],
+      ['Naga','flame',...mapCoord(355,355),'#fb923c'],
+    ].forEach(([lbl, ic, tx, ty, col]) => {
       const b = document.createElement('button'); b.className = 'tab';
       b.innerHTML = `${svgIc(ic, 12, col)} ${lbl}`;
       b.onclick = () => { game.setCompass({ x: tx * D.TILE, y: ty * D.TILE, label: lbl, color: col }); toast(`Kompas diarahkan ke ${lbl}`); closeAllModals(); };
@@ -1852,7 +1861,24 @@ function openModal(name) {
     $('dv-god').onclick = () => { dv.god = !dv.god; openModal('dev'); };
     $('dv-nocd').onclick = () => { dv.noCd = !dv.noCd; openModal('dev'); };
     $('dv-lset').onclick = () => { gs.level = Math.max(1, parseInt($('dv-lvl').value) || 1); game.saveProgress(true); toast(`Level diset ke ${gs.level}`); };
-    [['Desa','castle',100.5,102.8],['Hutan','tree',44,44],['Danau','wave',42,152],['Gurun','sun',152,152],['Vulkanik','flame',162,35],['Tundra','ice',28,52],['Rawa','poison',100,175],['Astral','moon',165,165],['Bali (Pura)','sun',245,105],['Sakura','flower',100,232],['Kristal','crystal',245,245],['Bawah Laut','wave',342,135],['Galaksi','moon',138,345],['Istana Naga','flame',355,355]].forEach(([lbl, ic, tx, ty]) => {
+    const tpMap = (ox, oy) => { const [nx, ny] = D.mapV30ToV31(ox, oy); return [Math.round(nx), Math.round(ny)]; };
+    [
+      ['Desa (Inti)','castle',D.VILLAGE_CX + 0.5,D.VILLAGE_CY + 2.8],
+      ['Desa (Pinggiran)','tree',D.VILLAGE_CX + 66,D.VILLAGE_CY],
+      ['Hutan','tree',...tpMap(44,44)],
+      ['Danau','wave',...tpMap(42,152)],
+      ['Gurun','sun',...tpMap(152,152)],
+      ['Vulkanik','flame',...tpMap(162,35)],
+      ['Tundra','ice',...tpMap(28,52)],
+      ['Rawa','poison',...tpMap(100,175)],
+      ['Astral','moon',...tpMap(165,165)],
+      ['Bali (Pura)','sun',...tpMap(245,105)],
+      ['Sakura','flower',...tpMap(100,232)],
+      ['Kristal','crystal',...tpMap(245,245)],
+      ['Bawah Laut','wave',...tpMap(342,135)],
+      ['Galaksi','moon',...tpMap(138,345)],
+      ['Istana Naga','flame',...tpMap(355,355)],
+    ].forEach(([lbl, ic, tx, ty]) => {
       const b = document.createElement('button'); b.className = 'btn btn-dark btn-sm';
       b.innerHTML = `${svgIc(ic, 12)} ${lbl}`;
       b.onclick = () => { game.teleport(tx * D.TILE, ty * D.TILE); closeAllModals(); }; $('dv-tp').appendChild(b);

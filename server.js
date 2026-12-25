@@ -7,7 +7,7 @@ const crypto = require('crypto');
 
 const HOST = '127.0.0.1';
 const PORT = 8094;
-const WORLD_MAX = 25600; // 400 * 64
+const WORLD_MAX = 34304; // 536 * 64 (only Village Rimbun expanded 3x!)
 const DIR = __dirname;
 const DATA_DIR = path.join(DIR, 'data');
 const USERS_PATH = path.join(DATA_DIR, 'users.json');
@@ -184,7 +184,7 @@ let GAME_DATA = null;
 let WORLD = null;
 
 const BIOME_ENEMY_POOLS = {
-  village: [],
+  village: [['slime', 1, 4], ['boar', 2, 5], ['wolf', 3, 7]],
   meadow: [['slime', 1, 4], ['boar', 2, 5]],
   forest: [['slime', 2, 7], ['boar', 3, 8], ['wolf', 5, 11], ['treant', 8, 14]],
   lake: [['crab', 6, 14], ['slime', 4, 9]],
@@ -226,8 +226,8 @@ function getOrCreateRoom(code) {
 
 function isInSafeZone(x, y, extraPad = 0) {
   if (!GAME_DATA) return false;
-  const vCx = 100.5 * GAME_DATA.TILE, vCy = 100.5 * GAME_DATA.TILE;
-  const vR = 36 * GAME_DATA.TILE + extraPad;
+  const vCx = (GAME_DATA.VILLAGE_CX + 0.5) * GAME_DATA.TILE, vCy = (GAME_DATA.VILLAGE_CY + 0.5) * GAME_DATA.TILE;
+  const vR = GAME_DATA.VILLAGE_CORE_SAFE_R * GAME_DATA.TILE + extraPad;
   const dvx = x - vCx, dvy = y - vCy;
   if (dvx * dvx + dvy * dvy < vR * vR) return true;
   if (WORLD && WORLD.houses) {
@@ -243,8 +243,8 @@ function isInSafeZone(x, y, extraPad = 0) {
 
 function pushOutSafeZones(pos, extraPad = 0) {
   if (!GAME_DATA) return;
-  const vCx = 100.5 * GAME_DATA.TILE, vCy = 100.5 * GAME_DATA.TILE;
-  const vR = 36 * GAME_DATA.TILE + extraPad;
+  const vCx = (GAME_DATA.VILLAGE_CX + 0.5) * GAME_DATA.TILE, vCy = (GAME_DATA.VILLAGE_CY + 0.5) * GAME_DATA.TILE;
+  const vR = GAME_DATA.VILLAGE_CORE_SAFE_R * GAME_DATA.TILE + extraPad;
   const dvx = pos.x - vCx, dvy = pos.y - vCy;
   const dv2 = dvx * dvx + dvy * dvy;
   if (dv2 < vR * vR) {
@@ -476,8 +476,8 @@ function handleMessage(client, text) {
     client.name = sanitizeName(msg.name);
     client.color = sanitizeColor(msg.color);
     client.team = sanitizeTeam(msg.team);
-    client.x = Number.isFinite(msg.x) ? Math.max(0, Math.min(WORLD_MAX, Math.round(msg.x))) : 6432;
-    client.y = Number.isFinite(msg.y) ? Math.max(0, Math.min(WORLD_MAX, Math.round(msg.y))) : 6579;
+    client.x = Number.isFinite(msg.x) ? Math.max(0, Math.min(WORLD_MAX, Math.round(msg.x))) : 10784;
+    client.y = Number.isFinite(msg.y) ? Math.max(0, Math.min(WORLD_MAX, Math.round(msg.y))) : 10931;
     client.angle = Number.isFinite(msg.angle) ? Number(msg.angle.toFixed(2)) : 1.57;
     client.hp = Number.isFinite(msg.hp) ? msg.hp : 100;
     client.maxHp = Number.isFinite(msg.maxHp) ? msg.maxHp : 100;
@@ -872,7 +872,7 @@ function attachWebSocket(socket) {
   const client = {
     id: 'p' + (nextClientId++),
     socket, room: null, name: 'Pengelana', color: '#059669', team: 'SOLO',
-    x: 6432, y: 6579, angle: 1.57, hp: 100, maxHp: 100, lvl: 1,
+    x: 10784, y: 10931, angle: 1.57, hp: 100, maxHp: 100, lvl: 1,
     weaponId: 'wood_sword', armorId: 'traveler_tunic', shieldId: null, weaponVisual: null, outfit: null, mountId: null, scale: 1,
     walking: false, alive: true, closed: false, buf: Buffer.alloc(0), fragOpcode: 0, fragChunks: [],
   };
@@ -989,6 +989,9 @@ setInterval(() => {
     const MIN_SPAWN_SEP = 280;
     const LOCAL_WILD_CAP = 8;
     const ROOM_WILD_CAP = 64;
+    const vCx = (GAME_DATA.VILLAGE_CX + 0.5) * TILE, vCy = (GAME_DATA.VILLAGE_CY + 0.5) * TILE;
+    const villageSafeR = GAME_DATA.VILLAGE_CORE_SAFE_R * TILE;
+    const villageSpawnMinR = (GAME_DATA.VILLAGE_CORE_SAFE_R + 2) * TILE;
     if (now - room.lastSpawnAt >= 3200) {
       room.lastSpawnAt = now;
       let totalWild = 0;
@@ -999,31 +1002,37 @@ setInterval(() => {
           if (totalWild >= ROOM_WILD_CAP) break;
           if (checkedCenters.some((c) => Math.hypot(c.x - p.x, c.y - p.y) < 820)) continue;
           checkedCenters.push({ x: p.x, y: p.y });
-          let localWild = 0;
-          for (const e of room.enemies.values()) {
-            if (!e.isBoss && Math.hypot(e.x - p.x, e.y - p.y) < 1350) localWild++;
-          }
-          if (localWild >= LOCAL_WILD_CAP) continue;
+          // Don't try spawning while player is deep inside the safe Core Village
+          if (Math.hypot(p.x - vCx, p.y - vCy) < villageSafeR - 2 * TILE) continue;
           const btx = Math.max(0, Math.min(GAME_DATA.MAP_W - 1, Math.floor(p.x / TILE)));
           const bty = Math.max(0, Math.min(GAME_DATA.MAP_H - 1, Math.floor(p.y / TILE)));
           const biome = WORLD.getBiomeAtTile(btx, bty);
           const pool = BIOME_ENEMY_POOLS[biome];
           if (!pool || !pool.length) continue;
-          const want = Math.min(2, LOCAL_WILD_CAP - localWild, ROOM_WILD_CAP - totalWild);
+          const isOuterVillage = biome === 'village';
+          const localCap = isOuterVillage ? 5 : LOCAL_WILD_CAP;
+          const minSep = isOuterVillage ? 360 : MIN_SPAWN_SEP;
+          const safePad = isOuterVillage ? 90 : 140;
+          let localWild = 0;
+          for (const e of room.enemies.values()) {
+            if (!e.isBoss && Math.hypot(e.x - p.x, e.y - p.y) < 1350) localWild++;
+          }
+          if (localWild >= localCap) continue;
+          const want = Math.min(2, localCap - localWild, ROOM_WILD_CAP - totalWild);
           for (let i = 0; i < want; i++) {
             const [etype, lo, hi] = pool[Math.floor(Math.random() * pool.length)];
-            // Try up to 5 candidate points to guarantee wide spacing from other enemies!
-            for (let attempt = 0; attempt < 5; attempt++) {
+            // Try up to 6 candidate points to guarantee wide spacing from houses & other enemies!
+            for (let attempt = 0; attempt < 6; attempt++) {
               const ang = Math.random() * Math.PI * 2;
               const d = 480 + Math.random() * 760;
               const ex = Math.max(300, Math.min(WORLD_MAX - 300, p.x + Math.cos(ang) * d));
               const ey = Math.max(300, Math.min(WORLD_MAX - 300, p.y + Math.sin(ang) * d));
               if (WORLD.isSolidTile(WORLD.getTile(Math.floor(ex / TILE), Math.floor(ey / TILE)))) continue;
-              if (Math.hypot(ex - 100.5 * TILE, ey - 100.5 * TILE) < 39 * TILE) continue;
-              if (isInSafeZone(ex, ey, 140)) continue;
+              if (Math.hypot(ex - vCx, ey - vCy) < villageSpawnMinR) continue;
+              if (isInSafeZone(ex, ey, safePad)) continue;
               let tooClose = false;
               for (const other of room.enemies.values()) {
-                if (Math.hypot(other.x - ex, other.y - ey) < MIN_SPAWN_SEP) { tooClose = true; break; }
+                if (Math.hypot(other.x - ex, other.y - ey) < minSep) { tooClose = true; break; }
               }
               if (tooClose) continue;
               const lvl = lo + Math.floor(Math.random() * (hi - lo + 1));
@@ -1036,8 +1045,7 @@ setInterval(() => {
       }
     }
 
-    // 2. Move enemies with anti-swarm cap (max 2 wild chasers/player), leash, village safe zone & separation
-    const vCx = 100.5 * TILE, vCy = 100.5 * TILE, villageSafeR = 36 * TILE;
+    // 2. Move enemies with anti-swarm cap (max 2 wild chasers/player), leash, core village safe zone & separation
     const MAX_WILD_CHASERS = 2;
     const WILD_AGGRO_R = 330;
     const WILD_LEASH_R = 580;

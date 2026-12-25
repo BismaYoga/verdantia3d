@@ -5,8 +5,19 @@
 > **3D Reference Gallery:** `https://bisma1821.tail5d542c.ts.net/game3d/refs/`  
 > **Directory:** `/root/verdantia-3d/` *(100% terpisah dari `/root/openworld-game/` / `/game`)*  
 > **Port:** `127.0.0.1:8094` (`verdantia-3d.service`)  
-> **PWA Cache:** `verdantia3d-pwa-v30`  
+> **PWA Cache:** `verdantia3d-pwa-v31`  
 > **Last Updated:** `2026-12-25` (UTC)
+
+## Pembaruan v31 (`2026-12-25`, `78e8d25e-4b87-4974-b2c0-d1f41c6dbd42`)
+1. **Perluasan 3× Khusus Wilayah Desa Rimbun Tanpa Memperluas Bioma Lain (`game-data.js`, `engine-3d.js`, `server.js`, `index.html`):**
+   - Memperluas peta dari `400×400 → 536×536` (`WORLD_MAX = 34304`) dengan **hanya menyisipkan ruang perluasan di Wilayah Desa Rimbun** (`VILLAGE_PAD = +68` tile per sisi → pusat `(168, 168)`, **`VILLAGE_R = 102` tile / diameter `204` tile = tepat 3× diameter `68` tile di `v30`**).
+   - Menggunakan fungsi bijeksi radial eksak **`mapV30ToV31` / `mapV31ToV30`** sehingga seluruh **14 bioma & realm luar** (Hutan, Danau, Gurun, Vulkanik, Tundra, Rawa, Astral, Bali, Sakura, Kristal, Bawah Laut, Galaksi, Istana Naga), **50/50 Altar Boss**, 4 Kuil, landmark ikonik, & peti tetap utuh dengan ukuran yang tidak dibesarkan. Migrasi koordinat save lama (`mapVer !== 31`) juga berjalan otomatis di `normalizeSave()`.
+2. **Rumah Pinggiran Desa Berjauhan + Monster Liar di Wilayah Perluasan Desa (`game-data.js`, `server.js`, `engine-3d.js`):**
+   - **Inti Desa (`r ≤ 35` tile)** tetap **100% aman bebas monster** (20 bangunan inti + 12 NPC inti/warga + Alun-Alun Utama & Jalan Lingkar Dalam).
+   - **Wilayah Perluasan Desa (`r = 35..102` tile)** dilengkapi Jalan Lingkar Luar (`r = 66`), 4 jalan raya lurus sampai **4 Gerbang Kayu Utama di tepi luar desa (`r = 99`)**, 4 kolam dangkal desa, rumpun hutan desa, **22 rumah warga beragam gaya yang sengaja ditempatkan berjauhan (jarak minimal `≥ 24` tile antar rumah, `safeR = 200px` hanya di teras rumah)**, 4 pos ronda NPC & 4 api unggun perempatan, 6 peti harta baru, serta lampu jalan/bangku/papan penunjuk.
+   - Mengaktifkan spawn monster liar ramah pemula (`Slime Lv.1–4`, `Babi Hutan Lv.2–5`, `Serigala Lv.3–7`, cap lokal `5` monster/klaster, jarak minimal `360px`) di **95,1% area padang terbuka** antara rumah-rumah pinggiran desa (baik multiplayer di `server.js` maupun mode lokal di `engine-3d.js`).
+3. **Optimasi Kecepatan Generate Map (`game-data.js`):**
+   - Mengganti loop `reserved()` O(N) per tile dengan *bitmask* `Uint8Array` O(1) (`reservedTile`), memangkas waktu `generateWorldData()` di peta `536×536` dari `3,77s → ~1,0s` (~3,7× lebih cepat). Cache PWA: **`verdantia3d-pwa-v31`**.
 
 ## Pembaruan v30 (`2026-12-25`, `fd431ff1-efda-406b-b5ac-584cbe4b3688`)
 1. **Ekspansi Peta `320×320 → 400×400` & Perluasan Desa Rimbun (`game-data.js`, `server.js`, `engine-3d.js`, `index.html`):**

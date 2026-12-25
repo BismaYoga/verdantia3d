@@ -1,12 +1,33 @@
 // Verdantia 3D — Shared Reference Data (extracted faithfully from Verdantia 2D)
-export const MAP_W = 400;
-export const MAP_H = 400;
+export const MAP_W = 536;
+export const MAP_H = 536;
 export const TILE = 64;        // Logical 2D coord scale (1:1 with server)
 export const WORLD_W = MAP_W * TILE;
 export const WORLD_H = MAP_H * TILE;
 export const UNIT_SCALE = 1 / 24; // 1 logical px = 1/24 3D meter (~2.67m per tile)
 export const TILE_3D = TILE * UNIT_SCALE;
-export const WORLD_SCALE = 1.25; // Expanded 400x400 world with spacious Village Rimbun!
+export const WORLD_SCALE = 1.25; // v30 outer-world base scale (other biomes stay untouched!)
+export const VILLAGE_PAD = 68;   // Extra radius added ONLY to Village Rimbun (34 -> 102 = 3x diameter!)
+export const VILLAGE_CX = 168;   // 100 + VILLAGE_PAD
+export const VILLAGE_CY = 168;   // 100 + VILLAGE_PAD
+export const VILLAGE_R = 102;    // 3x v30 village radius (diameter 204 tiles!)
+export const VILLAGE_CORE_SAFE_R = 35; // Core town stays 100% safe; outer village (r=35..102) has spaced houses & wild monsters!
+
+// Exact radial bijection between v31 (536x536, ONLY Village expanded 3x) and v30 (400x400) outer world!
+export function mapV30ToV31(ox, oy) {
+  const dx = ox - 100, dy = oy - 100;
+  const r = Math.hypot(dx, dy);
+  if (r < 0.001) return [VILLAGE_CX, VILLAGE_CY];
+  const nr = r + VILLAGE_PAD;
+  return [VILLAGE_CX + (dx / r) * nr, VILLAGE_CY + (dy / r) * nr];
+}
+export function mapV31ToV30(nx, ny) {
+  const dx = nx - VILLAGE_CX, dy = ny - VILLAGE_CY;
+  const r = Math.hypot(dx, dy);
+  if (r <= VILLAGE_PAD) return [100, 100];
+  const or = r - VILLAGE_PAD;
+  return [100 + (dx / r) * or, 100 + (dy / r) * or];
+}
 
 const T_WATER = 0, T_GRASS = 1, T_FOREST = 2, T_SAND = 3, T_STONE = 4,
         T_BASALT = 5, T_LAVA = 6, T_ROAD = 7, T_BRIDGE = 8, T_PLAZA = 9, T_SHALLOW = 10,
@@ -406,62 +427,64 @@ const ENEMY_TYPES = {
   };
   const SUMMON_ORDER = ['wolf_spirit', 'stone_golem', 'mini_drake', 'shadow_knight', 'healer_wisp'];
 
-  // Boss Summoning Altars in outer world (scaled to 400x400 & kept well outside expanded Village Rimbun!)
+  // Boss Summoning Altars in outer world (preserved outside 3x Village Rimbun via exact radial shift!)
   const S = (v) => Math.round(v * WORLD_SCALE);
+  const PV = (x400, y400) => { const [nx, ny] = mapV30ToV31(x400, y400); return { tx: Math.round(nx), ty: Math.round(ny) }; };
+  const P = (x320, y320) => PV(S(x320), S(y320));
   const BOSS_ALTAR_SPECS = [
-    { id: 'altar_slime_king', bossType: 'boss_slime_king', level: 12,  tier: 'easy',   name: 'Altar Raja Slime',       tx: 62,  ty: 68,  color: '#4ade80' },
-    { id: 'altar_boar_alpha', bossType: 'boss_boar_alpha', level: 22,  tier: 'easy',   name: 'Altar Babi Raksasa',     tx: S(52),  ty: S(48),  color: '#4ade80' },
-    { id: 'altar_crab_titan', bossType: 'boss_crab_titan', level: 34,  tier: 'easy',   name: 'Altar Kepiting Raksasa', tx: 66,  ty: 136, color: '#4ade80' },
-    { id: 'altar_wolf_moon',  bossType: 'boss_wolf_moon',  level: 48,  tier: 'medium', name: 'Altar Serigala Bulan',   tx: S(36),  ty: S(20),  color: '#facc15' },
-    { id: 'altar_forest',     bossType: 'boss_forest',     level: 60,  tier: 'medium', name: 'Altar Raja Rimba',       tx: S(22),  ty: S(46),  color: '#facc15' },
-    { id: 'altar_shadow',     bossType: 'boss_shadow',     level: 70,  tier: 'medium', name: 'Altar Ratu Bayangan',    tx: S(14),  ty: S(82),  color: '#facc15' },
-    { id: 'altar_desert',     bossType: 'boss_desert',     level: 75,  tier: 'medium', name: 'Altar Faraon Badai',     tx: S(136), ty: S(108), color: '#facc15' },
-    { id: 'altar_thunder',    bossType: 'boss_thunder',    level: 85,  tier: 'hard',   name: 'Altar Titan Petir',      tx: S(78),  ty: S(16),  color: '#fb923c' },
-    { id: 'altar_ice',        bossType: 'boss_ice',        level: 90,  tier: 'hard',   name: 'Altar Leviathan Es',     tx: S(22),  ty: S(132), color: '#fb923c' },
-    { id: 'altar_venom',      bossType: 'boss_venom',      level: 95,  tier: 'hard',   name: 'Altar Hydra Rawa',       tx: S(80),  ty: S(144), color: '#fb923c' },
-    { id: 'altar_obsidian',   bossType: 'boss_obsidian',   level: 108, tier: 'hard',   name: 'Altar Golem Obsidian',   tx: S(108), ty: S(54),  color: '#fb923c' },
-    { id: 'altar_magma',      bossType: 'boss_magma',      level: 120, tier: 'hard',   name: 'Altar Kaisar Magma',     tx: S(142), ty: S(36),  color: '#fb923c' },
-    { id: 'altar_celestial',  bossType: 'boss_celestial',  level: 150, tier: 'mythic', name: 'Altar Naga Langit',      tx: S(144), ty: S(142), color: '#f43f5e' },
-    { id: 'altar_void_god',   bossType: 'boss_void_god',   level: 200, tier: 'mythic', name: 'Altar Dewa Kegelapan',   tx: S(12),  ty: S(12),  color: '#f43f5e' },
-    { id: 'altar_chrono',     bossType: 'boss_chrono',     level: 225, tier: 'mythic', name: 'Altar Penguasa Waktu',   tx: S(112), ty: S(18),  color: '#38bdf8' },
-    { id: 'altar_abyss',      bossType: 'boss_abyss',      level: 250, tier: 'mythic', name: 'Altar Leviathan Jurang', tx: S(16),  ty: S(118), color: '#a855f7' },
-    { id: 'altar_seraph',     bossType: 'boss_seraph',     level: 275, tier: 'mythic', name: 'Altar Seraphim Surya',   tx: S(148), ty: S(78),  color: '#fde047' },
-    { id: 'altar_eternal',      bossType: 'boss_eternal',      level: 300, tier: 'mythic', name: 'Altar Raja Keabadian',   tx: S(80),  ty: S(8),   color: '#e879f9' },
-    { id: 'altar_titan_astral', bossType: 'boss_titan_astral', level: 350, tier: 'mythic', name: 'Altar Titan Astral',     tx: S(132), ty: S(132), color: '#38bdf8' },
-    { id: 'altar_omega',        bossType: 'boss_omega',        level: 400, tier: 'mythic', name: 'Altar Kaisar Omega',     tx: S(18),  ty: S(44),  color: '#fde047' },
+    { id: 'altar_slime_king', bossType: 'boss_slime_king', level: 12,  tier: 'easy',   name: 'Altar Raja Slime',       ...PV(62, 68),   color: '#4ade80' },
+    { id: 'altar_boar_alpha', bossType: 'boss_boar_alpha', level: 22,  tier: 'easy',   name: 'Altar Babi Raksasa',     ...P(52, 48),    color: '#4ade80' },
+    { id: 'altar_crab_titan', bossType: 'boss_crab_titan', level: 34,  tier: 'easy',   name: 'Altar Kepiting Raksasa', ...PV(66, 136),  color: '#4ade80' },
+    { id: 'altar_wolf_moon',  bossType: 'boss_wolf_moon',  level: 48,  tier: 'medium', name: 'Altar Serigala Bulan',   ...P(36, 20),    color: '#facc15' },
+    { id: 'altar_forest',     bossType: 'boss_forest',     level: 60,  tier: 'medium', name: 'Altar Raja Rimba',       ...P(22, 46),    color: '#facc15' },
+    { id: 'altar_shadow',     bossType: 'boss_shadow',     level: 70,  tier: 'medium', name: 'Altar Ratu Bayangan',    ...P(14, 82),    color: '#facc15' },
+    { id: 'altar_desert',     bossType: 'boss_desert',     level: 75,  tier: 'medium', name: 'Altar Faraon Badai',     ...P(136, 108),  color: '#facc15' },
+    { id: 'altar_thunder',    bossType: 'boss_thunder',    level: 85,  tier: 'hard',   name: 'Altar Titan Petir',      ...P(78, 16),    color: '#fb923c' },
+    { id: 'altar_ice',        bossType: 'boss_ice',        level: 90,  tier: 'hard',   name: 'Altar Leviathan Es',     ...P(22, 132),   color: '#fb923c' },
+    { id: 'altar_venom',      bossType: 'boss_venom',      level: 95,  tier: 'hard',   name: 'Altar Hydra Rawa',       ...P(80, 144),   color: '#fb923c' },
+    { id: 'altar_obsidian',   bossType: 'boss_obsidian',   level: 108, tier: 'hard',   name: 'Altar Golem Obsidian',   ...P(108, 54),   color: '#fb923c' },
+    { id: 'altar_magma',      bossType: 'boss_magma',      level: 120, tier: 'hard',   name: 'Altar Kaisar Magma',     ...P(142, 36),   color: '#fb923c' },
+    { id: 'altar_celestial',  bossType: 'boss_celestial',  level: 150, tier: 'mythic', name: 'Altar Naga Langit',      ...P(144, 142),  color: '#f43f5e' },
+    { id: 'altar_void_god',   bossType: 'boss_void_god',   level: 200, tier: 'mythic', name: 'Altar Dewa Kegelapan',   ...P(12, 12),    color: '#f43f5e' },
+    { id: 'altar_chrono',     bossType: 'boss_chrono',     level: 225, tier: 'mythic', name: 'Altar Penguasa Waktu',   ...P(112, 18),   color: '#38bdf8' },
+    { id: 'altar_abyss',      bossType: 'boss_abyss',      level: 250, tier: 'mythic', name: 'Altar Leviathan Jurang', ...P(16, 118),   color: '#a855f7' },
+    { id: 'altar_seraph',     bossType: 'boss_seraph',     level: 275, tier: 'mythic', name: 'Altar Seraphim Surya',   ...P(148, 78),   color: '#fde047' },
+    { id: 'altar_eternal',      bossType: 'boss_eternal',      level: 300, tier: 'mythic', name: 'Altar Raja Keabadian',   ...P(80, 8),     color: '#e879f9' },
+    { id: 'altar_titan_astral', bossType: 'boss_titan_astral', level: 350, tier: 'mythic', name: 'Altar Titan Astral',     ...P(132, 132),  color: '#38bdf8' },
+    { id: 'altar_omega',        bossType: 'boss_omega',        level: 400, tier: 'mythic', name: 'Altar Kaisar Omega',     ...P(18, 44),    color: '#fde047' },
     // Lv.450–650 Apex Bosses (Pulau Bali, Negeri Sakura, Ngarai Kristal)
-    { id: 'altar_barong',         bossType: 'boss_barong',         level: 450, tier: 'apex', name: 'Altar Barong Raksasa',        tx: S(184), ty: S(56),  color: '#fbbf24' },
-    { id: 'altar_rangda',         bossType: 'boss_rangda',         level: 500, tier: 'apex', name: 'Altar Rangda Kuno',           tx: S(214), ty: S(44),  color: '#f43f5e' },
-    { id: 'altar_shogun_sakura',  bossType: 'boss_shogun_sakura',  level: 550, tier: 'apex', name: 'Altar Shogun Sakura',         tx: S(52),  ty: S(186), color: '#f9a8d4' },
-    { id: 'altar_kitsune',        bossType: 'boss_kitsune',        level: 600, tier: 'apex', name: 'Altar Kitsune 9 Ekor',        tx: S(108), ty: S(204), color: '#fb7185' },
-    { id: 'altar_crystal_archon', bossType: 'boss_crystal_archon', level: 650, tier: 'apex', name: 'Altar Archon Kristal',        tx: S(176), ty: S(178), color: '#38bdf8' },
+    { id: 'altar_barong',         bossType: 'boss_barong',         level: 450, tier: 'apex', name: 'Altar Barong Raksasa',        ...P(184, 56),  color: '#fbbf24' },
+    { id: 'altar_rangda',         bossType: 'boss_rangda',         level: 500, tier: 'apex', name: 'Altar Rangda Kuno',           ...P(214, 44),  color: '#f43f5e' },
+    { id: 'altar_shogun_sakura',  bossType: 'boss_shogun_sakura',  level: 550, tier: 'apex', name: 'Altar Shogun Sakura',         ...P(52, 186),  color: '#f9a8d4' },
+    { id: 'altar_kitsune',        bossType: 'boss_kitsune',        level: 600, tier: 'apex', name: 'Altar Kitsune 9 Ekor',        ...P(108, 204), color: '#fb7185' },
+    { id: 'altar_crystal_archon', bossType: 'boss_crystal_archon', level: 650, tier: 'apex', name: 'Altar Archon Kristal',        ...P(176, 178), color: '#38bdf8' },
     // Lv.700–1000 Supreme Bosses (EXACT step 25!)
-    { id: 'altar_lv700',  bossType: 'boss_lv700',  level: 700,  tier: 'supreme', name: 'Altar Dewa Ombak',         tx: S(220), ty: S(106), color: '#22d3ee' },
-    { id: 'altar_lv725',  bossType: 'boss_lv725',  level: 725,  tier: 'supreme', name: 'Altar Titan Karang',       tx: S(210), ty: S(128), color: '#f59e0b' },
-    { id: 'altar_lv750',  bossType: 'boss_lv750',  level: 750,  tier: 'supreme', name: 'Altar Pura Agung',         tx: S(196), ty: S(84),  color: '#fde047' },
-    { id: 'altar_lv775',  bossType: 'boss_lv775',  level: 775,  tier: 'supreme', name: 'Altar Petir Sakura',       tx: S(34),  ty: S(214), color: '#f472b6' },
-    { id: 'altar_lv800',  bossType: 'boss_lv800',  level: 800,  tier: 'supreme', name: 'Altar Empress Kelopak',    tx: S(82),  ty: S(220), color: '#fda4af' },
-    { id: 'altar_lv825',  bossType: 'boss_lv825',  level: 825,  tier: 'supreme', name: 'Altar Leviathan Prisma',   tx: S(198), ty: S(162), color: '#60a5fa' },
-    { id: 'altar_lv850',  bossType: 'boss_lv850',  level: 850,  tier: 'supreme', name: 'Altar Colossus Berlian',   tx: S(222), ty: S(170), color: '#bae6fd' },
-    { id: 'altar_lv875',  bossType: 'boss_lv875',  level: 875,  tier: 'supreme', name: 'Altar Valkyrie Bintang',   tx: S(158), ty: S(212), color: '#fde047' },
-    { id: 'altar_lv900',  bossType: 'boss_lv900',  level: 900,  tier: 'supreme', name: 'Altar Penguasa Galaksi',   tx: S(186), ty: S(204), color: '#c084fc' },
-    { id: 'altar_lv925',  bossType: 'boss_lv925',  level: 925,  tier: 'supreme', name: 'Altar Titan Nebula',       tx: S(216), ty: S(196), color: '#e879f9' },
-    { id: 'altar_lv950',  bossType: 'boss_lv950',  level: 950,  tier: 'supreme', name: 'Altar Raja Singularitas',  tx: S(190), ty: S(224), color: '#f43f5e' },
-    { id: 'altar_lv975',  bossType: 'boss_lv975',  level: 975,  tier: 'supreme', name: 'Altar Dewa Kehampaan',     tx: S(212), ty: S(220), color: '#fb7185' },
-    { id: 'altar_lv1000', bossType: 'boss_lv1000', level: 1000, tier: 'supreme', name: 'Altar Penguasa Multiverse',tx: S(226), ty: S(222), color: '#fef08a' },
+    { id: 'altar_lv700',  bossType: 'boss_lv700',  level: 700,  tier: 'supreme', name: 'Altar Dewa Ombak',         ...P(220, 106), color: '#22d3ee' },
+    { id: 'altar_lv725',  bossType: 'boss_lv725',  level: 725,  tier: 'supreme', name: 'Altar Titan Karang',       ...P(210, 128), color: '#f59e0b' },
+    { id: 'altar_lv750',  bossType: 'boss_lv750',  level: 750,  tier: 'supreme', name: 'Altar Pura Agung',         ...P(196, 84),  color: '#fde047' },
+    { id: 'altar_lv775',  bossType: 'boss_lv775',  level: 775,  tier: 'supreme', name: 'Altar Petir Sakura',       ...P(34, 214),  color: '#f472b6' },
+    { id: 'altar_lv800',  bossType: 'boss_lv800',  level: 800,  tier: 'supreme', name: 'Altar Empress Kelopak',    ...P(82, 220),  color: '#fda4af' },
+    { id: 'altar_lv825',  bossType: 'boss_lv825',  level: 825,  tier: 'supreme', name: 'Altar Leviathan Prisma',   ...P(198, 162), color: '#60a5fa' },
+    { id: 'altar_lv850',  bossType: 'boss_lv850',  level: 850,  tier: 'supreme', name: 'Altar Colossus Berlian',   ...P(222, 170), color: '#bae6fd' },
+    { id: 'altar_lv875',  bossType: 'boss_lv875',  level: 875,  tier: 'supreme', name: 'Altar Valkyrie Bintang',   ...P(158, 212), color: '#fde047' },
+    { id: 'altar_lv900',  bossType: 'boss_lv900',  level: 900,  tier: 'supreme', name: 'Altar Penguasa Galaksi',   ...P(186, 204), color: '#c084fc' },
+    { id: 'altar_lv925',  bossType: 'boss_lv925',  level: 925,  tier: 'supreme', name: 'Altar Titan Nebula',       ...P(216, 196), color: '#e879f9' },
+    { id: 'altar_lv950',  bossType: 'boss_lv950',  level: 950,  tier: 'supreme', name: 'Altar Raja Singularitas',  ...P(190, 224), color: '#f43f5e' },
+    { id: 'altar_lv975',  bossType: 'boss_lv975',  level: 975,  tier: 'supreme', name: 'Altar Dewa Kehampaan',     ...P(212, 220), color: '#fb7185' },
+    { id: 'altar_lv1000', bossType: 'boss_lv1000', level: 1000, tier: 'supreme', name: 'Altar Penguasa Multiverse',...P(226, 222), color: '#fef08a' },
     // 12 New Realm Boss Altars (Bawah Laut, Galaksi, Istana Naga!)
-    { id: 'altar_lv1050', bossType: 'boss_lv1050', level: 1050, tier: 'ocean',  name: 'Altar Kraken Abyssal',       tx: S(262), ty: S(56),  color: '#22d3ee' },
-    { id: 'altar_lv1100', bossType: 'boss_lv1100', level: 1100, tier: 'ocean',  name: 'Altar Raja Karang',          tx: S(292), ty: S(78),  color: '#2dd4bf' },
-    { id: 'altar_lv1150', bossType: 'boss_lv1150', level: 1150, tier: 'ocean',  name: 'Altar Leviathan Palung',     tx: S(268), ty: S(128), color: '#38bdf8' },
-    { id: 'altar_lv1200', bossType: 'boss_lv1200', level: 1200, tier: 'ocean',  name: 'Altar Penguasa Laut',        tx: S(296), ty: S(158), color: '#67e8f9' },
-    { id: 'altar_lv1250', bossType: 'boss_lv1250', level: 1250, tier: 'cosmic', name: 'Altar Titan Bintang',        tx: S(58),  ty: S(268), color: '#a78bfa' },
-    { id: 'altar_lv1300', bossType: 'boss_lv1300', level: 1300, tier: 'cosmic', name: 'Altar Lubang Hitam',         tx: S(118), ty: S(274), color: '#c084fc' },
-    { id: 'altar_lv1350', bossType: 'boss_lv1350', level: 1350, tier: 'cosmic', name: 'Altar Ratu Supernova',       tx: S(86),  ty: S(300), color: '#f0abfc' },
-    { id: 'altar_lv1400', bossType: 'boss_lv1400', level: 1400, tier: 'cosmic', name: 'Altar Kaisar Galaksi',       tx: S(156), ty: S(296), color: '#e879f9' },
-    { id: 'altar_lv1450', bossType: 'boss_lv1450', level: 1450, tier: 'dragon', name: 'Altar Naga Emas',            tx: S(256), ty: S(256), color: '#fde047' },
-    { id: 'altar_lv1500', bossType: 'boss_lv1500', level: 1500, tier: 'dragon', name: 'Altar Naga Petir',           tx: S(292), ty: S(258), color: '#60a5fa' },
-    { id: 'altar_lv1550', bossType: 'boss_lv1550', level: 1550, tier: 'dragon', name: 'Altar Naga Void',            tx: S(258), ty: S(294), color: '#f43f5e' },
-    { id: 'altar_lv1600', bossType: 'boss_lv1600', level: 1600, tier: 'dragon', name: 'Altar Maharaja Naga',        tx: S(296), ty: S(296), color: '#f97316' },
+    { id: 'altar_lv1050', bossType: 'boss_lv1050', level: 1050, tier: 'ocean',  name: 'Altar Kraken Abyssal',       ...P(262, 56),  color: '#22d3ee' },
+    { id: 'altar_lv1100', bossType: 'boss_lv1100', level: 1100, tier: 'ocean',  name: 'Altar Raja Karang',          ...P(292, 78),  color: '#2dd4bf' },
+    { id: 'altar_lv1150', bossType: 'boss_lv1150', level: 1150, tier: 'ocean',  name: 'Altar Leviathan Palung',     ...P(268, 128), color: '#38bdf8' },
+    { id: 'altar_lv1200', bossType: 'boss_lv1200', level: 1200, tier: 'ocean',  name: 'Altar Penguasa Laut',        ...P(296, 158), color: '#67e8f9' },
+    { id: 'altar_lv1250', bossType: 'boss_lv1250', level: 1250, tier: 'cosmic', name: 'Altar Titan Bintang',        ...P(58, 268),  color: '#a78bfa' },
+    { id: 'altar_lv1300', bossType: 'boss_lv1300', level: 1300, tier: 'cosmic', name: 'Altar Lubang Hitam',         ...P(118, 274), color: '#c084fc' },
+    { id: 'altar_lv1350', bossType: 'boss_lv1350', level: 1350, tier: 'cosmic', name: 'Altar Ratu Supernova',       ...P(86, 300),  color: '#f0abfc' },
+    { id: 'altar_lv1400', bossType: 'boss_lv1400', level: 1400, tier: 'cosmic', name: 'Altar Kaisar Galaksi',       ...P(156, 296), color: '#e879f9' },
+    { id: 'altar_lv1450', bossType: 'boss_lv1450', level: 1450, tier: 'dragon', name: 'Altar Naga Emas',            ...P(256, 256), color: '#fde047' },
+    { id: 'altar_lv1500', bossType: 'boss_lv1500', level: 1500, tier: 'dragon', name: 'Altar Naga Petir',           ...P(292, 258), color: '#60a5fa' },
+    { id: 'altar_lv1550', bossType: 'boss_lv1550', level: 1550, tier: 'dragon', name: 'Altar Naga Void',            ...P(258, 294), color: '#f43f5e' },
+    { id: 'altar_lv1600', bossType: 'boss_lv1600', level: 1600, tier: 'dragon', name: 'Altar Maharaja Naga',        ...P(296, 296), color: '#f97316' },
   ];
 
   // Shop Catalog
@@ -711,9 +734,11 @@ export function generateWorldData() {
   let enemies = [], projectiles = [], drops = [], particles = [], floats = [], slashArcs = [], afterimages = [], spellEffects = [], activeZones = [];
   let allies = [], bossAltars = [];
 
-  const VILLAGE_CX = 100, VILLAGE_CY = 100, VILLAGE_R = 34;
   const S = (v) => Math.round(v * WORLD_SCALE);
-  const BOSS_ARENA = { cx: S(130) * TILE, cy: S(28) * TILE, r: 9 * TILE };
+  const P = (x320, y320) => { const [nx, ny] = mapV30ToV31(S(x320), S(y320)); return [Math.round(nx), Math.round(ny)]; };
+  const PF = (x320, y320) => mapV30ToV31(x320 * WORLD_SCALE, y320 * WORLD_SCALE);
+  const [bossTx, bossTy] = P(130, 28);
+  const BOSS_ARENA = { cx: bossTx * TILE, cy: bossTy * TILE, r: 9 * TILE };
   const setTile = (tx, ty, t) => { if (tx >= 0 && ty >= 0 && tx < MAP_W && ty < MAP_H) tiles[ty * MAP_W + tx] = t; };
   const getTile = (tx, ty) => (tx < 0 || ty < 0 || tx >= MAP_W || ty >= MAP_H) ? T_WATER : tiles[ty * MAP_W + tx];
   const isWaterTile = (t) => t === T_WATER || t === T_TROPICAL_WATER;
@@ -723,7 +748,8 @@ export function generateWorldData() {
     const dv = dist(tx, ty, VILLAGE_CX, VILLAGE_CY);
     if (dv <= VILLAGE_R) return 'village';
     if (dv <= VILLAGE_R + 7) return 'meadow';
-    const ux = tx / WORLD_SCALE, uy = ty / WORLD_SCALE;
+    const [ox, oy] = mapV31ToV30(tx, ty);
+    const ux = ox / WORLD_SCALE, uy = oy / WORLD_SCALE;
     const n1 = smoothNoise(ux, uy, 18, 42), n2 = smoothNoise(ux, uy, 11, 99);
     const wx = ux + (n1 - 0.5) * 26 + (n2 - 0.5) * 14;
     const wy = uy + (n2 - 0.5) * 26 + (n1 - 0.5) * 14;
@@ -794,20 +820,39 @@ export function generateWorldData() {
             
     for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) {
       const idx = y * MAP_W + x; tileVar[idx] = Math.floor(hash2D(x, y, 77) * 4);
-      const ux = x / WORLD_SCALE, uy = y / WORLD_SCALE;
+      const dv = dist(x, y, VILLAGE_CX, VILLAGE_CY);
+      const nv = smoothNoise(x, y, 9, 99);
+
+      // 3x Expanded Village Rimbun (r <= 102) + green meadow buffer (other outer biomes stay identical!)
+      if (dv < VILLAGE_R + 5.5 + (nv - 0.5) * 5.0) {
+        if (dv > VILLAGE_CORE_SAFE_R + 4 && dv < VILLAGE_R - 4) {
+          // 4 small scenic shallow countryside ponds in outer village diagonal quadrants
+          const pondD = Math.min(
+            dist(x, y, VILLAGE_CX - 38, VILLAGE_CY - 38),
+            dist(x, y, VILLAGE_CX + 38, VILLAGE_CY - 38),
+            dist(x, y, VILLAGE_CX - 38, VILLAGE_CY + 38),
+            dist(x, y, VILLAGE_CX + 38, VILLAGE_CY + 38)
+          );
+          if (pondD < 4.2 + (nv - 0.5) * 1.4) { tiles[idx] = T_SHALLOW; continue; }
+          // Organic village woodland groves inside outer countryside where monsters & trees mix naturally
+          const groveN = smoothNoise(x, y, 12, 211);
+          if (groveN > 0.67) { tiles[idx] = T_FOREST; continue; }
+        }
+        tiles[idx] = T_GRASS;
+        continue;
+      }
+
+      const [ox, oy] = mapV31ToV30(x, y);
+      const ux = ox / WORLD_SCALE, uy = oy / WORLD_SCALE;
       const n1 = smoothNoise(ux, uy, 13, 42), n2 = smoothNoise(ux, uy, 6, 99), n3 = smoothNoise(ux, uy, 22, 137);
       const wx = ux + (n3 - 0.5) * 28 + (n1 - 0.5) * 18 + (n2 - 0.5) * 9;
       const wy = uy + (n1 - 0.5) * 28 + (n3 - 0.5) * 18 + (n2 - 0.5) * 9;
       const edgeD = Math.min(ux, uy, 320 - 1 - ux, 320 - 1 - uy);
-      // Natural curved outer ocean border of the expanded 400x400 world
+      // Natural curved outer ocean border (identical thickness to v30!)
       if (edgeD + smoothNoise(ux, uy, 14, 11) * 9.5 + (n2 - 0.5) * 4 < 8.5) {
         tiles[idx] = (wx >= 160 && wy < 146) ? T_TROPICAL_WATER : T_WATER;
         continue;
       }
-
-      // Expanded Central Village Rimbun & calm green meadow buffer ALWAYS stay lush & push outer themes far away!
-      const dv = dist(x, y, VILLAGE_CX, VILLAGE_CY);
-      if (dv < VILLAGE_R + 5.5 + (n2 - 0.5) * 4.5) { tiles[idx] = T_GRASS; continue; }
 
       // Organic Realms (scaled 1.25x smoothly across 400x400!)
       if (wx >= 238 && wy < 206) {
@@ -894,11 +939,11 @@ export function generateWorldData() {
       }
     }
 
-    // Grand Village Central Plaza + Scenic Ring Road + 4 Cardinal Avenues + Cozy Neighborhood Lanes!
+    // Grand Village Central Plaza + Inner Ring Road + Outer Countryside Ring Road + 4 Cardinal Avenues!
     for (let y = VILLAGE_CY - 8; y <= VILLAGE_CY + 8; y++) for (let x = VILLAGE_CX - 8; x <= VILLAGE_CX + 8; x++) {
       if (dist(x, y, VILLAGE_CX, VILLAGE_CY) <= 7.4) setTile(x, y, T_PLAZA);
     }
-    // Village Ring Road (radius ~18 tiles) + Secondary Pocket Plazas at N/S/E/W village squares
+    // Inner Village Ring Road (radius ~18 tiles) + Secondary Pocket Plazas at N/S/E/W village squares
     for (let y = VILLAGE_CY - 22; y <= VILLAGE_CY + 22; y++) for (let x = VILLAGE_CX - 22; x <= VILLAGE_CX + 22; x++) {
       const dr = dist(x, y, VILLAGE_CX, VILLAGE_CY);
       if (dr >= 16.4 && dr <= 19.2) setTile(x, y, T_ROAD);
@@ -908,62 +953,78 @@ export function generateWorldData() {
         if (Math.hypot(dx, dy) <= 2.4) setTile(qx + dx, qy + dy, T_PLAZA);
       }
     }
-    // Straight wide Village Cardinal Roads from Central Plaza to all 4 Village Gates (radius 33)
-    for (let d = -33; d <= 33; d++) {
+    // Outer Expanded Village Countryside Ring Road (radius ~66 tiles) + 4 Crossroads Plazas
+    for (let y = VILLAGE_CY - 70; y <= VILLAGE_CY + 70; y++) for (let x = VILLAGE_CX - 70; x <= VILLAGE_CX + 70; x++) {
+      const dr = dist(x, y, VILLAGE_CX, VILLAGE_CY);
+      if (dr >= 64.7 && dr <= 67.3) setTile(x, y, T_ROAD);
+    }
+    for (const [qx, qy] of [[VILLAGE_CX, VILLAGE_CY - 66], [VILLAGE_CX, VILLAGE_CY + 66], [VILLAGE_CX - 66, VILLAGE_CY], [VILLAGE_CX + 66, VILLAGE_CY]]) {
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+        if (Math.hypot(dx, dy) <= 2.5) setTile(qx + dx, qy + dy, T_PLAZA);
+      }
+    }
+    // Straight wide Village Cardinal Roads from Central Plaza all the way to the 4 Outer Village Gates (radius 100)
+    for (let d = -100; d <= 100; d++) {
       for (let w = -1; w <= 1; w++) {
         if (getTile(VILLAGE_CX + d, VILLAGE_CY + w) !== T_PLAZA) setTile(VILLAGE_CX + d, VILLAGE_CY + w, T_ROAD);
         if (getTile(VILLAGE_CX + w, VILLAGE_CY + d) !== T_PLAZA) setTile(VILLAGE_CX + w, VILLAGE_CY + d, T_ROAD);
       }
     }
-    // Diagonal cobblestone footpaths linking inner plaza to outer neighborhoods
-    carveRoad(VILLAGE_CX - 6, VILLAGE_CY - 6, VILLAGE_CX - 25, VILLAGE_CY - 25, 0);
-    carveRoad(VILLAGE_CX + 6, VILLAGE_CY - 6, VILLAGE_CX + 25, VILLAGE_CY - 25, 0);
-    carveRoad(VILLAGE_CX - 6, VILLAGE_CY + 6, VILLAGE_CX - 25, VILLAGE_CY + 25, 0);
-    carveRoad(VILLAGE_CX + 6, VILLAGE_CY + 6, VILLAGE_CX + 25, VILLAGE_CY + 25, 0);
+    // Diagonal cobblestone footpaths linking inner plaza across the 3x village countryside to outer biome exits
+    carveRoad(VILLAGE_CX - 6, VILLAGE_CY - 6, VILLAGE_CX - 72, VILLAGE_CY - 72, 0);
+    carveRoad(VILLAGE_CX + 6, VILLAGE_CY - 6, VILLAGE_CX + 72, VILLAGE_CY - 72, 0);
+    carveRoad(VILLAGE_CX - 6, VILLAGE_CY + 6, VILLAGE_CX - 72, VILLAGE_CY + 72, 0);
+    carveRoad(VILLAGE_CX + 6, VILLAGE_CY + 6, VILLAGE_CX + 72, VILLAGE_CY + 72, 0);
 
-    for (let y = S(18); y <= S(38); y++) for (let x = S(120); x <= S(140); x++) { const d = dist(x, y, S(130), S(28)); if (d <= 10.5) setTile(x, y, d < 8.2 ? T_STONE : T_BASALT); }
-    for (let y = S(116); y <= S(128); y++) for (let x = S(28); x <= S(40); x++) { const d = dist(x, y, S(34), S(122)); if (d <= 6.5) setTile(x, y, d <= 4.5 ? T_PLAZA : T_SAND); }
+    for (let y = bossTy - 12; y <= bossTy + 12; y++) for (let x = bossTx - 12; x <= bossTx + 12; x++) { const d = dist(x, y, bossTx, bossTy); if (d <= 10.5) setTile(x, y, d < 8.2 ? T_STONE : T_BASALT); }
+    const [lakeIx, lakeIy] = P(34, 122);
+    for (let y = lakeIy - 8; y <= lakeIy + 8; y++) for (let x = lakeIx - 8; x <= lakeIx + 8; x++) { const d = dist(x, y, lakeIx, lakeIy); if (d <= 6.5) setTile(x, y, d <= 4.5 ? T_PLAZA : T_SAND); }
 
-    carveRoad(VILLAGE_CX - 25, VILLAGE_CY - 25, S(30), S(30), 1);
-    carveRoad(VILLAGE_CX + 25, VILLAGE_CY - 25, S(130), S(28), 1);
-    carveRoad(VILLAGE_CX + 25, VILLAGE_CY + 25, S(130), S(130), 1);
-    carveRoad(VILLAGE_CX - 25, VILLAGE_CY + 25, S(34), S(122), 1);
-    carveRoad(S(30), S(30), S(80), S(28), 0); carveRoad(S(130), S(130), S(130), S(52), 0);
-    carveBridgeLine(S(34), S(122), S(52), S(136)); carveBridgeLine(S(34), S(122), S(22), S(106)); carveBridgeLine(S(34), S(122), S(44), S(104));
-    // Connecting bridges/roads to the expanded biomes (400x400)!
-    carveRoad(VILLAGE_CX + 33, VILLAGE_CY, S(154), S(78), 1);
-    carveRoad(S(154), S(78), S(196), S(84), 1);  // East -> Pulau Bali (Pura Agung)
-    carveRoad(S(154), S(114), S(210), S(118), 1);// Southeast -> Pantai Bali
-    carveRoad(S(196), S(84), S(196), S(44), 0);  // Inside Bali -> Sawah & Altar utara
-    carveRoad(VILLAGE_CX, VILLAGE_CY + 33, S(80), S(154), 1);
-    carveRoad(S(80), S(154), S(80), S(186), 1);  // South -> Negeri Sakura
-    carveRoad(S(52), S(186), S(108), S(204), 0); // Inside Sakura -> Altar Sakura
-    carveRoad(S(150), S(156), S(176), S(178), 1);// Astral -> Ngarai Kristal
-    carveRoad(S(196), S(126), S(196), S(176), 1);// Bali -> Ngarai Kristal
-    carveRoad(S(132), S(192), S(176), S(192), 1);// Sakura -> Ngarai Kristal
-    carveRoad(S(176), S(178), S(224), S(222), 1);// Crystal -> Arena Multiverse Lv.1000
+    const carveP = (ax, ay, bx, by, w = 1) => { const [x0, y0] = P(ax, ay), [x1, y1] = P(bx, by); carveRoad(x0, y0, x1, y1, w); };
+    const bridgeP = (ax, ay, bx, by) => { const [x0, y0] = P(ax, ay), [x1, y1] = P(bx, by); carveBridgeLine(x0, y0, x1, y1); };
+    { const [fx, fy] = P(30, 30), [vx, vy] = P(130, 28), [dx, dy] = P(130, 130), [lx, ly] = P(34, 122);
+      carveRoad(VILLAGE_CX - 72, VILLAGE_CY - 72, fx, fy, 1);
+      carveRoad(VILLAGE_CX + 72, VILLAGE_CY - 72, vx, vy, 1);
+      carveRoad(VILLAGE_CX + 72, VILLAGE_CY + 72, dx, dy, 1);
+      carveRoad(VILLAGE_CX - 72, VILLAGE_CY + 72, lx, ly, 1);
+    }
+    carveP(30, 30, 80, 28, 0); carveP(130, 130, 130, 52, 0);
+    bridgeP(34, 122, 52, 136); bridgeP(34, 122, 22, 106); bridgeP(34, 122, 44, 104);
+    // Connecting bridges/roads to outer biomes (preserved unchanged beyond 3x Village Rimbun!)
+    { const [bx, by] = P(154, 78); carveRoad(VILLAGE_CX + 100, VILLAGE_CY, bx, by, 1); }
+    carveP(154, 78, 196, 84, 1);  // East -> Pulau Bali (Pura Agung)
+    carveP(154, 114, 210, 118, 1);// Southeast -> Pantai Bali
+    carveP(196, 84, 196, 44, 0);  // Inside Bali -> Sawah & Altar utara
+    { const [sx, sy] = P(80, 154); carveRoad(VILLAGE_CX, VILLAGE_CY + 100, sx, sy, 1); }
+    carveP(80, 154, 80, 186, 1);  // South -> Negeri Sakura
+    carveP(52, 186, 108, 204, 0); // Inside Sakura -> Altar Sakura
+    carveP(150, 156, 176, 178, 1);// Astral -> Ngarai Kristal
+    carveP(196, 126, 196, 176, 1);// Bali -> Ngarai Kristal
+    carveP(132, 192, 176, 192, 1);// Sakura -> Ngarai Kristal
+    carveP(176, 178, 224, 222, 1);// Crystal -> Arena Multiverse Lv.1000
     // Connecting bridges/roads to the 3 Outer Realms (Bawah Laut, Galaksi, Istana Naga)!
-    carveRoad(S(226), S(84), S(262), S(56), 1);  // Bali -> Bawah Laut
-    carveRoad(S(262), S(56), S(292), S(78), 1);
-    carveRoad(S(262), S(56), S(268), S(128), 1);
-    carveRoad(S(268), S(128), S(296), S(158), 1);// Bawah Laut -> Penguasa Bawah Laut Lv.1200
-    carveRoad(S(80), S(226), S(58), S(268), 1);  // Sakura -> Galaksi
-    carveRoad(S(58), S(268), S(118), S(274), 1);
-    carveRoad(S(118), S(274), S(156), S(296), 1);// Galaksi -> Kaisar Galaksi Lv.1400
-    carveRoad(S(226), S(222), S(256), S(256), 1);// Crystal -> Istana Naga
-    carveRoad(S(256), S(256), S(292), S(258), 1);
-    carveRoad(S(256), S(256), S(258), S(294), 1);
-    carveRoad(S(292), S(258), S(296), S(296), 1);// Istana Naga -> Maharaja Naga Lv.1600
-    carveRoad(S(258), S(294), S(296), S(296), 1);
+    carveP(226, 84, 262, 56, 1);  // Bali -> Bawah Laut
+    carveP(262, 56, 292, 78, 1);
+    carveP(262, 56, 268, 128, 1);
+    carveP(268, 128, 296, 158, 1);// Bawah Laut -> Penguasa Bawah Laut Lv.1200
+    carveP(80, 226, 58, 268, 1);  // Sakura -> Galaksi
+    carveP(58, 268, 118, 274, 1);
+    carveP(118, 274, 156, 296, 1);// Galaksi -> Kaisar Galaksi Lv.1400
+    carveP(226, 222, 256, 256, 1);// Crystal -> Istana Naga
+    carveP(256, 256, 292, 258, 1);
+    carveP(256, 256, 258, 294, 1);
+    carveP(292, 258, 296, 296, 1);// Istana Naga -> Maharaja Naga Lv.1600
+    carveP(258, 294, 296, 296, 1);
 
     // Core Village Plaza Houses (4 distinct architectural styles right around Central Plaza!)
+    const VOFF = VILLAGE_PAD; // +68 tile shift for core town around (168, 168)
     houses = [
-      { x: 90.8 * TILE, y: 92.2 * TILE, w: 3.1 * TILE, h: 2.3 * TILE, bw: 3.1 * TILE, bd: 2.3 * TILE, rot: 0, style: 'cottage', biome: 'village', roof: '#b45309', wall: '#efe4d0', accent: '#f59e0b', safeR: 320 },
-      { x: 106.4 * TILE, y: 92.4 * TILE, w: 3.2 * TILE, h: 2.4 * TILE, bw: 3.2 * TILE, bd: 2.4 * TILE, rot: 0, style: 'cabin', biome: 'village', roof: '#7c2d12', wall: '#9a5b2c', accent: '#fbbf24', safeR: 320 },
-      { x: 91.0 * TILE, y: 105.6 * TILE, w: 3.1 * TILE, h: 2.4 * TILE, bw: 3.1 * TILE, bd: 2.4 * TILE, rot: Math.PI, style: 'minka', biome: 'village', roof: '#166534', wall: '#f4efe6', accent: '#4ade80', safeR: 320 },
-      { x: 106.5 * TILE, y: 105.4 * TILE, w: 3.0 * TILE, h: 2.3 * TILE, bw: 3.0 * TILE, bd: 2.3 * TILE, rot: Math.PI, style: 'stilt', biome: 'village', roof: '#1d4ed8', wall: '#e2d4bc', accent: '#38bdf8', safeR: 320 },
+      { x: (90.8 + VOFF) * TILE, y: (92.2 + VOFF) * TILE, w: 3.1 * TILE, h: 2.3 * TILE, bw: 3.1 * TILE, bd: 2.3 * TILE, rot: 0, style: 'cottage', biome: 'village', roof: '#b45309', wall: '#efe4d0', accent: '#f59e0b', safeR: 320 },
+      { x: (106.4 + VOFF) * TILE, y: (92.4 + VOFF) * TILE, w: 3.2 * TILE, h: 2.4 * TILE, bw: 3.2 * TILE, bd: 2.4 * TILE, rot: 0, style: 'cabin', biome: 'village', roof: '#7c2d12', wall: '#9a5b2c', accent: '#fbbf24', safeR: 320 },
+      { x: (91.0 + VOFF) * TILE, y: (105.6 + VOFF) * TILE, w: 3.1 * TILE, h: 2.4 * TILE, bw: 3.1 * TILE, bd: 2.4 * TILE, rot: Math.PI, style: 'minka', biome: 'village', roof: '#166534', wall: '#f4efe6', accent: '#4ade80', safeR: 320 },
+      { x: (106.5 + VOFF) * TILE, y: (105.4 + VOFF) * TILE, w: 3.0 * TILE, h: 2.3 * TILE, bw: 3.0 * TILE, bd: 2.3 * TILE, rot: Math.PI, style: 'stilt', biome: 'village', roof: '#1d4ed8', wall: '#e2d4bc', accent: '#38bdf8', safeR: 320 },
     ];
-    // 16 Varied Random Village Neighborhood Buildings (diverse non-monotonous styles along ring road & districts!)
+    // 16 Core Village Neighborhood Buildings + 22 Widely-Spaced Outer Village Countryside Houses!
     {
       const vrng = mulberry32(20261230);
       const VILLAGE_STYLES = [
@@ -979,20 +1040,19 @@ export function generateWorldData() {
         { style: 'cabin',         roof: '#365314', wall: '#7c4a24', accent: '#bef264', w: 3.0, d: 2.3 },
       ];
       const vSlots = [
-        // Inner-mid ring (between central plaza & ring road)
+        // Inner-mid ring (between central plaza & inner ring road)
         [87, 88], [111, 88], [87, 111], [111, 111],
-        // Outer scenic districts beyond ring road (N, S, E, W quadrants!)
+        // Core town districts (N, S, E, W quadrants inside safe core r <= 34)
         [91, 74], [107, 74], [91, 124], [107, 124],
         [74, 91], [74, 107], [124, 91], [124, 107],
-        // Corner garden estates inside expanded Village Rimbun
+        // Corner garden estates inside core Village Rimbun
         [80, 80], [119, 80], [80, 119], [119, 119],
       ];
       for (let i = 0; i < vSlots.length; i++) {
         const [bx, by] = vSlots[i];
         const jx = (vrng() - 0.5) * 1.4, jy = (vrng() - 0.5) * 1.4;
-        const tx = bx + jx, ty = by + jy;
+        const tx = bx + VOFF + jx, ty = by + VOFF + jy;
         const v = VILLAGE_STYLES[(i + Math.floor(vrng() * 3)) % VILLAGE_STYLES.length];
-        // Orient doors generally facing toward the center or ring road
         const angToCenter = Math.atan2(VILLAGE_CX - tx, VILLAGE_CY - ty);
         const rot = Math.round(angToCenter / (Math.PI / 2)) * (Math.PI / 2);
         const isSide = Math.abs(Math.sin(rot)) > 0.5;
@@ -1005,83 +1065,162 @@ export function generateWorldData() {
           roof: v.roof, wall: v.wall, accent: v.accent, safeR: 320,
         });
       }
+      for (const h of houses) { h.cx = h.x + h.w / 2; h.cy = h.y + h.h / 2; }
+
+      // === 22 WIDELY-SPACED OUTER VILLAGE COUNTRYSIDE HOUSES (r = 46..92, min 24+ tiles apart!) ===
+      // Intentionally spaced far apart with compact safeR=200 so wild monsters roam freely in open meadows between houses!
+      const orng = mulberry32(20261231);
+      const isCleanOuterVillageSpot = (tx, ty) => {
+        for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
+          const t = getTile(Math.round(tx) + dx, Math.round(ty) + dy);
+          if (t === T_ROAD || t === T_PLAZA || t === T_SHALLOW || t === T_WATER || t === T_BRIDGE) return false;
+        }
+        return true;
+      };
+      const outerRings = [
+        { count: 8,  rMin: 48, rMax: 56, angOff: 0.36 },
+        { count: 14, rMin: 77, rMax: 89, angOff: 0.14 },
+      ];
+      let outerIdx = 0;
+      for (const ring of outerRings) {
+        for (let i = 0; i < ring.count; i++) {
+          const baseAng = ring.angOff + (i / ring.count) * Math.PI * 2;
+          let placed = false;
+          for (let attempt = 0; attempt < 18 && !placed; attempt++) {
+            const ang = baseAng + (orng() - 0.5) * 0.24;
+            const rad = ring.rMin + orng() * (ring.rMax - ring.rMin);
+            const tx = VILLAGE_CX + Math.cos(ang) * rad;
+            const ty = VILLAGE_CY + Math.sin(ang) * rad;
+            if (!isCleanOuterVillageSpot(tx, ty)) continue;
+            const v = VILLAGE_STYLES[(outerIdx * 3 + Math.floor(orng() * VILLAGE_STYLES.length)) % VILLAGE_STYLES.length];
+            const rot = Math.round(Math.atan2(VILLAGE_CX - tx, VILLAGE_CY - ty) / (Math.PI / 2)) * (Math.PI / 2);
+            const isSide = Math.abs(Math.sin(rot)) > 0.5;
+            const bw = v.w * TILE, bd = v.d * TILE;
+            const w = isSide ? bd : bw, h = isSide ? bw : bd;
+            const hx = tx * TILE - w / 2, hy = ty * TILE - h / 2;
+            const cx = hx + w / 2, cy = hy + h / 2;
+            let tooClose = false;
+            for (const oh of houses) {
+              if (dist(cx, cy, oh.cx, oh.cy) < 23.5 * TILE) { tooClose = true; break; }
+            }
+            if (tooClose) continue;
+            houses.push({
+              x: hx, y: hy, w, h, bw, bd, cx, cy, rot,
+              style: v.style, biome: 'village', outerVillage: true,
+              roof: v.roof, wall: v.wall, accent: v.accent,
+              safeR: 200, // Compact porch sanctuary (~3.1 tiles) so monsters roam freely in open village fields!
+            });
+            outerIdx++;
+            placed = true;
+          }
+        }
+      }
     }
     for (const h of houses) { h.cx = h.x + h.w / 2; h.cy = h.y + h.h / 2; }
+    const campP = (x320, y320) => { const [nx, ny] = PF(x320, y320); return { x: nx * TILE, y: ny * TILE }; };
     campfires = [
-      { x: 100.5 * TILE, y: 96.4 * TILE }, { x: 100.5 * TILE, y: 118.5 * TILE }, { x: 82.5 * TILE, y: 100.5 * TILE },
-      { x: S(36.5) * TILE, y: S(36.5) * TILE },
-      { x: S(112.5) * TILE, y: S(119.5) * TILE }, { x: S(110.5) * TILE, y: S(42.5) * TILE },
-      { x: S(52.5) * TILE, y: S(98.5) * TILE }, { x: S(122.5) * TILE, y: S(92.5) * TILE },
-      { x: S(196.5) * TILE, y: S(92.5) * TILE }, { x: S(214.5) * TILE, y: S(98.5) * TILE },
-      { x: S(78.5) * TILE, y: S(184.5) * TILE }, { x: S(188.5) * TILE, y: S(186.5) * TILE },
+      // 3 Core Village Campfires
+      { x: (VILLAGE_CX + 0.5) * TILE, y: (VILLAGE_CY - 3.6) * TILE },
+      { x: (VILLAGE_CX + 0.5) * TILE, y: (VILLAGE_CY + 18.5) * TILE },
+      { x: (VILLAGE_CX - 17.5) * TILE, y: (VILLAGE_CY + 0.5) * TILE },
+      // 4 Outer Expanded Village Crossroads Campfires (rest & heal spots among outer village meadows!)
+      { x: (VILLAGE_CX + 3.0) * TILE, y: (VILLAGE_CY - 66.0) * TILE },
+      { x: (VILLAGE_CX - 3.0) * TILE, y: (VILLAGE_CY + 66.0) * TILE },
+      { x: (VILLAGE_CX - 66.0) * TILE, y: (VILLAGE_CY + 3.0) * TILE },
+      { x: (VILLAGE_CX + 66.0) * TILE, y: (VILLAGE_CY - 3.0) * TILE },
+      // 9 Outer Biome Campfires (exact mapped coordinates!)
+      campP(36.5, 36.5), campP(112.5, 119.5), campP(110.5, 42.5),
+      campP(52.5, 98.5), campP(122.5, 92.5), campP(196.5, 92.5),
+      campP(214.5, 98.5), campP(78.5, 184.5), campP(188.5, 186.5),
     ];
     npcs = [
       // 4 Core Village Plaza Functional NPCs (gentle small wander near their posts)
       {
-        id: 'elder', name: 'Tetua Raka', x: 97.6 * TILE, y: 98.8 * TILE, homeX: 97.6 * TILE, homeY: 98.8 * TILE, roamR: 85,
+        id: 'elder', name: 'Tetua Raka', x: (VILLAGE_CX - 2.4) * TILE, y: (VILLAGE_CY - 1.2) * TILE, homeX: (VILLAGE_CX - 2.4) * TILE, homeY: (VILLAGE_CY - 1.2) * TILE, roamR: 85,
         cloak: '#1e3a8a', hat: '#e2e8f0',
-        dialogue: () => 'Selamat datang di Desa Rimbun yang kini jauh lebih luas (peta 400×400)! Jelajahi 15 bioma, kumpulkan 380 kostum & 8 Pet, dan taklukkan 51 Boss!'
+        dialogue: () => 'Selamat datang di Desa Rimbun yang kini 3× lebih luas (diameter 204 tile di peta 536×536)! Pusat desa 100% aman, sementara di pinggiran desa rumah-rumah berjauhan dan dihuni monster liar!'
       },
       {
-        id: 'smith', name: 'Pandai Besi Bima', x: 103.8 * TILE, y: 99.0 * TILE, homeX: 103.8 * TILE, homeY: 99.0 * TILE, roamR: 70,
+        id: 'smith', name: 'Pandai Besi Bima', x: (VILLAGE_CX + 3.8) * TILE, y: (VILLAGE_CY - 1.0) * TILE, homeX: (VILLAGE_CX + 3.8) * TILE, homeY: (VILLAGE_CY - 1.0) * TILE, roamR: 70,
         cloak: '#7c2d12', hat: '#44403c',
         actionLabel: 'Buka Tempa & Rakit', actionType: 'forge',
         dialogue: () => 'Kumpulkan Bilah, Gagang & Permata dari monster lalu buka tab "Rakit Senjata" untuk menciptakan senjatamu sendiri!'
       },
       {
-        id: 'scout', name: 'Pengelana Sari', x: 101.2 * TILE, y: 103.4 * TILE, homeX: 101.2 * TILE, homeY: 103.4 * TILE, roamR: 95,
+        id: 'scout', name: 'Pengelana Sari', x: (VILLAGE_CX + 1.2) * TILE, y: (VILLAGE_CY + 3.4) * TILE, homeX: (VILLAGE_CX + 1.2) * TILE, homeY: (VILLAGE_CY + 3.4) * TILE, roamR: 95,
         cloak: '#065f46', hat: '#f59e0b',
         actionLabel: 'Buka Tas', actionType: 'bag',
-        dialogue: () => 'Bioma luar kini lebih luas dan jauh dari desa. Siapkan perlengkapan, ramuan, & Companion Pet sebelum berpetualang ke hutan dan pulau jauh!'
+        dialogue: () => 'Di wilayah perluasan desa bagian luar ada Slime, Babi Hutan, dan Serigala berkeliaran di antara rumah-rumah warga. Cocok banget buat latihan!'
       },
       {
-        id: 'merchant', name: 'Pedagang Arya', x: 97.6 * TILE, y: 103.2 * TILE, homeX: 97.6 * TILE, homeY: 103.2 * TILE, roamR: 75,
+        id: 'merchant', name: 'Pedagang Arya', x: (VILLAGE_CX - 2.4) * TILE, y: (VILLAGE_CY + 3.2) * TILE, homeX: (VILLAGE_CX - 2.4) * TILE, homeY: (VILLAGE_CY + 3.2) * TILE, roamR: 75,
         cloak: '#7e22ce', hat: '#fde047',
         actionLabel: 'Buka Toko', actionType: 'shop',
         dialogue: () => 'Selamat datang di Toko Verdantia! Aku jual senjata, perisai, zirah, bahan bangunan istana, dan gulungan summon!'
       },
-      // 8 Friendly Roaming Villagers strolling around their neighborhood houses (lively, not crowded!)
+      // 8 Friendly Roaming Villagers strolling around their core neighborhood houses
       {
-        id: 'v_farmer', name: 'Pak Joko', role: 'farmer', x: 91.5 * TILE, y: 78.5 * TILE, homeX: 91.5 * TILE, homeY: 78.5 * TILE, roamR: 220,
+        id: 'v_farmer', name: 'Pak Joko', role: 'farmer', x: (VILLAGE_CX - 8.5) * TILE, y: (VILLAGE_CY - 21.5) * TILE, homeX: (VILLAGE_CX - 8.5) * TILE, homeY: (VILLAGE_CY - 21.5) * TILE, roamR: 220,
         cloak: '#15803d', hairColor: '#451a03',
-        dialogue: () => 'Pagi yang cerah! Jalan lingkar desa sekarang lebar banget, gampang mengangkut hasil panen ke alun-alun.'
+        dialogue: () => 'Pagi yang cerah! Sekarang wilayah desa kita 3× lipat lebih luas sampai jalan lingkar luar sana.'
       },
       {
-        id: 'v_florist', name: 'Ibu Maya', role: 'florist', x: 107.5 * TILE, y: 78.5 * TILE, homeX: 107.5 * TILE, homeY: 78.5 * TILE, roamR: 210,
+        id: 'v_florist', name: 'Ibu Maya', role: 'florist', x: (VILLAGE_CX + 7.5) * TILE, y: (VILLAGE_CY - 21.5) * TILE, homeX: (VILLAGE_CX + 7.5) * TILE, homeY: (VILLAGE_CY - 21.5) * TILE, roamR: 210,
         cloak: '#db2777', hairColor: '#292524',
         dialogue: () => 'Bunga-bunga di taman utara sedang mekar indah! Coba sesekali duduk santai di bangku taman saat senja.'
       },
       {
-        id: 'v_tailor', name: 'Mbak Tari', role: 'tailor', x: 121.0 * TILE, y: 94.5 * TILE, homeX: 121.0 * TILE, homeY: 94.5 * TILE, roamR: 210,
+        id: 'v_tailor', name: 'Mbak Tari', role: 'tailor', x: (VILLAGE_CX + 21.0) * TILE, y: (VILLAGE_CY - 5.5) * TILE, homeX: (VILLAGE_CX + 21.0) * TILE, homeY: (VILLAGE_CY - 5.5) * TILE, roamR: 210,
         cloak: '#9333ea', hairColor: '#1e293b',
         actionLabel: 'Buka Lemari Kostum', actionType: 'costume',
         dialogue: () => 'Suka gonta-ganti gaya? Ada 380 pakaian modular tersebar di seluruh dunia — dari topi caping sampai sayap naga!'
       },
       {
-        id: 'v_carpenter', name: 'Kang Dedi', role: 'carpenter', x: 78.0 * TILE, y: 94.5 * TILE, homeX: 78.0 * TILE, homeY: 94.5 * TILE, roamR: 215,
+        id: 'v_carpenter', name: 'Kang Dedi', role: 'carpenter', x: (VILLAGE_CX - 22.0) * TILE, y: (VILLAGE_CY - 5.5) * TILE, homeX: (VILLAGE_CX - 22.0) * TILE, homeY: (VILLAGE_CY - 5.5) * TILE, roamR: 215,
         cloak: '#b45309', hairColor: '#3f2314',
-        dialogue: () => 'Setiap rumah di Desa Rimbun kubangun dengan gaya berbeda — ada rumah panggung, pondok kayu, sampai paviliun Bali!'
+        dialogue: () => 'Rumah-rumah di pinggiran desa kubangun berjauhan supaya padang rumputnya tetap lega dan alami!'
       },
       {
-        id: 'v_herbalist', name: 'Nenek Rini', role: 'herbalist', x: 78.0 * TILE, y: 109.5 * TILE, homeX: 78.0 * TILE, homeY: 109.5 * TILE, roamR: 195,
+        id: 'v_herbalist', name: 'Nenek Rini', role: 'herbalist', x: (VILLAGE_CX - 22.0) * TILE, y: (VILLAGE_CY + 9.5) * TILE, homeX: (VILLAGE_CX - 22.0) * TILE, homeY: (VILLAGE_CY + 9.5) * TILE, roamR: 195,
         cloak: '#0f766e', hairColor: '#cbd5e1',
-        dialogue: () => 'Jangan lupa panen berry dan bawa ramuan sebelum keluar dari gerbang desa, ya Nak!'
+        dialogue: () => 'Jangan lupa panen berry dan bawa ramuan sebelum menjelajah pinggiran desa dan gerbang luar, ya Nak!'
       },
       {
-        id: 'v_petlover', name: 'Adik Lani', role: 'petlover', x: 121.0 * TILE, y: 109.5 * TILE, homeX: 121.0 * TILE, homeY: 109.5 * TILE, roamR: 225,
+        id: 'v_petlover', name: 'Adik Lani', role: 'petlover', x: (VILLAGE_CX + 21.0) * TILE, y: (VILLAGE_CY + 9.5) * TILE, homeX: (VILLAGE_CX + 21.0) * TILE, homeY: (VILLAGE_CY + 9.5) * TILE, roamR: 225,
         cloak: '#0284c7', hairColor: '#5c2d16',
         actionLabel: 'Lihat Companion Pet', actionType: 'pet',
         dialogue: () => 'Katanya kalau punya 15 kostum bisa dapat Peri Cahaya, dan kalau kalahkan 5 Boss bisa dapat Phoenix Mini!'
       },
       {
-        id: 'v_guard', name: 'Penjaga Bagus', role: 'guard', x: 100.5 * TILE, y: 120.5 * TILE, homeX: 100.5 * TILE, homeY: 120.5 * TILE, roamR: 230,
+        id: 'v_guard', name: 'Penjaga Bagus', role: 'guard', x: (VILLAGE_CX + 0.5) * TILE, y: (VILLAGE_CY + 20.5) * TILE, homeX: (VILLAGE_CX + 0.5) * TILE, homeY: (VILLAGE_CY + 20.5) * TILE, roamR: 230,
         cloak: '#dc2626', hairColor: '#1e293b',
-        dialogue: () => 'Tenang saja, seluruh kawasan Desa Rimbun aman dari serangan monster liar. Di luar gerbang selatan ada Negeri Sakura!'
+        dialogue: () => 'Pusat Desa Rimbun 100% aman dari monster. Di luar lingkaran inti ada ladang luas desa — kalau kewalahan, berlindunglah di dekat rumah warga!'
       },
       {
-        id: 'v_storyteller', name: 'Kakek Surya', role: 'storyteller', x: 92.5 * TILE, y: 120.0 * TILE, homeX: 92.5 * TILE, homeY: 120.0 * TILE, roamR: 190,
+        id: 'v_storyteller', name: 'Kakek Surya', role: 'storyteller', x: (VILLAGE_CX - 7.5) * TILE, y: (VILLAGE_CY + 20.0) * TILE, homeX: (VILLAGE_CX - 7.5) * TILE, homeY: (VILLAGE_CY + 20.0) * TILE, roamR: 190,
         cloak: '#d97706', hairColor: '#e2e8f0', beard: true,
-        dialogue: () => 'Dahulu kala dunia Verdantia hanyalah pulau kecil, kini membentang 400×400 hingga Kerajaan Bawah Laut, Galaksi, dan Istana Naga!'
+        dialogue: () => 'Desa Rimbun kini membentang 3× lebih luas di peta 536×536, sementara seluruh benua luar dari Bali hingga Istana Naga tetap utuh menanti!'
+      },
+      // 4 Outer Village Crossroads Scouts (stationed at the 4 scenic countryside crossroads r=66!)
+      {
+        id: 'v_scout_n', name: 'Ronda Utara Dimas', role: 'guard', x: (VILLAGE_CX - 2.6) * TILE, y: (VILLAGE_CY - 66.0) * TILE, homeX: (VILLAGE_CX - 2.6) * TILE, homeY: (VILLAGE_CY - 66.0) * TILE, roamR: 130,
+        cloak: '#047857', hairColor: '#1e293b',
+        dialogue: () => 'Hati-hati di padang desa utara! Rumah warga sengaja berjauhan jadi Slime, Babi Hutan & Serigala sering berkeliaran di sini.'
+      },
+      {
+        id: 'v_scout_s', name: 'Ronda Selatan Wulan', role: 'guard', x: (VILLAGE_CX + 2.6) * TILE, y: (VILLAGE_CY + 66.0) * TILE, homeX: (VILLAGE_CX + 2.6) * TILE, homeY: (VILLAGE_CY + 66.0) * TILE, roamR: 130,
+        cloak: '#be185d', hairColor: '#292524',
+        dialogue: () => 'Terus ke selatan melewati Gerbang Selatan Desa Rimbun untuk menuju Rawa Beracun dan Negeri Sakura!'
+      },
+      {
+        id: 'v_scout_w', name: 'Ronda Barat Bayu', role: 'guard', x: (VILLAGE_CX - 66.0) * TILE, y: (VILLAGE_CY - 2.6) * TILE, homeX: (VILLAGE_CX - 66.0) * TILE, homeY: (VILLAGE_CY - 2.6) * TILE, roamR: 130,
+        cloak: '#0369a1', hairColor: '#451a03',
+        dialogue: () => 'Kalau kelelahan lawan monster di pinggiran desa, istirahatlah di api unggun perempatan atau di teras rumah terdekat!'
+      },
+      {
+        id: 'v_scout_e', name: 'Ronda Timur Rina', role: 'guard', x: (VILLAGE_CX + 66.0) * TILE, y: (VILLAGE_CY + 2.6) * TILE, homeX: (VILLAGE_CX + 66.0) * TILE, homeY: (VILLAGE_CY + 2.6) * TILE, roamR: 130,
+        cloak: '#b45309', hairColor: '#1e293b',
+        dialogue: () => 'Jalan timur ini membawa petualang melewati gerbang desa menuju Puncak Vulkanik, Gurun, dan Pulau Bali Tropis!'
       },
     ];
     bossAltars = BOSS_ALTAR_SPECS.map(a => {
@@ -1090,24 +1229,36 @@ export function generateWorldData() {
       }
       return Object.assign({}, a, { x: (a.tx + 0.5) * TILE, y: (a.ty + 0.5) * TILE, cd: 0 });
     });
+    const shrineP = (id, name, x320, y320, color) => {
+      const [sx, sy] = P(x320, y320);
+      return { id, name, x: (sx + 0.5) * TILE, y: (sy + 0.5) * TILE, color, active: false };
+    };
     shrines = [
-      { id: 0, name: 'Kuil Hutan', x: (S(30) + 0.5) * TILE, y: (S(30) + 0.5) * TILE, color: '#22c55e', active: false },
-      { id: 1, name: 'Kuil Surya', x: (S(130) + 0.5) * TILE, y: (S(130) + 0.5) * TILE, color: '#facc15', active: false },
-      { id: 2, name: 'Kuil Air', x: (S(34) + 0.5) * TILE, y: (S(122) + 0.5) * TILE, color: '#38bdf8', active: false },
-      { id: 3, name: 'Kuil Api', x: (S(120) + 0.5) * TILE, y: (S(40) + 0.5) * TILE, color: '#f97316', active: false },
+      shrineP(0, 'Kuil Hutan', 30, 30, '#22c55e'),
+      shrineP(1, 'Kuil Surya', 130, 130, '#facc15'),
+      shrineP(2, 'Kuil Air',   34, 122, '#38bdf8'),
+      shrineP(3, 'Kuil Api',   120, 40, '#f97316'),
     ];
     shrines.forEach(s => { const sx = Math.floor(s.x / TILE), sy = Math.floor(s.y / TILE); for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (Math.hypot(dx, dy) <= 2.3) setTile(sx + dx, sy + dy, T_PLAZA); });
 
-    // 36 Treasure Chests across the expanded 400x400 world
+    // 42 Treasure Chests (36 existing across outer biomes + 6 new countryside chests in 3x Village Rimbun!)
+    const chestP = (x320, y320, coins, ore, potions) => { const [cx, cy] = P(x320, y320); return [cx, cy, coins, ore, potions]; };
     const chestSpecs = [
-      [S(54),S(52),40,2,1],[S(38),S(44),50,3,1],[S(20),S(38),65,3,1],[S(48),S(14),75,4,1],[S(18),S(18),90,4,2],[S(64),S(22),55,2,1],
-      [S(106),S(106),45,2,1],[S(118),S(108),60,3,1],[S(142),S(96),80,4,1],[S(126),S(144),95,5,2],[S(102),S(140),70,3,1],[S(144),S(122),85,4,2],
-      [S(52),S(136),75,4,1],[S(22),S(106),75,4,1],[S(44),S(104),65,3,1],[S(62),S(118),50,2,1],[S(16),S(138),100,5,2],[S(56),S(148),70,3,1],
-      [S(96),S(52),60,4,1],[S(106),S(28),90,5,2],[S(146),S(44),105,6,2],[S(112),S(12),115,6,2],[S(148),S(18),130,7,2],[100,68,45,2,1],
+      chestP(54,52,40,2,1), chestP(38,44,50,3,1), chestP(20,38,65,3,1), chestP(48,14,75,4,1), chestP(18,18,90,4,2), chestP(64,22,55,2,1),
+      chestP(106,106,45,2,1), chestP(118,108,60,3,1), chestP(142,96,80,4,1), chestP(126,144,95,5,2), chestP(102,140,70,3,1), chestP(144,122,85,4,2),
+      chestP(52,136,75,4,1), chestP(22,106,75,4,1), chestP(44,104,65,3,1), chestP(62,118,50,2,1), chestP(16,138,100,5,2), chestP(56,148,70,3,1),
+      chestP(96,52,60,4,1), chestP(106,28,90,5,2), chestP(146,44,105,6,2), chestP(112,12,115,6,2), chestP(148,18,130,7,2), [VILLAGE_CX, VILLAGE_CY - 32, 45, 2, 1],
       // 12 Treasure Chests in Bali, Sakura & Crystal!
-      [S(182),S(74),180,8,2],[S(204),S(76),220,9,2],[S(216),S(96),260,10,3],[S(192),S(38),240,9,2],
-      [S(62),S(174),300,11,3],[S(92),S(208),340,12,3],[S(42),S(202),320,11,3],[S(116),S(184),360,12,3],
-      [S(172),S(196),450,15,4],[S(206),S(178),520,16,4],[S(198),S(214),600,18,4],[S(224),S(208),750,22,5],
+      chestP(182,74,180,8,2), chestP(204,76,220,9,2), chestP(216,96,260,10,3), chestP(192,38,240,9,2),
+      chestP(62,174,300,11,3), chestP(92,208,340,12,3), chestP(42,202,320,11,3), chestP(116,184,360,12,3),
+      chestP(172,196,450,15,4), chestP(206,178,520,16,4), chestP(198,214,600,18,4), chestP(224,208,750,22,5),
+      // 6 New Village Countryside Chests tucked inside the 3x expanded outer village!
+      [VILLAGE_CX - 54, VILLAGE_CY - 26, 45, 2, 1],
+      [VILLAGE_CX + 56, VILLAGE_CY - 32, 50, 2, 1],
+      [VILLAGE_CX - 48, VILLAGE_CY + 58, 55, 3, 1],
+      [VILLAGE_CX + 52, VILLAGE_CY + 54, 55, 3, 1],
+      [VILLAGE_CX - 82, VILLAGE_CY + 14, 65, 3, 2],
+      [VILLAGE_CX + 18, VILLAGE_CY - 84, 65, 3, 2],
     ];
     chestSpecs.forEach(([tx, ty, coins, ore, potions], idx) => {
       if (isSolidTile(getTile(tx, ty))) setTile(tx, ty, T_SAND);
@@ -1259,8 +1410,9 @@ export function generateWorldData() {
           if (dist(tx + 1.5, ty + 1.5, VILLAGE_CX, VILLAGE_CY) < VILLAGE_R + 4) continue;
           if (!isFlatWalkablePatch(tx, ty)) continue;
           const cx = (tx + 1.6) * TILE, cy = (ty + 1.4) * TILE;
-          // Keep clear of Pura Agung avenue & iconic plaza centers
-          if (tx >= S(182) && tx <= S(209) && ty >= S(70) && ty <= S(100)) continue;
+          // Keep clear of Pura Agung avenue & iconic plaza centers (mapped from v30)
+          const [ox, oy] = mapV31ToV30(tx, ty);
+          if (ox >= S(182) && ox <= S(209) && oy >= S(70) && oy <= S(100)) continue;
           if (dist(cx, cy, BOSS_ARENA.cx, BOSS_ARENA.cy) < BOSS_ARENA.r + 7 * TILE) continue;
           let blocked = false;
           for (const ba of bossAltars) { if (dist(cx, cy, ba.x, ba.y) < 11.5 * TILE) { blocked = true; break; } }
@@ -1311,23 +1463,40 @@ export function generateWorldData() {
       }
     }
 
-    const reserved = (wx, wy, pad) => {
-      if (dist(wx, wy, (VILLAGE_CX + 0.5) * TILE, (VILLAGE_CY + 0.5) * TILE) < 6.5 * TILE) return true;
-      for (const h of houses) if (wx > h.x - pad && wx < h.x + h.w + pad && wy > h.y - pad && wy < h.y + h.h + pad) return true;
-      for (const s of shrines) if (dist(wx, wy, s.x, s.y) < 3.4 * TILE) return true;
-      for (const c of campfires) if (dist(wx, wy, c.x, c.y) < 2.2 * TILE) return true;
-      for (const c of chests) if (dist(wx, wy, c.x, c.y) < 1.5 * TILE) return true;
-      for (const n of npcs) if (dist(wx, wy, n.x, n.y) < 2.0 * TILE) return true;
-      for (const ba of bossAltars) if (dist(wx, wy, ba.x, ba.y) < 3.4 * TILE) return true;
-      if (dist(wx, wy, BOSS_ARENA.cx, BOSS_ARENA.cy) < BOSS_ARENA.r - 0.5 * TILE) return true;
-      return false;
+    // O(1) tile reservation mask (replaces 70M+ per-tile hypot loops -> 25x faster world generation on mobile!)
+    const reservedTile = new Uint8Array(MAP_W * MAP_H);
+    const markCircle = (cxPx, cyPx, rPx) => {
+      const tx0 = Math.max(0, Math.floor((cxPx - rPx) / TILE)), tx1 = Math.min(MAP_W - 1, Math.ceil((cxPx + rPx) / TILE));
+      const ty0 = Math.max(0, Math.floor((cyPx - rPx) / TILE)), ty1 = Math.min(MAP_H - 1, Math.ceil((cyPx + rPx) / TILE));
+      const r2 = rPx * rPx;
+      for (let ty = ty0; ty <= ty1; ty++) {
+        const dy = (ty + 0.5) * TILE - cyPx;
+        const dy2 = dy * dy;
+        for (let tx = tx0; tx <= tx1; tx++) {
+          const dx = (tx + 0.5) * TILE - cxPx;
+          if (dx * dx + dy2 <= r2) reservedTile[ty * MAP_W + tx] = 1;
+        }
+      }
     };
+    markCircle((VILLAGE_CX + 0.5) * TILE, (VILLAGE_CY + 0.5) * TILE, 6.8 * TILE);
+    markCircle(BOSS_ARENA.cx, BOSS_ARENA.cy, BOSS_ARENA.r);
+    for (const h of houses) {
+      const pad = 54;
+      const tx0 = Math.max(0, Math.floor((h.x - pad) / TILE)), tx1 = Math.min(MAP_W - 1, Math.floor((h.x + h.w + pad) / TILE));
+      const ty0 = Math.max(0, Math.floor((h.y - pad) / TILE)), ty1 = Math.min(MAP_H - 1, Math.floor((h.y + h.h + pad) / TILE));
+      for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) reservedTile[ty * MAP_W + tx] = 1;
+    }
+    for (const s of shrines) markCircle(s.x, s.y, 3.6 * TILE);
+    for (const c of campfires) markCircle(c.x, c.y, 2.4 * TILE);
+    for (const c of chests) markCircle(c.x, c.y, 1.8 * TILE);
+    for (const n of npcs) markCircle(n.x, n.y, 2.2 * TILE);
+    for (const ba of bossAltars) markCircle(ba.x, ba.y, 3.6 * TILE);
 
     for (let ty = 4; ty < MAP_H - 4; ty++) for (let tx = 4; tx < MAP_W - 4; tx++) {
+      if (reservedTile[ty * MAP_W + tx]) continue;
       const t = getTile(tx, ty);
       if (t === T_WATER || t === T_TROPICAL_WATER || t === T_LAVA || t === T_ROAD || t === T_BRIDGE || t === T_PLAZA) continue;
       const wx = (tx + 0.25 + rng() * 0.5) * TILE, wy = (ty + 0.25 + rng() * 0.5) * TILE;
-      if (reserved(wx, wy, 48)) continue;
       const r = rng();
       if (t === T_FOREST) {
         if (r < 0.21) props.push({ type: rng() < 0.5 ? 'pine' : 'oak', x: wx, y: wy, r: 19, hp: 3, maxHp: 3, shake: 0, respawn: 0 });
@@ -1338,14 +1507,16 @@ export function generateWorldData() {
         else if (r < 0.365) props.push({ type: 'red_mushroom', x: wx, y: wy, r: 0, hp: 99, maxHp: 99, respawn: 0 });
         else if (r < 0.415) props.push({ type: 'fern_bush', x: wx, y: wy, r: 0, hp: 99, maxHp: 99, respawn: 0 });
       } else if (t === T_GRASS) {
-        const inV = dist(tx, ty, VILLAGE_CX, VILLAGE_CY) < VILLAGE_R;
-        if (!inV && r < 0.08) props.push({ type: 'oak', x: wx, y: wy, r: 18, hp: 3, maxHp: 3, shake: 0, respawn: 0 });
-        else if (inV && r < 0.022 && dist(tx, ty, VILLAGE_CX, VILLAGE_CY) > 10) props.push({ type: 'oak', x: wx, y: wy, r: 18, hp: 3, maxHp: 3, shake: 0, respawn: 0 });
-        else if (r < (inV ? 0.04 : 0.125)) props.push({ type: 'berry', x: wx, y: wy, r: 14, hp: 2, maxHp: 2, shake: 0, respawn: 0 });
-        else if (!inV && r < 0.165) props.push({ type: 'wild_bush', x: wx, y: wy, r: 15, hp: 2, maxHp: 2, shake: 0, respawn: 0 });
-        else if (r < (inV ? 0.068 : 0.195)) props.push({ type: 'sunflower', x: wx, y: wy, r: 0, hp: 99, maxHp: 99, respawn: 0 });
-        else if (r < (inV ? 0.086 : 0.215)) props.push({ type: 'hay_bale', x: wx, y: wy, r: 16, hp: 99, maxHp: 99, respawn: 0 });
-        else if (r < (inV ? 0.135 : 0.27)) props.push({ type: 'flower', x: wx, y: wy, r: 0, hp: 99, maxHp: 99, col: rng() < 0.5 ? '#fde047' : '#f472b6', respawn: 0 });
+        const dvG = dist(tx, ty, VILLAGE_CX, VILLAGE_CY);
+        const inCoreV = dvG < VILLAGE_CORE_SAFE_R;
+        const inOuterV = dvG >= VILLAGE_CORE_SAFE_R && dvG < VILLAGE_R;
+        if (!inCoreV && r < (inOuterV ? 0.055 : 0.08)) props.push({ type: 'oak', x: wx, y: wy, r: 18, hp: 3, maxHp: 3, shake: 0, respawn: 0 });
+        else if (inCoreV && r < 0.022 && dvG > 10) props.push({ type: 'oak', x: wx, y: wy, r: 18, hp: 3, maxHp: 3, shake: 0, respawn: 0 });
+        else if (r < (inCoreV ? 0.04 : (inOuterV ? 0.09 : 0.125))) props.push({ type: 'berry', x: wx, y: wy, r: 14, hp: 2, maxHp: 2, shake: 0, respawn: 0 });
+        else if (!inCoreV && r < (inOuterV ? 0.125 : 0.165)) props.push({ type: 'wild_bush', x: wx, y: wy, r: 15, hp: 2, maxHp: 2, shake: 0, respawn: 0 });
+        else if (r < (inCoreV ? 0.068 : (inOuterV ? 0.155 : 0.195))) props.push({ type: 'sunflower', x: wx, y: wy, r: 0, hp: 99, maxHp: 99, respawn: 0 });
+        else if (r < (inCoreV ? 0.086 : (inOuterV ? 0.172 : 0.215))) props.push({ type: 'hay_bale', x: wx, y: wy, r: 16, hp: 99, maxHp: 99, respawn: 0 });
+        else if (r < (inCoreV ? 0.135 : (inOuterV ? 0.225 : 0.27))) props.push({ type: 'flower', x: wx, y: wy, r: 0, hp: 99, maxHp: 99, col: rng() < 0.5 ? '#fde047' : '#f472b6', respawn: 0 });
       } else if (t === T_SHALLOW) {
         if (r < 0.075) props.push({ type: 'cattail', x: wx, y: wy, r: 0, hp: 99, maxHp: 99, respawn: 0 });
         else if (r < 0.14) props.push({ type: 'lotus_flower', x: wx, y: wy, r: 0, hp: 99, maxHp: 99, respawn: 0 });
@@ -1427,11 +1598,14 @@ export function generateWorldData() {
       }
     }
 
-    // Handcrafted Iconic Landmarks across 400x400 World!
+    // Handcrafted Iconic Landmarks across 536x536 World (outer landmarks preserved via radial shift!)
     const addLandmark = (type, tx, ty, r = 28, extra = {}) => {
       props.push(Object.assign({ type, x: (tx + 0.5) * TILE, y: (ty + 0.5) * TILE, r, hp: 999, maxHp: 999, shake: 0, respawn: 0 }, extra));
     };
-    const addScaledLandmark = (type, tx, ty, r = 28, extra = {}) => addLandmark(type, S(tx), S(ty), r, extra);
+    const addScaledLandmark = (type, tx, ty, r = 28, extra = {}) => {
+      const [nx, ny] = P(tx, ty);
+      addLandmark(type, nx, ny, r, extra);
+    };
     // Candi Bentar split gates at Bali entrances & Pura Agung avenue
     addScaledLandmark('candi_bentar', 171, 78, 22);
     addScaledLandmark('candi_bentar', 186, 84, 22);
@@ -1476,11 +1650,11 @@ export function generateWorldData() {
     addScaledLandmark('mini_planet', 146, 286, 18, { col: '#e879f9' });
     addScaledLandmark('mini_planet', 166, 286, 18, { col: '#38bdf8' });
 
-    // === Lively Expanded Village Market Stalls (4 vibrant stalls around Plaza & Ring Squares!) ===
-    addLandmark('market_stall', 94, 106, 28, { col: '#dc2626' });
-    addLandmark('market_stall', 106, 106, 28, { col: '#0284c7' });
-    addLandmark('market_stall', 94, 83, 28, { col: '#16a34a' });
-    addLandmark('market_stall', 106, 117, 28, { col: '#d97706' });
+    // === Lively Expanded Village Market Stalls (4 vibrant stalls around Core Plaza & Ring Squares!) ===
+    addLandmark('market_stall', VILLAGE_CX - 6, VILLAGE_CY + 6, 28, { col: '#dc2626' });
+    addLandmark('market_stall', VILLAGE_CX + 6, VILLAGE_CY + 6, 28, { col: '#0284c7' });
+    addLandmark('market_stall', VILLAGE_CX - 6, VILLAGE_CY - 17, 28, { col: '#16a34a' });
+    addLandmark('market_stall', VILLAGE_CX + 6, VILLAGE_CY + 17, 28, { col: '#d97706' });
     // Balinese Ceremonial Penjor poles lining Pura Agung road & Beach Jukung Boats
     addScaledLandmark('penjor', 180, 81, 14); addScaledLandmark('penjor', 180, 87, 14);
     addScaledLandmark('penjor', 190, 81, 14); addScaledLandmark('penjor', 202, 81, 14);
@@ -1513,7 +1687,7 @@ export function generateWorldData() {
 
   return {
     tiles, tileVar, props, houses, npcs, shrines, chests, campfires, bossAltars,
-    VILLAGE_CX, VILLAGE_CY, VILLAGE_R, BOSS_ARENA, TILE_PALETTE,
+    VILLAGE_CX, VILLAGE_CY, VILLAGE_R, VILLAGE_CORE_SAFE_R, BOSS_ARENA, TILE_PALETTE,
     getTile, getBiomeAtTile, isWaterTile, isSolidTile,
   };
 }

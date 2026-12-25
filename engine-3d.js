@@ -11,6 +11,7 @@ import {
 
 const {
   MAP_W, MAP_H, TILE, WORLD_W, WORLD_H, UNIT_SCALE, TILE_3D,
+  VILLAGE_CX, VILLAGE_CY, VILLAGE_R, VILLAGE_CORE_SAFE_R, mapV30ToV31,
   T_WATER, T_GRASS, T_FOREST, T_SAND, T_STONE, T_BASALT, T_LAVA, T_ROAD, T_BRIDGE, T_PLAZA, T_SHALLOW,
   T_SNOW, T_SWAMP, T_ASTRAL, T_WHITE_SAND, T_TROPICAL, T_RICE, T_TROPICAL_WATER,
   T_SAKURA, T_PETAL_PATH, T_CRYSTAL, T_UNDERSEA, T_GALAXY, T_DRAGON_FLOOR,
@@ -67,11 +68,14 @@ const BIOME_SKY = {
 };
 
 const MAP_BIOME_LABELS = [
-  ['Desa Rimbun', 100, 100, '#fef08a'], ['Hutan', 50, 50, '#86efac'], ['Danau', 45, 152, '#7dd3fc'],
-  ['Gurun', 152, 152, '#fde68a'], ['Vulkanik', 158, 45, '#fb923c'], ['Tundra', 28, 55, '#e0f2fe'],
-  ['Rawa', 100, 174, '#a3e635'], ['Astral', 166, 168, '#d8b4fe'], ['Bali', 245, 105, '#5eead4'],
-  ['Sakura', 100, 240, '#fbcfe8'], ['Kristal', 240, 240, '#7dd3fc'],
-  ['Laut', 348, 135, '#22d3ee'], ['Galaksi', 128, 348, '#c084fc'], ['Naga', 348, 348, '#fb923c'],
+  ['Desa Rimbun', VILLAGE_CX, VILLAGE_CY, '#fef08a'],
+  ...[
+    ['Hutan', 50, 50, '#86efac'], ['Danau', 45, 152, '#7dd3fc'],
+    ['Gurun', 152, 152, '#fde68a'], ['Vulkanik', 158, 45, '#fb923c'], ['Tundra', 28, 55, '#e0f2fe'],
+    ['Rawa', 100, 174, '#a3e635'], ['Astral', 166, 168, '#d8b4fe'], ['Bali', 245, 105, '#5eead4'],
+    ['Sakura', 100, 240, '#fbcfe8'], ['Kristal', 240, 240, '#7dd3fc'],
+    ['Laut', 348, 135, '#22d3ee'], ['Galaksi', 128, 348, '#c084fc'], ['Naga', 348, 348, '#fb923c'],
+  ].map(([lbl, ox, oy, col]) => { const [nx, ny] = mapV30ToV31(ox, oy); return [lbl, Math.round(nx), Math.round(ny), col]; }),
 ];
 
 const apiBase = () => (location.pathname.startsWith('/game3d') ? '/game3d/api' : '/api');
@@ -347,11 +351,34 @@ export function startVerdantia3D(ui) {
       spellSlots: ['arcane', 'fireball', 'heal_aura'],
       openedChests: [], structures: [],
       scrolls: { wolf_spirit: 1, healer_wisp: 1 },
-      x: 100.5 * TILE, y: 102.8 * TILE,
+      mapVer: 31,
+      x: (VILLAGE_CX + 0.5) * TILE, y: (VILLAGE_CY + 2.8) * TILE,
     };
   }
   function normalizeSave(raw) {
     const merged = Object.assign(defaultSave(), raw && typeof raw === 'object' ? raw : {});
+    // Gracefully remap pre-v31 coordinates onto the 536x536 3x-Village map so returning players stay in their biome!
+    if (raw && typeof raw === 'object' && raw.mapVer !== 31) {
+      const remapPx = (px, py) => {
+        const tx = px / TILE, ty = py / TILE;
+        const dOld = dist(tx, ty, 100, 100);
+        if (dOld <= 35) return [(tx + (VILLAGE_CX - 100)) * TILE, (ty + (VILLAGE_CY - 100)) * TILE];
+        const [nx, ny] = mapV30ToV31(tx, ty);
+        return [nx * TILE, ny * TILE];
+      };
+      if (Number.isFinite(raw.x) && Number.isFinite(raw.y)) {
+        const [nx, ny] = remapPx(raw.x, raw.y);
+        merged.x = nx; merged.y = ny;
+      }
+      if (Array.isArray(merged.structures)) {
+        merged.structures = merged.structures.map(s => {
+          if (!s || !Number.isFinite(s.x) || !Number.isFinite(s.y)) return s;
+          const [nx, ny] = remapPx(s.x, s.y);
+          return Object.assign({}, s, { x: Math.round(nx), y: Math.round(ny) });
+        });
+      }
+      merged.mapVer = 31;
+    }
     if (!Array.isArray(merged.ownedCostumes)) merged.ownedCostumes = [];
     if (!Array.isArray(merged.ownedPets)) merged.ownedPets = [];
     merged.ownedPets = merged.ownedPets.filter(id => !!PETS[id]);
@@ -418,7 +445,7 @@ export function startVerdantia3D(ui) {
   const isDevAccount = () => !!(authUser && authUser.username === 'bisma');
 
   const player = {
-    x: gs.x || 100.5 * TILE, y: gs.y || 102.8 * TILE, yaw: 0,
+    x: gs.x || (VILLAGE_CX + 0.5) * TILE, y: gs.y || (VILLAGE_CY + 2.8) * TILE, yaw: 0,
     hp: gs.hp || 160, maxHp: 160, stamina: 100, maxStamina: 100, oxygen: 100,
     atkCd: 0, dashCd: 0, dashTimer: 0, healCd: 0, skillCds: [0, 0, 0],
     swingTimer: 0, skillAnimTimer: 0, combo: 0, comboReset: 0, celebrateTimer: 0,
@@ -1172,9 +1199,9 @@ export function startVerdantia3D(ui) {
     houseVisuals.push({ x: cx, y: cy, obj: m });
     addStaticCollider({ kind: 'b', x0: h.x - 4, y0: h.y - 4, x1: h.x + h.w + 4, y1: h.y + h.h + 4 });
   }
-  // Lively Expanded Village Supporting Assets (Wishing Well, 4 Entrance Gates, Lampposts, Benches, Flower Boxes, Carts, Notice Board, Fences, Signposts!)
+  // Lively 3x Expanded Village Supporting Assets (Wishing Well, 4 Outer Welcome Gates at r=99, Crossroads Lampposts/Benches/Carts/Signposts!)
   {
-    const vcx = 100.5, vcy = 100.5;
+    const vcx = VILLAGE_CX + 0.5, vcy = VILLAGE_CY + 0.5;
     const wx = vcx * TILE, wy = vcy * TILE;
     const well = createVillageCenterModel();
     well.position.set(toX3(wx), getTerrainHeight(wx, wy) - 0.03, toZ3(wy));
@@ -1183,12 +1210,12 @@ export function startVerdantia3D(ui) {
     houseVisuals.push({ x: wx, y: wy, obj: well });
     addStaticCollider({ kind: 'c', x: wx, y: wy, r: 40 });
 
-    // 4 Grand Wooden Welcome Gates at the N / S / W / E entrances of Village Rimbun (wide pass-through!)
+    // 4 Grand Wooden Welcome Gates at the true outer N / S / W / E entrances of 3x Village Rimbun (r=99, wide pass-through!)
     const gateSpecs = [
-      [vcx, vcy - 32, 0],
-      [vcx, vcy + 32, Math.PI],
-      [vcx - 32, vcy, Math.PI / 2],
-      [vcx + 32, vcy, -Math.PI / 2],
+      [vcx, vcy - 99, 0],
+      [vcx, vcy + 99, Math.PI],
+      [vcx - 99, vcy, Math.PI / 2],
+      [vcx + 99, vcy, -Math.PI / 2],
     ];
     for (const [gx, gy, grot] of gateSpecs) {
       const sx = gx * TILE, sy = gy * TILE;
@@ -1236,11 +1263,27 @@ export function startVerdantia3D(ui) {
       ['fence_seg', vcx - 11.5, vcy + 21.5, 0, 18], ['fence_seg', vcx + 11.5, vcy + 21.5, 0, 18],
       ['fence_seg', vcx - 21.5, vcy - 11.5, Math.PI / 2, 18], ['fence_seg', vcx + 21.5, vcy - 11.5, Math.PI / 2, 18],
       ['fence_seg', vcx - 21.5, vcy + 11.5, Math.PI / 2, 18], ['fence_seg', vcx + 21.5, vcy + 11.5, Math.PI / 2, 18],
-      // Road Direction Signposts at Plaza exits & Ring Road
+      // Road Direction Signposts at Plaza exits, Core Edge, Outer Crossroads (r=66) & Outer Gates (r=95)
       ['signpost', vcx + 2.4, vcy - 8.5, 0, 8], ['signpost', vcx - 2.4, vcy + 8.5, Math.PI, 8],
       ['signpost', vcx - 8.5, vcy - 2.4, 1.57, 8], ['signpost', vcx + 8.5, vcy + 2.4, -1.57, 8],
-      ['signpost', vcx + 2.5, vcy - 29.0, 0, 8], ['signpost', vcx - 2.5, vcy + 29.0, Math.PI, 8],
-      ['signpost', vcx - 29.0, vcy - 2.5, 1.57, 8], ['signpost', vcx + 29.0, vcy + 2.5, -1.57, 8],
+      ['signpost', vcx + 2.5, vcy - 33.0, 0, 8], ['signpost', vcx - 2.5, vcy + 33.0, Math.PI, 8],
+      ['signpost', vcx - 33.0, vcy - 2.5, 1.57, 8], ['signpost', vcx + 33.0, vcy + 2.5, -1.57, 8],
+      // Outer Village Countryside Crossroads (r=66) Warm Lampposts, Benches & Signposts!
+      ['lamppost', vcx - 2.8, vcy - 66.0, 0, 8], ['lamppost', vcx + 2.8, vcy - 66.0, Math.PI, 8],
+      ['lamppost', vcx - 2.8, vcy + 66.0, 0, 8], ['lamppost', vcx + 2.8, vcy + 66.0, Math.PI, 8],
+      ['lamppost', vcx - 66.0, vcy - 2.8, 1.57, 8], ['lamppost', vcx - 66.0, vcy + 2.8, -1.57, 8],
+      ['lamppost', vcx + 66.0, vcy - 2.8, 1.57, 8], ['lamppost', vcx + 66.0, vcy + 2.8, -1.57, 8],
+      ['bench', vcx + 3.2, vcy - 63.0, 0, 16], ['bench', vcx - 3.2, vcy + 63.0, Math.PI, 16],
+      ['bench', vcx - 63.0, vcy + 3.2, Math.PI / 2, 16], ['bench', vcx + 63.0, vcy - 3.2, -Math.PI / 2, 16],
+      ['signpost', vcx + 2.6, vcy - 69.5, 0, 8], ['signpost', vcx - 2.6, vcy + 69.5, Math.PI, 8],
+      ['signpost', vcx - 69.5, vcy - 2.6, 1.57, 8], ['signpost', vcx + 69.5, vcy + 2.6, -1.57, 8],
+      // Outer Village Gatekeeper Lanterns & Signposts (r=95)
+      ['lamppost', vcx - 2.6, vcy - 96.0, 0, 8], ['lamppost', vcx + 2.6, vcy - 96.0, Math.PI, 8],
+      ['lamppost', vcx - 2.6, vcy + 96.0, 0, 8], ['lamppost', vcx + 2.6, vcy + 96.0, Math.PI, 8],
+      ['lamppost', vcx - 96.0, vcy - 2.6, 1.57, 8], ['lamppost', vcx - 96.0, vcy + 2.6, -1.57, 8],
+      ['lamppost', vcx + 96.0, vcy - 2.6, 1.57, 8], ['lamppost', vcx + 96.0, vcy + 2.6, -1.57, 8],
+      ['signpost', vcx + 2.5, vcy - 94.0, 0, 8], ['signpost', vcx - 2.5, vcy + 94.0, Math.PI, 8],
+      ['signpost', vcx - 94.0, vcy - 2.5, 1.57, 8], ['signpost', vcx + 94.0, vcy + 2.5, -1.57, 8],
     ];
     for (const [kind, tx, ty, rot, rad] of supportSpecs) {
       const sx = tx * TILE, sy = ty * TILE;
@@ -1325,7 +1368,7 @@ export function startVerdantia3D(ui) {
     ent.y += (dy / d) * push;
   }
 
-  const VILLAGE_CX_PX = 100.5 * TILE, VILLAGE_CY_PX = 100.5 * TILE, VILLAGE_SAFE_R = 36 * TILE;
+  const VILLAGE_CX_PX = (VILLAGE_CX + 0.5) * TILE, VILLAGE_CY_PX = (VILLAGE_CY + 0.5) * TILE, VILLAGE_SAFE_R = VILLAGE_CORE_SAFE_R * TILE;
   function isNearAnyHouse(x, y, extraPad = 0) {
     for (let i = 0; i < world.houses.length; i++) {
       const h = world.houses[i];
@@ -1771,9 +1814,12 @@ export function startVerdantia3D(ui) {
   }
 
   function spawnEnemiesAroundPlayer() {
-    if (enemies.filter(e => !e.spec.isBoss).length >= 9) return;
+    const isOuterVillage = currentBiome === 'village';
+    const localCap = isOuterVillage ? 5 : 9;
+    if (enemies.filter(e => !e.spec.isBoss).length >= localCap) return;
+    if (dist(player.x, player.y, VILLAGE_CX_PX, VILLAGE_CY_PX) < (VILLAGE_CORE_SAFE_R - 2) * TILE) return;
     const pools = {
-      village: [], meadow: [['slime',1,4],['boar',2,5]],
+      village: [['slime',1,4],['boar',2,5],['wolf',3,7]], meadow: [['slime',1,4],['boar',2,5]],
       forest: [['slime',2,7],['boar',3,8],['wolf',5,11],['treant',8,14]],
       lake: [['crab',6,14],['slime',4,9]], desert: [['scorpion',10,18],['mummy',13,22]],
       volcano: [['golem',16,24],['drake',18,26]],
@@ -1787,16 +1833,18 @@ export function startVerdantia3D(ui) {
     };
     const pool = pools[currentBiome] || [];
     if (!pool.length) return;
+    const minSep = isOuterVillage ? 360 : 280;
+    const safePad = isOuterVillage ? 90 : 140;
     for (let i = 0; i < 2; i++) {
       const [type, lo, hi] = pool[Math.floor(Math.random() * pool.length)];
-      for (let attempt = 0; attempt < 5; attempt++) {
+      for (let attempt = 0; attempt < 6; attempt++) {
         const ang = Math.random() * Math.PI * 2, d = randRange(480, 1220);
         const ex = clamp(player.x + Math.cos(ang) * d, 300, WORLD_W - 300);
         const ey = clamp(player.y + Math.sin(ang) * d, 300, WORLD_H - 300);
         if (world.isSolidTile(world.getTile(Math.floor(ex / TILE), Math.floor(ey / TILE)))) continue;
-        if (dist(ex, ey, VILLAGE_CX_PX, VILLAGE_CY_PX) < 39 * TILE) continue;
-        if (isNearAnyHouse(ex, ey, 140)) continue;
-        if (enemies.some(o => dist(o.x, o.y, ex, ey) < 280)) continue;
+        if (dist(ex, ey, VILLAGE_CX_PX, VILLAGE_CY_PX) < (VILLAGE_CORE_SAFE_R + 2) * TILE) continue;
+        if (isNearAnyHouse(ex, ey, safePad)) continue;
+        if (enemies.some(o => dist(o.x, o.y, ex, ey) < minSep)) continue;
         spawnEnemy(type, ex, ey, Math.floor(randRange(lo, hi + 1)));
         break;
       }
@@ -3130,8 +3178,8 @@ export function startVerdantia3D(ui) {
   function applyCloudUserData(u, fallbackName = null, fallbackCloak = null) {
     if (u.save) {
       gs = normalizeSave(u.save);
-      player.x = gs.x || 100.5 * TILE;
-      player.y = gs.y || 102.8 * TILE;
+      player.x = gs.x || (VILLAGE_CX + 0.5) * TILE;
+      player.y = gs.y || (VILLAGE_CY + 2.8) * TILE;
       player.hp = gs.hp || calcStats().maxHp;
       resolveCollisions(player, PLAYER_R, false);
     } else {
@@ -3634,7 +3682,7 @@ export function startVerdantia3D(ui) {
     if (curTile === T_LAVA && !(mount && mount.flyLava) && !(isDevAccount() && dev.god)) player.hp -= st.maxHp * 0.08 * dt;
 
     if (player.hp <= 0) {
-      player.hp = st.maxHp; player.x = 100.5 * TILE; player.y = 102.8 * TILE;
+      player.hp = st.maxHp; player.x = (VILLAGE_CX + 0.5) * TILE; player.y = (VILLAGE_CY + 2.8) * TILE;
       resolveCollisions(player, PLAYER_R, false);
       player.poisonTimer = 0; player.slowTimer = 0;
       ui.toast('💫 Bangkit di Desa Rimbun!');
