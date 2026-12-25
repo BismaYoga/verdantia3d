@@ -201,6 +201,51 @@ function getOrCreateRoom(code) {
   return room;
 }
 
+function isInSafeZone(x, y, extraPad = 0) {
+  if (!GAME_DATA) return false;
+  const vCx = 80.5 * GAME_DATA.TILE, vCy = 80.5 * GAME_DATA.TILE;
+  const vR = 18.5 * GAME_DATA.TILE + extraPad;
+  const dvx = x - vCx, dvy = y - vCy;
+  if (dvx * dvx + dvy * dvy < vR * vR) return true;
+  if (WORLD && WORLD.houses) {
+    for (let i = 0; i < WORLD.houses.length; i++) {
+      const h = WORLD.houses[i];
+      const sr = (h.safeR || 340) + extraPad;
+      const dx = x - h.cx, dy = y - h.cy;
+      if (dx * dx + dy * dy < sr * sr) return true;
+    }
+  }
+  return false;
+}
+
+function pushOutSafeZones(pos, extraPad = 0) {
+  if (!GAME_DATA) return;
+  const vCx = 80.5 * GAME_DATA.TILE, vCy = 80.5 * GAME_DATA.TILE;
+  const vR = 18.5 * GAME_DATA.TILE + extraPad;
+  const dvx = pos.x - vCx, dvy = pos.y - vCy;
+  const dv2 = dvx * dvx + dvy * dvy;
+  if (dv2 < vR * vR) {
+    const dv = Math.sqrt(dv2) || 0.001;
+    pos.x = vCx + (dvx / dv) * (vR + 8);
+    pos.y = vCy + (dvy / dv) * (vR + 8);
+  }
+  if (WORLD && WORLD.houses) {
+    for (let i = 0; i < WORLD.houses.length; i++) {
+      const h = WORLD.houses[i];
+      const sr = (h.safeR || 340) + extraPad;
+      const dx = pos.x - h.cx, dy = pos.y - h.cy;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < sr * sr) {
+        const d = Math.sqrt(d2) || 0.001;
+        pos.x = h.cx + (dx / d) * (sr + 8);
+        pos.y = h.cy + (dy / d) * (sr + 8);
+      }
+    }
+  }
+  pos.x = Math.max(160, Math.min(WORLD_MAX - 160, pos.x));
+  pos.y = Math.max(160, Math.min(WORLD_MAX - 160, pos.y));
+}
+
 function createServerEnemy(room, type, x, y, level, altarId = null, forcedId = null) {
   if (!GAME_DATA) return null;
   const spec = GAME_DATA.ENEMY_TYPES[type] || GAME_DATA.ENEMY_TYPES.slime;
@@ -209,15 +254,12 @@ function createServerEnemy(room, type, x, y, level, altarId = null, forcedId = n
   const maxHp = Math.round(spec.hp * mult);
   const dmg = Math.round(spec.dmg * (isBoss ? 1 : (1 + (level - 1) * 0.12)));
   const id = forcedId || ('e' + (room.nextEnemyId++));
-  const vCx = 80.5 * GAME_DATA.TILE, vCy = 80.5 * GAME_DATA.TILE, safeR = 18.5 * GAME_DATA.TILE;
-  let sx = Math.max(160, Math.min(WORLD_MAX - 160, Math.round(x)));
-  let sy = Math.max(160, Math.min(WORLD_MAX - 160, Math.round(y)));
-  const dv = Math.hypot(sx - vCx, sy - vCy);
-  if (dv < safeR) {
-    const ang = dv > 0.1 ? Math.atan2(sy - vCy, sx - vCx) : 0;
-    sx = Math.round(vCx + Math.cos(ang) * (safeR + 32));
-    sy = Math.round(vCy + Math.sin(ang) * (safeR + 32));
-  }
+  const pos = {
+    x: Math.max(160, Math.min(WORLD_MAX - 160, Math.round(x))),
+    y: Math.max(160, Math.min(WORLD_MAX - 160, Math.round(y))),
+  };
+  pushOutSafeZones(pos, isBoss ? 0 : 24);
+  const sx = Math.round(pos.x), sy = Math.round(pos.y);
   const e = {
     id,
     type,
@@ -637,8 +679,7 @@ function handleMessage(client, text) {
       const kbY = Math.max(-40, Math.min(40, Number(msg.kbY)));
       const nx = Math.max(160, Math.min(WORLD_MAX - 160, e.x + kbX));
       const ny = Math.max(160, Math.min(WORLD_MAX - 160, e.y + kbY));
-      const vCx = 80.5 * GAME_DATA.TILE, vCy = 80.5 * GAME_DATA.TILE, safeR = 18.5 * GAME_DATA.TILE;
-      if (Math.hypot(nx - vCx, ny - vCy) >= safeR && (!WORLD || !WORLD.isSolidTile(WORLD.getTile(Math.floor(nx / GAME_DATA.TILE), Math.floor(ny / GAME_DATA.TILE))))) {
+      if (!isInSafeZone(nx, ny, e.r || 20) && (!WORLD || !WORLD.isSolidTile(WORLD.getTile(Math.floor(nx / GAME_DATA.TILE), Math.floor(ny / GAME_DATA.TILE))))) {
         e.x = nx; e.y = ny;
       }
     }
@@ -946,6 +987,7 @@ setInterval(() => {
               const ey = Math.max(300, Math.min(WORLD_MAX - 300, p.y + Math.sin(ang) * d));
               if (WORLD.isSolidTile(WORLD.getTile(Math.floor(ex / TILE), Math.floor(ey / TILE)))) continue;
               if (Math.hypot(ex - 80.5 * TILE, ey - 80.5 * TILE) < 21 * TILE) continue;
+              if (isInSafeZone(ex, ey, 140)) continue;
               let tooClose = false;
               for (const other of room.enemies.values()) {
                 if (Math.hypot(other.x - ex, other.y - ey) < MIN_SPAWN_SEP) { tooClose = true; break; }
@@ -970,7 +1012,7 @@ setInterval(() => {
     // Pre-assign at most MAX_WILD_CHASERS closest wild monsters per player so mobs don't gang up!
     const allowedChasers = new Set();
     for (const p of players) {
-      if (Math.hypot(p.x - vCx, p.y - vCy) < villageSafeR) continue;
+      if (isInSafeZone(p.x, p.y, -24)) continue;
       const cands = [];
       for (const e of room.enemies.values()) {
         if (e.isBoss) continue;
@@ -990,8 +1032,8 @@ setInterval(() => {
       for (const p of players) {
         const d = Math.hypot(p.x - e.x, p.y - e.y);
         if (d < anyPlayerD) anyPlayerD = d;
-        // Players inside Desa Rimbun Safe Zone cannot be aggroed or chased!
-        if (Math.hypot(p.x - vCx, p.y - vCy) < villageSafeR) continue;
+        // Players inside Desa Rimbun or sheltering near any random house cannot be aggroed/chased!
+        if (isInSafeZone(p.x, p.y, -24)) continue;
         if (d < bestD) { bestD = d; bestP = p; }
       }
       if (!e.isBoss) {
@@ -1002,13 +1044,8 @@ setInterval(() => {
       const stopR = (e.r || 20) + 46;
       const spd = e.spd * (now < e.slowUntil ? 0.55 : 1);
 
-      // Push enemy out if somehow inside Village Safe Zone
-      const curVD = Math.hypot(e.x - vCx, e.y - vCy);
-      if (curVD < villageSafeR) {
-        const outAng = curVD > 0.1 ? Math.atan2(e.y - vCy, e.x - vCx) : 0;
-        e.x = vCx + Math.cos(outAng) * (villageSafeR + 12);
-        e.y = vCy + Math.sin(outAng) * (villageSafeR + 12);
-      }
+      // Push enemy out if somehow inside Village or any House Safe Zone
+      pushOutSafeZones(e, e.r || 20);
 
       if (e.isBoss) {
         const dHome = Math.hypot(e.x - e.homeX, e.y - e.homeY);
@@ -1064,7 +1101,7 @@ setInterval(() => {
               const ha = Math.atan2(dy - e.homeY, dx - e.homeX);
               dx = e.homeX + Math.cos(ha) * 520; dy = e.homeY + Math.sin(ha) * 520;
             }
-            if (Math.hypot(dx - vCx, dy - vCy) >= villageSafeR + 40) { e.x = Math.round(dx); e.y = Math.round(dy); }
+            if (!isInSafeZone(dx, dy, 40)) { e.x = Math.round(dx); e.y = Math.round(dy); }
             targets.push({ x: Math.round(e.x), y: Math.round(e.y) });
           }
           broadcastNearby(room, e.x, e.y, {
@@ -1096,16 +1133,13 @@ setInterval(() => {
         const my = Math.cos(ang) * spd * dt;
         let nx = Math.max(160, Math.min(WORLD_MAX - 160, e.x + mx));
         let ny = Math.max(160, Math.min(WORLD_MAX - 160, e.y + my));
-        // Strictly block enemies from stepping into Village Safe Zone
-        const nextVD = Math.hypot(nx - vCx, ny - vCy);
-        if (nextVD < villageSafeR) {
-          const outAng = Math.atan2(ny - vCy, nx - vCx);
-          nx = vCx + Math.cos(outAng) * villageSafeR;
-          ny = vCy + Math.sin(outAng) * villageSafeR;
-        }
+        // Strictly block enemies from stepping into Village or any House Safe Zone
+        const nextPos = { x: nx, y: ny };
+        pushOutSafeZones(nextPos, e.r || 20);
+        nx = nextPos.x; ny = nextPos.y;
         if (!e.isBoss && WORLD.isSolidTile(WORLD.getTile(Math.floor(nx / TILE), Math.floor(ny / TILE)))) {
-          const txOk = !WORLD.isSolidTile(WORLD.getTile(Math.floor(nx / TILE), Math.floor(e.y / TILE))) && Math.hypot(nx - vCx, e.y - vCy) >= villageSafeR;
-          const tyOk = !WORLD.isSolidTile(WORLD.getTile(Math.floor(e.x / TILE), Math.floor(ny / TILE))) && Math.hypot(e.x - vCx, ny - vCy) >= villageSafeR;
+          const txOk = !WORLD.isSolidTile(WORLD.getTile(Math.floor(nx / TILE), Math.floor(e.y / TILE))) && !isInSafeZone(nx, e.y, e.r || 20);
+          const tyOk = !WORLD.isSolidTile(WORLD.getTile(Math.floor(e.x / TILE), Math.floor(ny / TILE))) && !isInSafeZone(e.x, ny, e.r || 20);
           if (txOk) e.x = nx;
           if (tyOk) e.y = ny;
         } else {
@@ -1119,7 +1153,7 @@ setInterval(() => {
           const ang = Math.atan2(e.homeX - e.x, e.homeY - e.y);
           const nx = e.x + Math.sin(ang) * spd * 0.75 * dt;
           const ny = e.y + Math.cos(ang) * spd * 0.75 * dt;
-          if (Math.hypot(nx - vCx, ny - vCy) >= villageSafeR && !WORLD.isSolidTile(WORLD.getTile(Math.floor(nx / TILE), Math.floor(ny / TILE)))) {
+          if (!isInSafeZone(nx, ny, e.r || 20) && !WORLD.isSolidTile(WORLD.getTile(Math.floor(nx / TILE), Math.floor(ny / TILE)))) {
             e.x = nx; e.y = ny; e.yaw = ang;
           }
         }
@@ -1143,7 +1177,7 @@ setInterval(() => {
         if (sx !== 0 || sy !== 0) {
           const nx = Math.max(160, Math.min(WORLD_MAX - 160, e.x + sx));
           const ny = Math.max(160, Math.min(WORLD_MAX - 160, e.y + sy));
-          if (Math.hypot(nx - vCx, ny - vCy) >= villageSafeR && !WORLD.isSolidTile(WORLD.getTile(Math.floor(nx / TILE), Math.floor(ny / TILE)))) {
+          if (!isInSafeZone(nx, ny, e.r || 20) && !WORLD.isSolidTile(WORLD.getTile(Math.floor(nx / TILE), Math.floor(ny / TILE)))) {
             e.x = nx; e.y = ny;
           }
         }

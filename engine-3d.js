@@ -724,9 +724,10 @@ export function startVerdantia3D(ui) {
 
   const npcVisuals = [], shrineVisuals = [], chestVisuals = [], campVisuals = [], altarVisuals = [], houseVisuals = [];
   for (const h of world.houses) {
-    const cx = h.x + h.w / 2, cy = h.y + h.h / 2;
+    const cx = h.cx ?? (h.x + h.w / 2), cy = h.cy ?? (h.y + h.h / 2);
     const m = createHouseModel(h, UNIT_SCALE);
     m.position.set(toX3(cx), getTerrainHeight(cx, cy) - 0.04, toZ3(cy));
+    if (h.rot) m.rotation.y = h.rot;
     staticGroup.add(m);
     houseVisuals.push({ x: cx, y: cy, obj: m });
     addStaticCollider({ kind: 'b', x0: h.x - 4, y0: h.y - 4, x1: h.x + h.w + 4, y1: h.y + h.h + 4 });
@@ -815,6 +816,15 @@ export function startVerdantia3D(ui) {
   }
 
   const VILLAGE_CX_PX = 80.5 * TILE, VILLAGE_CY_PX = 80.5 * TILE, VILLAGE_SAFE_R = 18.5 * TILE;
+  function isNearAnyHouse(x, y, extraPad = 0) {
+    for (let i = 0; i < world.houses.length; i++) {
+      const h = world.houses[i];
+      const sr = (h.safeR || 340) + extraPad;
+      const dx = x - (h.cx ?? (h.x + h.w / 2)), dy = y - (h.cy ?? (h.y + h.h / 2));
+      if (dx * dx + dy * dy < sr * sr) return true;
+    }
+    return false;
+  }
   const STRUCT_HALF = { wall: 24, gate: 24, tower: 20, altar: 19, crystal: 15, statue: 15, lamp: 7 };
   function resolveCollisions(ent, entR, isEnemy = false) {
     for (let pass = 0; pass < 2; pass++) {
@@ -828,6 +838,19 @@ export function startVerdantia3D(ui) {
           const dv = Math.sqrt(dv2) || 0.001;
           ent.x = VILLAGE_CX_PX + (dvx / dv) * minVR;
           ent.y = VILLAGE_CY_PX + (dvy / dv) * minVR;
+        }
+        // Keep enemies clear of EVERY house's safe sanctuary perimeter!
+        for (let i = 0; i < world.houses.length; i++) {
+          const h = world.houses[i];
+          const hcx = h.cx ?? (h.x + h.w / 2), hcy = h.cy ?? (h.y + h.h / 2);
+          const minHR = (h.safeR || 340) + entR;
+          const dhx = ent.x - hcx, dhy = ent.y - hcy;
+          const dh2 = dhx * dhx + dhy * dhy;
+          if (dh2 < minHR * minHR) {
+            const dh = Math.sqrt(dh2) || 0.001;
+            ent.x = hcx + (dhx / dh) * minHR;
+            ent.y = hcy + (dhy / dh) * minHR;
+          }
         }
       }
       const cx0 = Math.floor((ent.x - entR - 60) / COLL_CELL);
@@ -1213,6 +1236,7 @@ export function startVerdantia3D(ui) {
         const ey = clamp(player.y + Math.sin(ang) * d, 300, WORLD_H - 300);
         if (world.isSolidTile(world.getTile(Math.floor(ex / TILE), Math.floor(ey / TILE)))) continue;
         if (dist(ex, ey, VILLAGE_CX_PX, VILLAGE_CY_PX) < 21 * TILE) continue;
+        if (isNearAnyHouse(ex, ey, 140)) continue;
         if (enemies.some(o => dist(o.x, o.y, ex, ey) < 280)) continue;
         spawnEnemy(type, ex, ey, Math.floor(randRange(lo, hi + 1)));
         break;
@@ -2251,6 +2275,14 @@ export function startVerdantia3D(ui) {
     const toRel = (wx, wy) => [(wx / TILE - ptx) * pxPerTile, (wy / TILE - pty) * pxPerTile];
     const maxR = w * 0.78;
 
+    // Random & Village Houses (warm amber shelter icons)
+    for (const hs of world.houses) {
+      const [rx, ry] = toRel(hs.cx ?? (hs.x + hs.w / 2), hs.cy ?? (hs.y + hs.h / 2));
+      if (Math.abs(rx) < maxR && Math.abs(ry) < maxR) {
+        mmCtx.fillStyle = '#0f172a'; mmCtx.fillRect(rx - 3, ry - 3, 6, 6);
+        mmCtx.fillStyle = hs.accent || '#fbbf24'; mmCtx.fillRect(rx - 2, ry - 2, 4, 4);
+      }
+    }
     // Shrines
     for (const s of world.shrines) {
       const [rx, ry] = toRel(s.x, s.y);
@@ -2330,6 +2362,13 @@ export function startVerdantia3D(ui) {
     for (const [lbl, tx, ty, col] of MAP_BIOME_LABELS) {
       ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillText(lbl, tx * sx + 1, ty * sy + 1);
       ctx.fillStyle = col; ctx.fillText(lbl, tx * sx, ty * sy);
+    }
+    // Random & Village Houses across all biomes
+    for (const hs of world.houses) {
+      const hx = ((hs.cx ?? (hs.x + hs.w / 2)) / TILE) * sx;
+      const hy = ((hs.cy ?? (hs.y + hs.h / 2)) / TILE) * sy;
+      ctx.fillStyle = 'rgba(15,23,42,0.85)'; ctx.fillRect(hx - 2.5, hy - 2.5, 5, 5);
+      ctx.fillStyle = '#fde68a'; ctx.fillRect(hx - 1.5, hy - 1.5, 3, 3);
     }
     // Boss altars
     for (const a of BOSS_ALTAR_SPECS) {
@@ -2603,16 +2642,16 @@ export function startVerdantia3D(ui) {
       } else {
         if (!e.spec.isBoss && d > 1750) { removeEnemy(e); continue; }
         const aggro = e.spec.isBoss ? 780 : 330;
-        const playerInVillage = dist(player.x, player.y, VILLAGE_CX_PX, VILLAGE_CY_PX) < VILLAGE_SAFE_R;
+        const playerInSafe = dist(player.x, player.y, VILLAGE_CX_PX, VILLAGE_CY_PX) < VILLAGE_SAFE_R || isNearAnyHouse(player.x, player.y, -24);
         const closerWild = e.spec.isBoss ? 0 : enemies.filter(o => !o.spec.isBoss && o !== e && dist(o.x, o.y, player.x, player.y) < d).length;
-        if (!playerInVillage && closerWild < 2 && d < aggro && d > stopR) {
+        if (!playerInSafe && closerWild < 2 && d < aggro && d > stopR) {
           const ang = Math.atan2(player.x - e.x, player.y - e.y);
           const spd = e.spd * (e.slowTimer > 0 ? 0.55 : 1);
           moveWithCollisions(e, Math.sin(ang) * spd * dt, Math.cos(ang) * spd * dt, eRad, true);
           e.yaw = ang;
         }
         // Offline Boss Enrage & Special Skills fallback
-        if (e.spec.isBoss && !playerInVillage && d < aggro) {
+        if (e.spec.isBoss && !playerInSafe && d < aggro) {
           if (!e.enraged && e.hp <= e.maxHp * 0.5) {
             e.enraged = true;
             spawnFxPillar(e.x, e.y, 3.8, '#f43f5e', 0.9);

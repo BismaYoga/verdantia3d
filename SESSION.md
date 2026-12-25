@@ -5,8 +5,15 @@
 > **3D Reference Gallery:** `https://bisma1821.tail5d542c.ts.net/game3d/refs/`  
 > **Directory:** `/root/verdantia-3d/` *(100% terpisah dari `/root/openworld-game/` / `/game`)*  
 > **Port:** `127.0.0.1:8094` (`verdantia-3d.service`)  
-> **PWA Cache:** `verdantia3d-pwa-v14`  
+> **PWA Cache:** `verdantia3d-pwa-v15`  
 > **Last Updated:** `2026-12-25` (UTC)
+
+## Pembaruan v15 (`2026-12-25`, `fd431ff1-efda-406b-b5ac-584cbe4b3688`)
+- **Rumah-Rumah Random Bervariasi di Setiap Bioma + Zona Aman Anti-Musuh (`game-data.js`, `models-3d.js`, `server.js`, `engine-3d.js`, `sw.js`):**
+  - Menambahkan **~75 rumah random** yang tersebar deterministik di **seluruh 15 bioma/map** (Desa, Padang, Hutan, Danau, Gurun, Vulkanik, Tundra, Rawa, Astral, Pulau Bali, Negeri Sakura, Ngarai Kristal, Kerajaan Bawah Laut, Alam Galaksi, & Istana Naga) dengan rotasi arah beragam, bebas dari jalan/air/altar boss/kuil/peti, dan jarak culling 60 FPS.
+  - Membuat **12 gaya arsitektur rumah 3D berbeda** di `createHouseModel`: `cottage`, `cabin` (kabin kayu + beranda), `stilt` (rumah panggung bertangga), `adobe` (vila pasir gurun + kanopi), `obsidian_forge` (benteng basalt + cerobong magma), `nordic` (pondok salju atap curam), `igloo` (iglo kubah es + terowongan), `bali_pavilion` (Bale Adat Bali atap ijuk bertingkat + pilar emas), `minka` (rumah tradisional Jepang + shoji + lentera chochin), `crystal_sanctum` (kuil heksagonal kristal), `coral_dome` (kubah mutiara bawah laut bercahaya), dan `dragon_pavilion` (pagoda naga bertingkat merah-emas).
+  - **Zona Aman Anti-Musuh di Sekitar Setiap Rumah (`safeR = 345px` / ~5.4 tile):** disinkronkan di `server.js` dan `engine-3d.js` — musuh tidak pernah spawn dekat rumah, otomatis tertahan/terdorong menjauh (termasuk saat knockback & separasi), dan berhenti mengejar pemain yang berlindung di dekat rumah.
+  - Menambahkan ikon rumah shelter pada **Minimap** & **Peta Dunia (`M`)**. Cache PWA: **`verdantia3d-pwa-v15`**.
 
 ## Pembaruan v14 (`2026-12-25`, `fd431ff1-efda-406b-b5ac-584cbe4b3688`)
 - **Animasi Tempur, Senjata & Jurus Meniru Penuh Versi 2D (`engine-3d.js`, `sw.js`):**

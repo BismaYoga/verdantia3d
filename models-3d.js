@@ -1340,40 +1340,266 @@ export function getGroundFoliageDefs() {
    ========================================================= */
 export function createHouseModel(h, unitScale) {
   const g = new THREE.Group();
-  const w = h.w * unitScale, d = h.h * unitScale;
-  const wallMat = stdMat(h.wall || '#efe4d0', { rough: 0.8 });
-  const roofMat = stdMat(h.roof || '#c2410c', { map: getRoofTex(h.roof || '#c2410c', '#7c2d12'), texKey: `hr_${h.roof}`, rough: 0.78 });
+  const style = h.style || 'cottage';
+  const w = (h.bw || h.w) * unitScale;
+  const d = (h.bd || h.h) * unitScale;
+  const wallCol = h.wall || '#efe4d0';
+  const roofCol = h.roof || '#c2410c';
+  const accCol = h.accent || '#f59e0b';
+  const wallMat = stdMat(wallCol, { rough: 0.8 });
+  const roofMat = stdMat(roofCol, { map: getRoofTex(roofCol, '#33180c'), texKey: `hr_${roofCol}`, rough: 0.76 });
   const timberMat = stdMat('#5c2d16', { map: getWoodPlankTex('#78350f', '#451a03'), texKey: 'plk_h', rough: 0.82 });
   const stoneMat = stdMat('#78716c', { map: getStoneTex('#78716c', '#44403c'), texKey: 'st_hb', rough: 0.86 });
+  const glowMat = stdMat('#fef08a', { emissive: accCol, emInt: 1.05 });
+  const accMat = stdMat(accCol, { emissive: accCol, emInt: 0.45, rough: 0.35, metal: 0.35 });
 
-  // Stone foundation
-  addMesh(g, new THREE.BoxGeometry(w + 0.22, 0.4, d + 0.22), stoneMat, 0, 0.2, 0);
-  // Plaster walls
-  addMesh(g, new THREE.BoxGeometry(w, 2.25, d), wallMat, 0, 1.52, 0);
-  // Timber corner beams & mid-beam framing (Sheet 4)
-  for (const sx of [-w / 2, w / 2]) for (const sz of [-d / 2, d / 2]) {
-    addMesh(g, getGeo('hs_bm', () => new THREE.BoxGeometry(0.24, 2.32, 0.24)), timberMat, sx, 1.52, sz);
-  }
-  addMesh(g, new THREE.BoxGeometry(w + 0.16, 0.2, d + 0.16), timberMat, 0, 2.65, 0);
+  // Warm sanctuary entrance lantern helper
+  const addPorchLantern = (lx, ly, lz, col = accCol) => {
+    addMesh(g, getGeo('hs_lpost', () => new THREE.CylinderGeometry(0.06, 0.08, 1.55, 6)), timberMat, lx, ly + 0.78, lz);
+    addMesh(g, getGeo('hs_lbulb', () => new THREE.OctahedronGeometry(0.22, 0)), stdMat('#fef9c3', { emissive: col, emInt: 1.5 }), lx, ly + 1.62, lz, false);
+  };
 
-  // Authentic Pitched Gable Roof (ExtrudeGeometry prism with overhang — Sheet 4!)
-  const rw = w * 0.62, rh = 1.95;
-  const sh = new THREE.Shape();
-  sh.moveTo(-rw, 0); sh.lineTo(0, rh); sh.lineTo(rw, 0); sh.closePath();
-  const roofGeo = new THREE.ExtrudeGeometry(sh, { depth: d + 0.75, bevelEnabled: false });
-  roofGeo.translate(0, 0, -(d + 0.75) / 2);
-  addMesh(g, roofGeo, roofMat, 0, 2.62, 0);
-
-  // Stone chimney + cap
-  addMesh(g, new THREE.BoxGeometry(0.7, 1.65, 0.7), stoneMat, w * 0.28, 3.85, -d * 0.18);
-  addMesh(g, new THREE.BoxGeometry(0.86, 0.16, 0.86), stoneMat, w * 0.28, 4.72, -d * 0.18);
-
-  // Door + stone step + warm framed glowing windows
-  addMesh(g, new THREE.BoxGeometry(0.95, 1.48, 0.18), timberMat, 0, 1.12, d / 2 + 0.04);
-  addMesh(g, new THREE.BoxGeometry(1.15, 0.2, 0.45), stoneMat, 0, 0.28, d / 2 + 0.24);
-  for (const sx of [-w * 0.29, w * 0.29]) {
-    addMesh(g, new THREE.BoxGeometry(0.72, 0.72, 0.12), timberMat, sx, 1.72, d / 2 + 0.04);
-    addMesh(g, new THREE.BoxGeometry(0.56, 0.56, 0.16), stdMat('#fef08a', { emissive: '#f59e0b', emInt: 1.05 }), sx, 1.72, d / 2 + 0.05, false);
+  if (style === 'cabin') {
+    // Cozy Wooden Log Cabin with A-frame timber roof, wooden porch & stone chimney
+    addMesh(g, new THREE.BoxGeometry(w + 0.25, 0.36, d + 0.55), stoneMat, 0, 0.18, 0.14);
+    const logMat = stdMat(wallCol, { map: getWoodPlankTex(wallCol, '#451a03'), texKey: `cab_${wallCol}`, rough: 0.85 });
+    addMesh(g, new THREE.BoxGeometry(w, 2.2, d), logMat, 0, 1.46, 0);
+    // Horizontal corner log ends
+    for (let ly = 0.6; ly <= 2.3; ly += 0.45) {
+      addMesh(g, new THREE.BoxGeometry(w + 0.48, 0.22, 0.22), timberMat, 0, ly, d / 2 - 0.12);
+      addMesh(g, new THREE.BoxGeometry(w + 0.48, 0.22, 0.22), timberMat, 0, ly, -d / 2 + 0.12);
+    }
+    const sh = new THREE.Shape();
+    sh.moveTo(-w * 0.65, 0); sh.lineTo(0, 2.35); sh.lineTo(w * 0.65, 0); sh.closePath();
+    const rGeo = new THREE.ExtrudeGeometry(sh, { depth: d + 1.15, bevelEnabled: false });
+    rGeo.translate(0, 0, -(d + 1.15) / 2);
+    addMesh(g, rGeo, roofMat, 0, 2.48, 0.12);
+    // Front wooden porch posts
+    for (const sx of [-w * 0.36, w * 0.36]) {
+      addMesh(g, getGeo('cb_pp', () => new THREE.CylinderGeometry(0.09, 0.1, 2.25, 6)), timberMat, sx, 1.45, d / 2 + 0.42);
+    }
+    addMesh(g, new THREE.BoxGeometry(0.92, 1.48, 0.16), timberMat, 0, 1.1, d / 2 + 0.04);
+    addMesh(g, new THREE.BoxGeometry(0.58, 0.58, 0.14), glowMat, -w * 0.28, 1.65, d / 2 + 0.05, false);
+    addMesh(g, new THREE.BoxGeometry(0.58, 0.58, 0.14), glowMat, w * 0.28, 1.65, d / 2 + 0.05, false);
+    addMesh(g, new THREE.BoxGeometry(0.66, 1.8, 0.66), stoneMat, -w * 0.3, 3.85, -d * 0.15);
+    addPorchLantern(w * 0.44, 0.25, d / 2 + 0.55);
+  } else if (style === 'stilt') {
+    // Raised Stilt House (Rumah Panggung) on wooden pilings + ladder stairs + hipped thatched roof
+    const deckY = 1.25;
+    for (const sx of [-w * 0.44, 0, w * 0.44]) for (const sz of [-d * 0.42, d * 0.42]) {
+      addMesh(g, getGeo('st_pl', () => new THREE.CylinderGeometry(0.14, 0.17, 1.38, 6)), timberMat, sx, 0.66, sz);
+    }
+    addMesh(g, new THREE.BoxGeometry(w + 0.55, 0.22, d + 0.72), timberMat, 0, deckY, 0.12);
+    addMesh(g, new THREE.BoxGeometry(w * 0.92, 2.05, d * 0.88), wallMat, 0, deckY + 1.12, -0.08);
+    // Hipped pyramid roof
+    const hip = addMesh(g, new THREE.ConeGeometry(Math.max(w, d) * 0.84, 2.0, 4), roofMat, 0, deckY + 3.05, -0.05);
+    hip.rotation.y = Math.PI / 4;
+    // Wooden front stairs
+    for (let s = 0; s < 4; s++) {
+      addMesh(g, new THREE.BoxGeometry(1.05, 0.14, 0.32), timberMat, 0, 0.26 + s * 0.28, d / 2 + 0.92 - s * 0.22);
+    }
+    addMesh(g, new THREE.BoxGeometry(0.88, 1.4, 0.16), timberMat, 0, deckY + 0.82, d * 0.44 - 0.06);
+    for (const sx of [-w * 0.27, w * 0.27]) {
+      addMesh(g, new THREE.BoxGeometry(0.55, 0.55, 0.14), glowMat, sx, deckY + 1.32, d * 0.44 - 0.05, false);
+    }
+    addPorchLantern(w * 0.45, deckY + 0.1, d / 2 + 0.35);
+  } else if (style === 'adobe') {
+    // Desert Sandstone Adobe Villa with flat stepped parapet, terracotta canopy & rooftop clay pots
+    const sandWall = stdMat(wallCol, { map: getStoneTex(wallCol, '#b08959'), texKey: `ad_${wallCol}`, rough: 0.88 });
+    addMesh(g, new THREE.BoxGeometry(w + 0.2, 0.32, d + 0.2), sandWall, 0, 0.16, 0);
+    addMesh(g, new THREE.BoxGeometry(w, 2.45, d), sandWall, 0, 1.54, 0);
+    // Rooftop stepped parapet rim & accent band
+    addMesh(g, new THREE.BoxGeometry(w + 0.18, 0.22, d + 0.18), roofMat, 0, 2.75, 0);
+    addMesh(g, new THREE.BoxGeometry(w * 0.52, 0.95, d * 0.55), sandWall, -w * 0.18, 3.22, -d * 0.12);
+    addMesh(g, new THREE.BoxGeometry(w * 0.58, 0.18, d * 0.6), roofMat, -w * 0.18, 3.74, -d * 0.12);
+    // Slanted colorful desert cloth awning over door
+    const awn = addMesh(g, new THREE.BoxGeometry(1.75, 0.1, 0.95), roofMat, 0, 2.15, d / 2 + 0.42);
+    awn.rotation.x = 0.26;
+    // Arched door & recessed windows
+    addMesh(g, new THREE.BoxGeometry(0.94, 1.55, 0.18), timberMat, 0, 1.08, d / 2 + 0.04);
+    for (const sx of [-w * 0.3, w * 0.3]) {
+      addMesh(g, new THREE.BoxGeometry(0.54, 0.68, 0.16), glowMat, sx, 1.68, d / 2 + 0.04, false);
+    }
+    // Rooftop clay jars
+    addMesh(g, getGeo('ad_jar', () => new THREE.SphereGeometry(0.32, 8, 6)), roofMat, w * 0.28, 3.12, d * 0.2);
+    addPorchLantern(w * 0.45, 0.2, d / 2 + 0.38);
+  } else if (style === 'obsidian_forge') {
+    // Volcanic Basalt & Obsidian Stronghold House with magma furnace chimney
+    const obsMat = stdMat(wallCol, { map: getStoneTex(wallCol, '#18181b'), texKey: `ob_${wallCol}`, rough: 0.72, metal: 0.25 });
+    const lavaGlow = stdMat('#fb923c', { emissive: accCol, emInt: 1.55 });
+    addMesh(g, new THREE.BoxGeometry(w + 0.35, 0.45, d + 0.35), obsMat, 0, 0.22, 0);
+    addMesh(g, new THREE.BoxGeometry(w, 2.35, d), obsMat, 0, 1.6, 0);
+    // Corner buttress pillars
+    for (const sx of [-w * 0.5, w * 0.5]) for (const sz of [-d * 0.5, d * 0.5]) {
+      addMesh(g, new THREE.BoxGeometry(0.45, 2.95, 0.45), obsMat, sx, 1.62, sz);
+    }
+    // Dark steep sloped roof with magma ridge
+    const sh = new THREE.Shape();
+    sh.moveTo(-w * 0.6, 0); sh.lineTo(0, 1.85); sh.lineTo(w * 0.6, 0); sh.closePath();
+    const rGeo = new THREE.ExtrudeGeometry(sh, { depth: d + 0.5, bevelEnabled: false });
+    rGeo.translate(0, 0, -(d + 0.5) / 2);
+    addMesh(g, rGeo, roofMat, 0, 2.74, 0);
+    // Glowing furnace chimney
+    addMesh(g, new THREE.BoxGeometry(0.85, 2.0, 0.85), obsMat, w * 0.26, 3.8, -d * 0.14);
+    addMesh(g, new THREE.BoxGeometry(0.62, 0.24, 0.62), lavaGlow, w * 0.26, 4.85, -d * 0.14, false);
+    // Iron-banded door & ember slit windows
+    addMesh(g, new THREE.BoxGeometry(1.0, 1.58, 0.22), stdMat('#27272a', { metal: 0.7, rough: 0.35 }), 0, 1.2, d / 2 + 0.05);
+    for (const sx of [-w * 0.3, w * 0.3]) {
+      addMesh(g, new THREE.BoxGeometry(0.48, 0.76, 0.16), lavaGlow, sx, 1.72, d / 2 + 0.05, false);
+    }
+    addPorchLantern(w * 0.44, 0.3, d / 2 + 0.45, '#f97316');
+  } else if (style === 'nordic') {
+    // Steep Snow-Capped Nordic Timber Lodge with snowy eaves & warm glowing hearth
+    const snowMat = stdMat('#f0f9ff', { rough: 0.78 });
+    addMesh(g, new THREE.BoxGeometry(w + 0.28, 0.42, d + 0.28), stoneMat, 0, 0.21, 0);
+    addMesh(g, new THREE.BoxGeometry(w, 2.15, d), wallMat, 0, 1.48, 0);
+    // Extra-steep A-frame snow-laden roof
+    const sh = new THREE.Shape();
+    sh.moveTo(-w * 0.68, 0); sh.lineTo(0, 2.75); sh.lineTo(w * 0.68, 0); sh.closePath();
+    const rGeo = new THREE.ExtrudeGeometry(sh, { depth: d + 0.85, bevelEnabled: false });
+    rGeo.translate(0, 0, -(d + 0.85) / 2);
+    addMesh(g, rGeo, snowMat, 0, 2.48, 0);
+    addMesh(g, new THREE.BoxGeometry(0.75, 1.8, 0.75), stoneMat, w * 0.24, 4.15, -d * 0.12);
+    addMesh(g, new THREE.BoxGeometry(0.95, 1.48, 0.18), timberMat, 0, 1.15, d / 2 + 0.04);
+    for (const sx of [-w * 0.29, w * 0.29]) {
+      addMesh(g, new THREE.BoxGeometry(0.6, 0.62, 0.16), glowMat, sx, 1.66, d / 2 + 0.05, false);
+    }
+    addPorchLantern(-w * 0.42, 0.25, d / 2 + 0.42, '#fde047');
+  } else if (style === 'igloo') {
+    // Classic Tundra Ice-Brick Dome Igloo with arched tunnel entrance & warm interior light
+    const rad = Math.min(w, d) * 0.54;
+    const iceMat = stdMat(wallCol, { rough: 0.42, metal: 0.08, emissive: '#38bdf8', emInt: 0.16 });
+    const ringSnow = stdMat('#bae6fd', { rough: 0.35, emissive: '#0284c7', emInt: 0.2 });
+    addMesh(g, new THREE.CylinderGeometry(rad * 1.06, rad * 1.12, 0.32, 14), ringSnow, 0, 0.16, 0);
+    addMesh(g, new THREE.SphereGeometry(rad, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.54), iceMat, 0, 0.25, 0);
+    // Tunnel entrance
+    const tun = addMesh(g, new THREE.CylinderGeometry(rad * 0.36, rad * 0.38, rad * 0.78, 10, 1, false, 0, Math.PI), iceMat, 0, 0.35, rad * 0.9);
+    tun.rotation.z = Math.PI / 2; tun.rotation.y = Math.PI / 2;
+    addMesh(g, new THREE.BoxGeometry(rad * 0.52, rad * 0.52, 0.16), glowMat, 0, 0.72, rad * 1.24, false);
+    addPorchLantern(rad * 0.55, 0.16, rad * 1.15, '#fde047');
+  } else if (style === 'bali_pavilion') {
+    // Traditional Balinese House (Bale Adat Bali) with carved stone base, red-gold pillars & 2-tier ijuk roof
+    const brickMat = stdMat('#9a3412', { map: getStoneTex('#9a3412', '#5c1d0c'), texKey: 'bl_brk', rough: 0.85 });
+    const goldMat = stdMat('#facc15', { metal: 0.72, rough: 0.25 });
+    const ijukMat = stdMat('#292524', { map: getRoofTex('#292524', '#0c0a09'), texKey: 'bl_ijk', rough: 0.92 });
+    addMesh(g, new THREE.BoxGeometry(w + 0.45, 0.65, d + 0.45), brickMat, 0, 0.32, 0);
+    addMesh(g, new THREE.BoxGeometry(w * 0.84, 1.9, d * 0.78), wallMat, 0, 1.55, -0.1);
+    // Carved golden-capped corner pillars
+    for (const sx of [-w * 0.48, w * 0.48]) for (const sz of [-d * 0.46, d * 0.46]) {
+      addMesh(g, getGeo('bl_pil', () => new THREE.CylinderGeometry(0.11, 0.13, 2.05, 8)), brickMat, sx, 1.65, sz);
+      addMesh(g, getGeo('bl_cap', () => new THREE.BoxGeometry(0.32, 0.18, 0.32)), goldMat, sx, 2.66, sz);
+    }
+    // 2-tier traditional Balinese pyramid roof + golden crown finial
+    const r1 = addMesh(g, new THREE.ConeGeometry(Math.max(w, d) * 0.85, 1.45, 4), ijukMat, 0, 3.25, 0);
+    r1.rotation.y = Math.PI / 4;
+    const r2 = addMesh(g, new THREE.ConeGeometry(Math.max(w, d) * 0.48, 1.15, 4), ijukMat, 0, 4.3, 0);
+    r2.rotation.y = Math.PI / 4;
+    addMesh(g, getGeo('bl_fin', () => new THREE.OctahedronGeometry(0.24, 0)), goldMat, 0, 5.0, 0);
+    addMesh(g, new THREE.BoxGeometry(0.95, 1.42, 0.18), goldMat, 0, 1.35, d * 0.39 - 0.06);
+    for (const sx of [-w * 0.26, w * 0.26]) {
+      addMesh(g, new THREE.BoxGeometry(0.52, 0.56, 0.15), glowMat, sx, 1.72, d * 0.39 - 0.05, false);
+    }
+    addPorchLantern(w * 0.48, 0.5, d / 2 + 0.35, '#facc15');
+  } else if (style === 'minka') {
+    // Traditional Sakura Japanese Minka House with shoji lattice glow, dark curved eaves & red lantern
+    const darkWood = stdMat('#1e293b', { rough: 0.78 });
+    addMesh(g, new THREE.BoxGeometry(w + 0.3, 0.38, d + 0.3), stoneMat, 0, 0.19, 0);
+    addMesh(g, new THREE.BoxGeometry(w, 2.15, d), wallMat, 0, 1.45, 0);
+    // Dark timber beams + glowing shoji sliding panels
+    for (const sx of [-w * 0.5, 0, w * 0.5]) {
+      addMesh(g, new THREE.BoxGeometry(0.18, 2.2, 0.18), darkWood, sx, 1.46, d / 2 + 0.02);
+    }
+    addMesh(g, new THREE.BoxGeometry(w + 0.18, 0.18, d + 0.18), darkWood, 0, 2.55, 0);
+    // Layered hip-and-gable tiled roof
+    const rLow = addMesh(g, new THREE.BoxGeometry(w + 1.05, 0.22, d + 1.05), roofMat, 0, 2.68, 0);
+    rLow.position.y = 2.66;
+    const rTop = addMesh(g, new THREE.ConeGeometry(Math.max(w, d) * 0.78, 1.75, 4), roofMat, 0, 3.62, 0);
+    rTop.rotation.y = Math.PI / 4;
+    addMesh(g, new THREE.BoxGeometry(w * 0.72, 0.18, 0.24), accMat, 0, 4.46, 0);
+    // Glowing shoji doors & windows
+    addMesh(g, new THREE.BoxGeometry(1.15, 1.5, 0.14), glowMat, 0, 1.15, d / 2 + 0.04, false);
+    for (const sx of [-w * 0.32, w * 0.32]) {
+      addMesh(g, new THREE.BoxGeometry(0.68, 0.72, 0.14), glowMat, sx, 1.62, d / 2 + 0.04, false);
+    }
+    // Hanging red Japanese chochin paper lantern
+    addMesh(g, getGeo('mk_ln', () => new THREE.SphereGeometry(0.24, 8, 6)), stdMat('#ef4444', { emissive: '#ef4444', emInt: 1.4 }), w * 0.34, 2.22, d / 2 + 0.35, false);
+  } else if (style === 'crystal_sanctum') {
+    // Hexagonal Crystal / Astral / Galaxy Sanctum with glowing rune pillars & crystal spire roof
+    const rad = Math.min(w, d) * 0.56;
+    const cryMat = stdMat(wallCol, { rough: 0.28, metal: 0.35 });
+    const cRoof = stdMat(roofCol, { rough: 0.18, metal: 0.3, trans: true, op: 0.9, emissive: accCol, emInt: 0.55 });
+    addMesh(g, new THREE.CylinderGeometry(rad * 1.08, rad * 1.16, 0.38, 6), stoneMat, 0, 0.19, 0);
+    addMesh(g, new THREE.CylinderGeometry(rad * 0.92, rad * 0.96, 2.35, 6), cryMat, 0, 1.55, 0);
+    addMesh(g, new THREE.ConeGeometry(rad * 1.16, 2.55, 6), cRoof, 0, 3.98, 0);
+    // Glowing crystal energy finial on spire tip
+    addMesh(g, getGeo('cs_fin', () => new THREE.OctahedronGeometry(0.38, 0)), stdMat(accCol, { emissive: accCol, emInt: 1.6 }), 0, 5.5, 0, false);
+    // 6 corner glowing rune ribs
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      addMesh(g, getGeo('cs_rib', () => new THREE.BoxGeometry(0.14, 2.4, 0.14)), accMat, Math.cos(a) * rad * 0.96, 1.55, Math.sin(a) * rad * 0.96, false);
+    }
+    addMesh(g, new THREE.BoxGeometry(0.9, 1.55, 0.2), stdMat(accCol, { emissive: accCol, emInt: 1.25 }), 0, 1.18, rad * 0.9, false);
+  } else if (style === 'coral_dome') {
+    // Undersea Bioluminescent Pearl-Shell Dome House with ribbed coral arches & glowing portholes
+    const rad = Math.min(w, d) * 0.55;
+    const shellMat = stdMat(wallCol, { rough: 0.35, metal: 0.18, emissive: roofCol, emInt: 0.28 });
+    const seaGlow = stdMat(accCol, { emissive: accCol, emInt: 1.45 });
+    addMesh(g, new THREE.CylinderGeometry(rad * 1.08, rad * 1.14, 0.36, 12), stdMat(roofCol, { rough: 0.5 }), 0, 0.18, 0);
+    addMesh(g, new THREE.SphereGeometry(rad, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), shellMat, 0, 0.32, 0);
+    // Glowing pearl crown on dome top
+    addMesh(g, getGeo('cd_prl', () => new THREE.SphereGeometry(0.36, 10, 8)), stdMat('#f0f9ff', { emissive: accCol, emInt: 1.4 }), 0, rad + 0.52, 0, false);
+    // Glowing round porthole windows + arched entrance
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+      addMesh(g, getGeo('cd_ph', () => new THREE.SphereGeometry(0.28, 8, 6)), seaGlow, Math.cos(a) * rad * 0.88, 1.15, Math.sin(a) * rad * 0.88, false);
+    }
+    addMesh(g, new THREE.BoxGeometry(0.88, 1.35, 0.28), seaGlow, 0, 1.0, rad * 0.95, false);
+  } else if (style === 'dragon_pavilion') {
+    // Imperial Vermilion & Gold Double-Tiered Dragon Pagoda House
+    const redMat = stdMat(roofCol, { rough: 0.45, metal: 0.2 });
+    const goldMat = stdMat('#facc15', { metal: 0.78, rough: 0.22, emissive: '#f59e0b', emInt: 0.25 });
+    const darkBase = stdMat(wallCol, { rough: 0.75 });
+    addMesh(g, new THREE.BoxGeometry(w + 0.45, 0.48, d + 0.45), stoneMat, 0, 0.24, 0);
+    addMesh(g, new THREE.BoxGeometry(w * 0.92, 2.2, d * 0.86), darkBase, 0, 1.56, 0);
+    for (const sx of [-w * 0.46, w * 0.46]) for (const sz of [-d * 0.42, d * 0.42]) {
+      addMesh(g, getGeo('dp_pl', () => new THREE.CylinderGeometry(0.14, 0.16, 2.25, 8)), redMat, sx, 1.58, sz);
+    }
+    // Lower sweeping crimson roof + gold trim
+    const r1 = addMesh(g, new THREE.ConeGeometry(Math.max(w, d) * 0.86, 1.3, 4), redMat, 0, 3.22, 0);
+    r1.rotation.y = Math.PI / 4;
+    addMesh(g, new THREE.BoxGeometry(w * 0.68, 1.05, d * 0.62), darkBase, 0, 3.92, 0);
+    // Upper pavilion roof + golden dragon orb
+    const r2 = addMesh(g, new THREE.ConeGeometry(Math.max(w, d) * 0.6, 1.35, 4), redMat, 0, 4.95, 0);
+    r2.rotation.y = Math.PI / 4;
+    addMesh(g, getGeo('dp_orb', () => new THREE.OctahedronGeometry(0.32, 0)), goldMat, 0, 5.82, 0, false);
+    addMesh(g, new THREE.BoxGeometry(1.0, 1.52, 0.18), goldMat, 0, 1.24, d * 0.43 + 0.04);
+    for (const sx of [-w * 0.28, w * 0.28]) {
+      addMesh(g, new THREE.BoxGeometry(0.56, 0.64, 0.15), glowMat, sx, 1.7, d * 0.43 + 0.05, false);
+    }
+    addPorchLantern(w * 0.46, 0.42, d / 2 + 0.35, '#facc15');
+    addPorchLantern(-w * 0.46, 0.42, d / 2 + 0.35, '#facc15');
+  } else {
+    // Classic Cozy Cottage (default) — stone foundation, plaster walls, timber framing, pitched gable roof & chimney
+    addMesh(g, new THREE.BoxGeometry(w + 0.22, 0.4, d + 0.22), stoneMat, 0, 0.2, 0);
+    addMesh(g, new THREE.BoxGeometry(w, 2.25, d), wallMat, 0, 1.52, 0);
+    for (const sx of [-w / 2, w / 2]) for (const sz of [-d / 2, d / 2]) {
+      addMesh(g, getGeo('hs_bm', () => new THREE.BoxGeometry(0.24, 2.32, 0.24)), timberMat, sx, 1.52, sz);
+    }
+    addMesh(g, new THREE.BoxGeometry(w + 0.16, 0.2, d + 0.16), timberMat, 0, 2.65, 0);
+    const rw = w * 0.62, rh = 1.95;
+    const sh = new THREE.Shape();
+    sh.moveTo(-rw, 0); sh.lineTo(0, rh); sh.lineTo(rw, 0); sh.closePath();
+    const roofGeo = new THREE.ExtrudeGeometry(sh, { depth: d + 0.75, bevelEnabled: false });
+    roofGeo.translate(0, 0, -(d + 0.75) / 2);
+    addMesh(g, roofGeo, roofMat, 0, 2.62, 0);
+    addMesh(g, new THREE.BoxGeometry(0.7, 1.65, 0.7), stoneMat, w * 0.28, 3.85, -d * 0.18);
+    addMesh(g, new THREE.BoxGeometry(0.86, 0.16, 0.86), stoneMat, w * 0.28, 4.72, -d * 0.18);
+    addMesh(g, new THREE.BoxGeometry(0.95, 1.48, 0.18), timberMat, 0, 1.12, d / 2 + 0.04);
+    addMesh(g, new THREE.BoxGeometry(1.15, 0.2, 0.45), stoneMat, 0, 0.28, d / 2 + 0.24);
+    for (const sx of [-w * 0.29, w * 0.29]) {
+      addMesh(g, new THREE.BoxGeometry(0.72, 0.72, 0.12), timberMat, sx, 1.72, d / 2 + 0.04);
+      addMesh(g, new THREE.BoxGeometry(0.56, 0.56, 0.16), glowMat, sx, 1.72, d / 2 + 0.05, false);
+    }
   }
   return g;
 }

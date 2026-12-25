@@ -908,11 +908,12 @@ export function generateWorldData() {
     carveRoad(258, 294, 296, 296, 1);
 
     houses = [
-      { x: 72.2 * TILE, y: 74.2 * TILE, w: 3.1 * TILE, h: 2.3 * TILE, roof: '#b45309', wall: '#d6c19e' },
-      { x: 84.5 * TILE, y: 74.4 * TILE, w: 3.2 * TILE, h: 2.3 * TILE, roof: '#7c2d12', wall: '#c7b8a1' },
-      { x: 72.4 * TILE, y: 83.2 * TILE, w: 3.0 * TILE, h: 2.2 * TILE, roof: '#166534', wall: '#d6c19e' },
-      { x: 84.6 * TILE, y: 83.0 * TILE, w: 3.0 * TILE, h: 2.2 * TILE, roof: '#1d4ed8', wall: '#d6c19e' },
+      { x: 72.2 * TILE, y: 74.2 * TILE, w: 3.1 * TILE, h: 2.3 * TILE, bw: 3.1 * TILE, bd: 2.3 * TILE, rot: 0, style: 'cottage', biome: 'village', roof: '#b45309', wall: '#d6c19e', accent: '#f59e0b', safeR: 320 },
+      { x: 84.5 * TILE, y: 74.4 * TILE, w: 3.2 * TILE, h: 2.3 * TILE, bw: 3.2 * TILE, bd: 2.3 * TILE, rot: 0, style: 'cottage', biome: 'village', roof: '#7c2d12', wall: '#c7b8a1', accent: '#f59e0b', safeR: 320 },
+      { x: 72.4 * TILE, y: 83.2 * TILE, w: 3.0 * TILE, h: 2.2 * TILE, bw: 3.0 * TILE, bd: 2.2 * TILE, rot: 0, style: 'cottage', biome: 'village', roof: '#166534', wall: '#d6c19e', accent: '#4ade80', safeR: 320 },
+      { x: 84.6 * TILE, y: 83.0 * TILE, w: 3.0 * TILE, h: 2.2 * TILE, bw: 3.0 * TILE, bd: 2.2 * TILE, rot: 0, style: 'cottage', biome: 'village', roof: '#1d4ed8', wall: '#d6c19e', accent: '#38bdf8', safeR: 320 },
     ];
+    for (const h of houses) { h.cx = h.x + h.w / 2; h.cy = h.y + h.h / 2; }
     campfires = [
       { x: 80.5 * TILE, y: 77.6 * TILE }, { x: 36.5 * TILE, y: 36.5 * TILE },
       { x: 112.5 * TILE, y: 119.5 * TILE }, { x: 110.5 * TILE, y: 42.5 * TILE },
@@ -975,6 +976,203 @@ export function generateWorldData() {
       if (isSolidTile(getTile(tx, ty))) setTile(tx, ty, T_SAND);
       chests.push({ id: idx, x: (tx + 0.5) * TILE, y: (ty + 0.5) * TILE, coins, ore, potions, opened: false });
     });
+
+    // === VARIED RANDOM HOUSES ACROSS EVERY BIOME / MAP (v15) ===
+    // Uses its own deterministic PRNG so terrain & props stay 100% consistent across server & client.
+    {
+      const hrng = mulberry32(20261225);
+      const BIOME_HOUSE_CFG = {
+        meadow: {
+          count: 4,
+          variants: [
+            { style: 'cottage', roof: '#b45309', wall: '#efe4d0', accent: '#f59e0b', w: 3.0, d: 2.3 },
+            { style: 'cabin',   roof: '#78350f', wall: '#9a5b2c', accent: '#fde047', w: 3.1, d: 2.4 },
+            { style: 'cottage', roof: '#15803d', wall: '#f1e7d6', accent: '#4ade80', w: 2.8, d: 2.2 },
+            { style: 'stilt',   roof: '#a16207', wall: '#d6b383', accent: '#fbbf24', w: 2.9, d: 2.3 },
+          ],
+        },
+        forest: {
+          count: 6,
+          variants: [
+            { style: 'cabin',   roof: '#5c2d16', wall: '#8c5327', accent: '#fbbf24', w: 3.1, d: 2.4 },
+            { style: 'cottage', roof: '#166534', wall: '#dfd3be', accent: '#4ade80', w: 3.0, d: 2.3 },
+            { style: 'stilt',   roof: '#3f6212', wall: '#9c6639', accent: '#bef264', w: 2.9, d: 2.3 },
+            { style: 'nordic',  roof: '#14532d', wall: '#7c4a24', accent: '#fde047', w: 3.2, d: 2.5 },
+          ],
+        },
+        lake: {
+          count: 5,
+          variants: [
+            { style: 'stilt',   roof: '#0369a1', wall: '#d6c19e', accent: '#38bdf8', w: 3.0, d: 2.4 },
+            { style: 'cabin',   roof: '#0f766e', wall: '#9a6236', accent: '#5eead4', w: 2.9, d: 2.3 },
+            { style: 'cottage', roof: '#1d4ed8', wall: '#e2e8f0', accent: '#7dd3fc', w: 3.0, d: 2.2 },
+          ],
+        },
+        desert: {
+          count: 5,
+          variants: [
+            { style: 'adobe',   roof: '#c2410c', wall: '#e7c697', accent: '#f59e0b', w: 3.2, d: 2.5 },
+            { style: 'adobe',   roof: '#92400e', wall: '#d8b07b', accent: '#fde047', w: 2.9, d: 2.4 },
+            { style: 'adobe',   roof: '#0f766e', wall: '#ebd3ae', accent: '#38bdf8', w: 3.1, d: 2.4 },
+            { style: 'cottage', roof: '#b45309', wall: '#e5caa0', accent: '#fb923c', w: 2.8, d: 2.2 },
+          ],
+        },
+        volcano: {
+          count: 5,
+          variants: [
+            { style: 'obsidian_forge', roof: '#450a0a', wall: '#3f3f46', accent: '#f97316', w: 3.2, d: 2.5 },
+            { style: 'obsidian_forge', roof: '#7c2d12', wall: '#27272a', accent: '#fb923c', w: 3.0, d: 2.4 },
+            { style: 'adobe',          roof: '#991b1b', wall: '#57534e', accent: '#facc15', w: 2.9, d: 2.3 },
+          ],
+        },
+        tundra: {
+          count: 5,
+          variants: [
+            { style: 'nordic',  roof: '#e0f2fe', wall: '#7c4a24', accent: '#38bdf8', w: 3.2, d: 2.5 },
+            { style: 'igloo',   roof: '#e0f2fe', wall: '#f0f9ff', accent: '#7dd3fc', w: 2.8, d: 2.8 },
+            { style: 'cabin',   roof: '#bae6fd', wall: '#6d4c3d', accent: '#fde047', w: 3.0, d: 2.4 },
+            { style: 'igloo',   roof: '#bae6fd', wall: '#e0f2fe', accent: '#fbbf24', w: 2.6, d: 2.6 },
+          ],
+        },
+        swamp: {
+          count: 5,
+          variants: [
+            { style: 'stilt',   roof: '#365314', wall: '#57534e', accent: '#a3e635', w: 3.0, d: 2.4 },
+            { style: 'stilt',   roof: '#14532d', wall: '#6b4f35', accent: '#84cc16', w: 2.9, d: 2.3 },
+            { style: 'cabin',   roof: '#3f6212', wall: '#4b5563', accent: '#bef264', w: 3.0, d: 2.3 },
+          ],
+        },
+        astral: {
+          count: 5,
+          variants: [
+            { style: 'crystal_sanctum', roof: '#6d28d9', wall: '#312e81', accent: '#e879f9', w: 3.1, d: 2.6 },
+            { style: 'crystal_sanctum', roof: '#4c1d95', wall: '#1e1b4b', accent: '#c084fc', w: 2.9, d: 2.6 },
+            { style: 'obsidian_forge',  roof: '#581c87', wall: '#3b0764', accent: '#a855f7', w: 3.0, d: 2.4 },
+          ],
+        },
+        bali: {
+          count: 6,
+          variants: [
+            { style: 'bali_pavilion', roof: '#292524', wall: '#b91c1c', accent: '#facc15', w: 3.2, d: 2.6 },
+            { style: 'bali_pavilion', roof: '#44403c', wall: '#c2410c', accent: '#fde047', w: 3.0, d: 2.5 },
+            { style: 'stilt',         roof: '#78350f', wall: '#d6b383', accent: '#f59e0b', w: 2.9, d: 2.3 },
+            { style: 'cottage',       roof: '#9a3412', wall: '#f5e6cc', accent: '#fbbf24', w: 2.9, d: 2.3 },
+          ],
+        },
+        sakura: {
+          count: 6,
+          variants: [
+            { style: 'minka',         roof: '#334155', wall: '#f8fafc', accent: '#f472b6', w: 3.3, d: 2.5 },
+            { style: 'minka',         roof: '#475569', wall: '#fdf2f8', accent: '#ef4444', w: 3.1, d: 2.4 },
+            { style: 'minka',         roof: '#1e293b', wall: '#f1f5f9', accent: '#fb7185', w: 3.0, d: 2.4 },
+            { style: 'bali_pavilion', roof: '#4c1d95', wall: '#fdf2f8', accent: '#f472b6', w: 2.9, d: 2.4 },
+          ],
+        },
+        crystal: {
+          count: 5,
+          variants: [
+            { style: 'crystal_sanctum', roof: '#0284c7', wall: '#1e3a8a', accent: '#22d3ee', w: 3.1, d: 2.7 },
+            { style: 'crystal_sanctum', roof: '#7c3aed', wall: '#1e1b4b', accent: '#38bdf8', w: 3.0, d: 2.6 },
+            { style: 'minka',           roof: '#0369a1', wall: '#e0f2fe', accent: '#67e8f9', w: 3.1, d: 2.4 },
+          ],
+        },
+        undersea: {
+          count: 5,
+          variants: [
+            { style: 'coral_dome',      roof: '#0d9488', wall: '#164e63', accent: '#22d3ee', w: 3.0, d: 3.0 },
+            { style: 'coral_dome',      roof: '#9333ea', wall: '#155e75', accent: '#f472b6', w: 2.9, d: 2.9 },
+            { style: 'crystal_sanctum', roof: '#0891b2', wall: '#0f766e', accent: '#5eead4', w: 3.0, d: 2.6 },
+          ],
+        },
+        galaxy: {
+          count: 5,
+          variants: [
+            { style: 'crystal_sanctum', roof: '#9333ea', wall: '#1e1b4b', accent: '#e879f9', w: 3.1, d: 2.7 },
+            { style: 'coral_dome',      roof: '#4f46e5', wall: '#0f172a', accent: '#38bdf8', w: 3.0, d: 3.0 },
+            { style: 'dragon_pavilion', roof: '#6d28d9', wall: '#1e1b4b', accent: '#fde047', w: 3.2, d: 2.6 },
+          ],
+        },
+        dragon_palace: {
+          count: 5,
+          variants: [
+            { style: 'dragon_pavilion', roof: '#991b1b', wall: '#450a0a', accent: '#facc15', w: 3.3, d: 2.6 },
+            { style: 'dragon_pavilion', roof: '#b91c1c', wall: '#292524', accent: '#fbbf24', w: 3.2, d: 2.6 },
+            { style: 'minka',           roof: '#7f1d1d', wall: '#f5e6cc', accent: '#f59e0b', w: 3.1, d: 2.4 },
+          ],
+        },
+      };
+
+      const isFlatWalkablePatch = (tx, ty) => {
+        for (let dy = -1; dy <= 4; dy++) {
+          for (let dx = -1; dx <= 4; dx++) {
+            const t = getTile(tx + dx, ty + dy);
+            if (isSolidTile(t) || t === T_ROAD || t === T_BRIDGE || t === T_PLAZA) return false;
+          }
+        }
+        return true;
+      };
+
+      const byBiome = {};
+      for (const b of Object.keys(BIOME_HOUSE_CFG)) byBiome[b] = [];
+      // Sample candidate tiles on a 4-tile grid for fast deterministic scanning
+      for (let ty = 14; ty < MAP_H - 18; ty += 4) {
+        for (let tx = 14; tx < MAP_W - 18; tx += 4) {
+          const b = getBiomeAtTile(tx + 1, ty + 1);
+          if (!byBiome[b]) continue;
+          if (dist(tx + 1.5, ty + 1.5, VILLAGE_CX, VILLAGE_CY) < 19) continue;
+          if (!isFlatWalkablePatch(tx, ty)) continue;
+          const cx = (tx + 1.6) * TILE, cy = (ty + 1.4) * TILE;
+          // Keep clear of Pura Agung avenue & iconic plaza centers
+          if (tx >= 182 && tx <= 209 && ty >= 70 && ty <= 100) continue;
+          if (dist(cx, cy, BOSS_ARENA.cx, BOSS_ARENA.cy) < BOSS_ARENA.r + 7 * TILE) continue;
+          let blocked = false;
+          for (const ba of bossAltars) { if (dist(cx, cy, ba.x, ba.y) < 11.5 * TILE) { blocked = true; break; } }
+          if (blocked) continue;
+          for (const s of shrines) { if (dist(cx, cy, s.x, s.y) < 6.5 * TILE) { blocked = true; break; } }
+          if (blocked) continue;
+          for (const c of campfires) { if (dist(cx, cy, c.x, c.y) < 5.0 * TILE) { blocked = true; break; } }
+          if (blocked) continue;
+          for (const c of chests) { if (dist(cx, cy, c.x, c.y) < 4.0 * TILE) { blocked = true; break; } }
+          if (blocked) continue;
+          byBiome[b].push([tx, ty]);
+        }
+      }
+
+      const rots = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
+      for (const [b, cfg] of Object.entries(BIOME_HOUSE_CFG)) {
+        const pool = byBiome[b];
+        // Fisher-Yates shuffle with deterministic hrng
+        for (let i = pool.length - 1; i > 0; i--) {
+          const j = Math.floor(hrng() * (i + 1));
+          const tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
+        }
+        let placed = 0;
+        const minGap = (b === 'tundra' || b === 'meadow') ? 9.5 * TILE : 13.0 * TILE;
+        for (let i = 0; i < pool.length && placed < cfg.count; i++) {
+          const [tx, ty] = pool[i];
+          const v = cfg.variants[placed % cfg.variants.length];
+          const rot = rots[Math.floor(hrng() * rots.length)];
+          const isSide = Math.abs(Math.sin(rot)) > 0.5;
+          const bw = v.w * TILE, bd = v.d * TILE;
+          const w = isSide ? bd : bw, h = isSide ? bw : bd;
+          const hx = (tx + 0.3) * TILE, hy = (ty + 0.3) * TILE;
+          const cx = hx + w / 2, cy = hy + h / 2;
+          // Space houses comfortably apart across the biome
+          let tooClose = false;
+          for (const oh of houses) {
+            if (dist(cx, cy, oh.cx, oh.cy) < minGap) { tooClose = true; break; }
+          }
+          if (tooClose) continue;
+          houses.push({
+            x: hx, y: hy, w, h, bw, bd, cx, cy, rot,
+            style: v.style, biome: b,
+            roof: v.roof, wall: v.wall, accent: v.accent,
+            safeR: 345, // Enemies cannot enter or approach within ~5.4 tiles of any house!
+          });
+          placed++;
+        }
+      }
+    }
 
     const reserved = (wx, wy, pad) => {
       if (dist(wx, wy, 80.5 * TILE, 80.5 * TILE) < 5.0 * TILE) return true;
