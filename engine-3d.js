@@ -6,7 +6,7 @@ import {
   createLandmarkModel, getInstancedPropDefs, getGroundFoliageDefs,
   createHouseModel, createVillageCenterModel, createVillageSupportProp,
   createShrineModel, createChestModel, createAltarModel, createCampfireModel,
-  createStructModel, createWeaponMesh,
+  createStructModel, createWeaponMesh, createShieldMesh,
 } from './models-3d.js';
 
 const {
@@ -1301,6 +1301,7 @@ export function startVerdantia3D(ui) {
     const target = findNearestEnemy(st.range + 110);
     if (target) player.yaw = Math.atan2(target.x - player.x, target.y - player.y);
     spawnFxRing(player.x + Math.sin(player.yaw) * 48, player.y + Math.cos(player.yaw) * 48, 2.2, st.weapon?.color || '#fde047', 0.22);
+    if (wsReady()) wsSend({ type: 'action', kind: 'slash', angle: Number(player.yaw.toFixed(2)), x: Math.round(player.x), y: Math.round(player.y), color: st.weapon?.color || '#fde047' });
     let hitAny = false;
     for (const e of [...enemies]) {
       if (dist(player.x, player.y, e.x, e.y) <= st.range + (e.spec.r || 20)) {
@@ -1324,6 +1325,7 @@ export function startVerdantia3D(ui) {
     player.dashCd = dev.noCd && isDevAccount() ? 0.15 : 1.0;
     player.dashTimer = 0.2;
     spawnFxBurst(player.x, player.y, '#e2e8f0', 5);
+    if (wsReady()) wsSend({ type: 'action', kind: 'dash', angle: Number(player.yaw.toFixed(2)), x: Math.round(player.x), y: Math.round(player.y) });
     audio.sfxTone(360, 0.1, 'triangle', 0.09, 620);
   }
 
@@ -1350,6 +1352,7 @@ export function startVerdantia3D(ui) {
     if (target) player.yaw = Math.atan2(target.x - player.x, target.y - player.y);
     const dmgBase = st.atk * st.magicMult * (sp.mult || 1.2);
     audio.sfxTone(460, 0.2, 'sawtooth', 0.1, 220);
+    if (wsReady()) wsSend({ type: 'action', kind: 'magic', spellId: sp.id, angle: Number(player.yaw.toFixed(2)), x: Math.round(player.x), y: Math.round(player.y), tx: Math.round(tx), ty: Math.round(ty), color: sp.color });
 
     if (sp.id === 'heal_aura') {
       player.hp = Math.min(st.maxHp, player.hp + Math.round(st.maxHp * 0.10));
@@ -1470,7 +1473,7 @@ export function startVerdantia3D(ui) {
   /* =========================================================
      MULTIPLAYER AOI + WORLD MAP PEERS
      ========================================================= */
-  let ws = null, myId = null, onlineCount = 1;
+  let ws = null, myId = null, onlineCount = 1, activeRoomCode = 'PUBLIK', wsReconnectTimer = null;
   const peers = new Map();       // nearby 3D peers (capped at gfx.maxPeers!)
   const mapPeersById = new Map(); // all online players in room (for Full Map, Minimap & Party HP!)
   const wsReady = () => ws && ws.readyState === WebSocket.OPEN;
@@ -1483,8 +1486,21 @@ export function startVerdantia3D(ui) {
     return [...out.values()];
   }
 
+  function scheduleWsReconnect() {
+    if (!started || wsReconnectTimer) return;
+    wsReconnectTimer = setTimeout(() => {
+      wsReconnectTimer = null;
+      if (started && !wsReady()) connectWs(activeRoomCode);
+    }, 1800);
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && started && !wsReady()) connectWs(activeRoomCode);
+  });
+
   function connectWs(roomCode = 'PUBLIK') {
-    if (ws) { try { ws.close(); } catch (_) {} }
+    activeRoomCode = roomCode || activeRoomCode || 'PUBLIK';
+    if (wsReconnectTimer) { clearTimeout(wsReconnectTimer); wsReconnectTimer = null; }
+    if (ws) { try { ws.onclose = null; ws.onerror = null; ws.close(); } catch (_) {} }
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
     const base = location.pathname.startsWith('/game3d') ? '/game3d/ws' : '/ws';
     try {
@@ -1492,11 +1508,15 @@ export function startVerdantia3D(ui) {
       ws.onopen = () => {
         const st = calcStats();
         wsSend({
-          type: 'join', room: roomCode, name: gs.name, color: gs.cloak, team: gs.team || 'SOLO',
+          type: 'join', room: activeRoomCode, name: gs.name, color: gs.cloak, team: gs.team || 'SOLO',
           lvl: gs.level, hp: Math.round(player.hp), maxHp: st.maxHp,
-          x: player.x, y: player.y, mountId: gs.activeMount,
+          x: player.x, y: player.y, angle: Number(player.yaw.toFixed(2)),
+          weaponId: gs.weaponId, armorId: gs.armorId, shieldId: gs.shieldId,
+          mountId: gs.activeMount,
         });
       };
+      ws.onclose = () => scheduleWsReconnect();
+      ws.onerror = () => scheduleWsReconnect();
       ws.onmessage = (ev) => {
         let m; try { m = JSON.parse(ev.data); } catch (_) { return; }
         if (m.count) onlineCount = m.count;
@@ -1567,6 +1587,25 @@ export function startVerdantia3D(ui) {
         } else if (m.type === 'peer_leave' && m.id) {
           mapPeersById.delete(m.id);
           removePeer(m.id);
+        } else if (m.type === 'peer_action' && m.id && m.id !== myId) {
+          const pr = peers.get(m.id);
+          if (pr) {
+            const ax = Number.isFinite(m.x) ? m.x : (pr.data.x || 0);
+            const ay = Number.isFinite(m.y) ? m.y : (pr.data.y || 0);
+            const ang = Number.isFinite(m.angle) ? m.angle : (pr.data.angle || 0);
+            pr.data.angle = ang;
+            if (m.kind === 'slash') {
+              pr.swingTimer = 0.28;
+              spawnFxRing(ax + Math.sin(ang) * 48, ay + Math.cos(ang) * 48, 2.1, m.color || '#fde047', 0.22);
+            } else if (m.kind === 'dash') {
+              spawnFxBurst(ax, ay, '#e2e8f0', 5);
+            } else if (m.kind === 'magic') {
+              pr.swingTimer = 0.25;
+              const tx = Number.isFinite(m.tx) ? m.tx : ax, ty = Number.isFinite(m.ty) ? m.ty : ay;
+              spawnFxRing(tx, ty, 3.0, m.color || '#a78bfa', 0.45);
+              spawnFxPillar(tx, ty, 1.8, m.color || '#a78bfa', 0.55);
+            }
+          }
         } else if (m.type === 'build_place' && m.struct) {
           addStructureLocal(m.struct);
         } else if (m.type === 'structure_placed' && m.structure) {
@@ -1606,15 +1645,50 @@ export function startVerdantia3D(ui) {
     let entry = peers.get(p.id);
     if (!entry) {
       const m = createHeroModel(p.color || '#2563eb', getItem(p.weaponId) || ITEMS.wood_sword, p.shieldId ? getItem(p.shieldId) : null);
+      const px = p.x || 0, py = p.y || 0;
+      const pBaseH = getSurfaceY(px, py, !!p.mountId);
+      m.root.position.set(toX3(px), pBaseH + (p.mountId ? 0.42 : 0), toZ3(py));
+      if (Number.isFinite(p.angle)) m.root.rotation.y = p.angle;
       peerGroup.add(m.root);
-      entry = { data: { ...p }, model: m, mountId: null };
+      entry = {
+        data: { ...p }, model: m, mountId: null, mountVisual: null,
+        weaponId: p.weaponId || 'wood_sword', shieldId: p.shieldId || null,
+        curX: px, curY: py, curYaw: Number.isFinite(p.angle) ? p.angle : 0,
+        walkPhase: Math.random() * Math.PI * 2, swingTimer: 0,
+      };
       peers.set(p.id, entry);
     }
+    const prevX = entry.data.x ?? p.x ?? 0, prevY = entry.data.y ?? p.y ?? 0;
     Object.assign(entry.data, p);
+    // If peer teleported far away (> 320px), snap cleanly instead of sliding across the world
+    if (dist(prevX, prevY, entry.data.x || 0, entry.data.y || 0) > 320) {
+      entry.curX = entry.data.x || 0;
+      entry.curY = entry.data.y || 0;
+    }
+    // Live-sync peer mount visual (with animated wings/tail/ring!)
     if (entry.mountId !== (p.mountId || null)) {
       entry.mountId = p.mountId || null;
       while (entry.model.mountSlot.children.length) entry.model.mountSlot.remove(entry.model.mountSlot.children[0]);
-      if (entry.mountId && MOUNTS[entry.mountId]) entry.model.mountSlot.add(createMountModel(entry.mountId).group);
+      entry.mountVisual = null;
+      if (entry.mountId && MOUNTS[entry.mountId]) {
+        entry.mountVisual = createMountModel(entry.mountId);
+        entry.model.mountSlot.add(entry.mountVisual.group);
+      }
+    }
+    // Live-sync peer weapon & shield visuals
+    const newW = p.weaponId || 'wood_sword';
+    if (entry.weaponId !== newW) {
+      entry.weaponId = newW;
+      while (entry.model.weaponSlot.children.length) entry.model.weaponSlot.remove(entry.model.weaponSlot.children[0]);
+      const wSpec = getItem(newW);
+      if (wSpec) entry.model.weaponSlot.add(createWeaponMesh(wSpec));
+    }
+    const newS = p.shieldId || null;
+    if (entry.shieldId !== newS) {
+      entry.shieldId = newS;
+      while (entry.model.shieldSlot.children.length) entry.model.shieldSlot.remove(entry.model.shieldSlot.children[0]);
+      const sSpec = newS ? getItem(newS) : null;
+      if (sSpec) entry.model.shieldSlot.add(createShieldMesh(sSpec.color || sSpec, sSpec.id || ''));
     }
   }
 
@@ -2064,7 +2138,8 @@ export function startVerdantia3D(ui) {
     saveTimer += dt;
     if (saveTimer > 8) { saveTimer = 0; saveProgress(!!authToken); }
     syncNetTimer += dt;
-    if (syncNetTimer > 0.1 && wsReady()) {
+    const netInterval = (player.walking || player.swingTimer > 0 || player.dashTimer > 0) ? 0.05 : 0.18;
+    if (syncNetTimer >= netInterval && wsReady()) {
       syncNetTimer = 0;
       wsSend({
         type: 'state', x: Math.round(player.x), y: Math.round(player.y), angle: Number(player.yaw.toFixed(2)),
@@ -2158,13 +2233,46 @@ export function startVerdantia3D(ui) {
       if (m.wingL) { const fl = Math.sin(globalTime * 6 + e.phase) * 0.46; m.wingL.rotation.z = fl; m.wingR.rotation.z = -fl; }
     }
 
+    const peerLerp = 1 - Math.exp(-14 * dt);
+    const peerYawLerp = 1 - Math.exp(-16 * dt);
     for (const pr of peers.values()) {
-      const d = pr.data;
-      const pBaseH = getSurfaceY(d.x || 0, d.y || 0, !!pr.mountId);
-      _v3b.set(toX3(d.x || 0), pBaseH + (pr.mountId ? 0.35 : 0), toZ3(d.y || 0));
-      pr.model.root.position.lerp(_v3b, 0.24);
-      if (Number.isFinite(d.angle)) pr.model.root.rotation.y = d.angle;
-      pr.model.root.scale.setScalar(clamp(d.scale || 1, 0.5, 3));
+      const d = pr.data, m = pr.model;
+      const tx = d.x || 0, ty = d.y || 0;
+      const oldX = pr.curX, oldY = pr.curY;
+      pr.curX = lerp(pr.curX, tx, peerLerp);
+      pr.curY = lerp(pr.curY, ty, peerLerp);
+      const movedDist = Math.hypot(pr.curX - oldX, pr.curY - oldY);
+      const isMoving = !!d.walking || movedDist > 0.35;
+
+      const pBaseH = getSurfaceY(pr.curX, pr.curY, !!pr.mountVisual);
+      const rideY = pr.mountVisual ? 1.15 : 0;
+      m.root.position.set(toX3(pr.curX), pBaseH + (pr.mountVisual ? Math.sin(globalTime * 4 + pr.walkPhase * 0.2) * 0.16 + 0.42 : 0), toZ3(pr.curY));
+
+      // Smooth yaw interpolation
+      let targetYaw = Number.isFinite(d.angle) ? d.angle : pr.curYaw;
+      if (movedDist > 0.8 && !Number.isFinite(d.angle)) targetYaw = Math.atan2(pr.curX - oldX, pr.curY - oldY);
+      let yDiff = targetYaw - pr.curYaw;
+      while (yDiff > Math.PI) yDiff -= Math.PI * 2;
+      while (yDiff < -Math.PI) yDiff += Math.PI * 2;
+      pr.curYaw += yDiff * peerYawLerp;
+      m.root.rotation.y = pr.curYaw;
+      m.root.scale.setScalar(clamp(d.scale || 1, 0.5, 3));
+
+      // Full character limb, cape, swing & mount animations (matches local hero!)
+      if (isMoving) pr.walkPhase += dt * Math.min(18, 9.5 + (movedDist / Math.max(0.008, dt)) * 0.015);
+      if (pr.swingTimer > 0) pr.swingTimer = Math.max(0, pr.swingTimer - dt);
+      const wp = isMoving ? Math.sin(pr.walkPhase) : 0;
+      m.body.position.y = rideY + (isMoving ? Math.abs(Math.sin(pr.walkPhase)) * 0.09 : Math.sin(globalTime * 2.6 + pr.walkPhase) * 0.03);
+      m.legL.rotation.x = pr.mountVisual ? 0.35 : wp * 0.62;
+      m.legR.rotation.x = pr.mountVisual ? 0.35 : -wp * 0.62;
+      m.armL.rotation.x = -wp * 0.45;
+      m.armR.rotation.x = pr.swingTimer > 0 ? -1.45 + (0.28 - pr.swingTimer) * 7.2 : wp * 0.45;
+      m.capePivot.rotation.x = 0.18 + Math.abs(wp) * 0.26 + Math.sin(globalTime * 3) * 0.04;
+      if (pr.mountVisual) {
+        if (pr.mountVisual.wingL) { const fl = Math.sin(globalTime * 7.5) * 0.52; pr.mountVisual.wingL.rotation.z = fl; pr.mountVisual.wingR.rotation.z = -fl; }
+        if (pr.mountVisual.tail) pr.mountVisual.tail.rotation.y = Math.sin(globalTime * 6) * 0.3;
+        if (pr.mountVisual.ring) pr.mountVisual.ring.rotation.z += dt * 2.4;
+      }
     }
 
     for (const sv of shrineVisuals) if (sv.visual.group.visible) { sv.visual.crystal.rotation.y += dt * 1.2; sv.visual.ring.rotation.z += dt * 0.8; }

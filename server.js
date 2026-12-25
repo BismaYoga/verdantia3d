@@ -415,6 +415,7 @@ function handleMessage(client, text) {
     client.armorId = String(msg.armorId || 'traveler_tunic').slice(0, 40);
     client.shieldId = msg.shieldId ? String(msg.shieldId).slice(0, 40) : null;
     client.weaponVisual = sanitizeWeaponVisual(msg.weaponVisual);
+    client.mountId = ['flying_fish', 'galaxy_ship', 'sky_dragon'].includes(msg.mountId) ? msg.mountId : null;
     client.walking = false;
 
     const existing = [];
@@ -489,6 +490,8 @@ function handleMessage(client, text) {
       kind,
       spellId: typeof msg.spellId === 'string' ? msg.spellId.slice(0, 24) : undefined,
       angle: Number.isFinite(msg.angle) ? Number(msg.angle.toFixed(2)) : client.angle,
+      x: Number.isFinite(msg.x) ? Math.max(0, Math.min(WORLD_MAX, Math.round(msg.x))) : client.x,
+      y: Number.isFinite(msg.y) ? Math.max(0, Math.min(WORLD_MAX, Math.round(msg.y))) : client.y,
       tx: Number.isFinite(msg.tx) ? Math.max(0, Math.min(WORLD_MAX, Math.round(msg.tx))) : undefined,
       ty: Number.isFinite(msg.ty) ? Math.max(0, Math.min(WORLD_MAX, Math.round(msg.ty))) : undefined,
       color: typeof msg.color === 'string' ? msg.color.slice(0, 16) : undefined,
@@ -861,7 +864,7 @@ function attachWebSocket(socket) {
 const AOI_RADIUS_SQ = 2400 * 2400;
 const MAX_NEARBY_PEERS = 16;
 
-// Per-player AOI broadcast (12.5 Hz): each client only receives full 3D state of nearby players!
+// Per-player AOI broadcast (20 Hz): silky-smooth real-time movement of nearby players!
 setInterval(() => {
   for (const room of rooms.values()) {
     if (!room.dirty || room.players.size === 0) continue;
@@ -886,7 +889,7 @@ setInterval(() => {
       wsSend(viewer, { type: 'room_state', players: nearby.map((n) => n.s), count });
     }
   }
-}, 80);
+}, 50);
 
 // Authoritative Shared Room Enemy Simulation + Per-Player AOI Sync (6.25 Hz)
 const ENEMY_TICK_MS = 160;

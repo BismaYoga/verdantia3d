@@ -5,8 +5,15 @@
 > **3D Reference Gallery:** `https://bisma1821.tail5d542c.ts.net/game3d/refs/`  
 > **Directory:** `/root/verdantia-3d/` *(100% terpisah dari `/root/openworld-game/` / `/game`)*  
 > **Port:** `127.0.0.1:8094` (`verdantia-3d.service`)  
-> **PWA Cache:** `verdantia3d-pwa-v10`  
+> **PWA Cache:** `verdantia3d-pwa-v11`  
 > **Last Updated:** `2026-12-25` (UTC)
+
+## Pembaruan v11 (`2026-12-25`, `fd431ff1-efda-406b-b5ac-584cbe4b3688`)
+- **Sinkronisasi Real-Time & Animasi Penuh Pemain Lain (`server.js`, `engine-3d.js`, `sw.js`):**
+  - **20 Hz Movement Sync (`50ms`):** baik pengiriman `state` dari client saat bergerak/aksi maupun broadcast `room_state` dari server ditingkatkan ke **20 Hz** dengan *frame-rate independent exponential interpolation* (posisi & rotasi mulus, langsung snap saat spawn/teleport).
+  - **Animasi Penuh Pemain Lain:** pemain lain tidak lagi kaku/diam — kaki, tangan, jubah, bob tubuh, **ayunan pedang (`slash`)**, **efek dash (`dash`)**, **efek jurus (`magic`)**, **kepakan sayap/ekor/cincin mount**, serta **pergantian senjata & perisai** kini teranimasi real-time lewat `action` → `peer_action`.
+  - **Auto-Reconnect WebSocket:** otomatis menyambung ulang setelah `1.8s` atau saat kembali membuka tab/aplikasi (`visibilitychange`) agar koneksi mobile tidak pernah membeku.
+  - Cache PWA dinaikkan ke **`verdantia3d-pwa-v11`**.
 
 ## Pembaruan v10 (`2026-12-25`, `fd431ff1-efda-406b-b5ac-584cbe4b3688`)
 - **UI HUD Lebih Bersih (`index.html`, `sw.js`):** menghapus panel `#peer-hud` permanen di layar agar tidak mengganggu pandangan; bar HP pemain lain tetap tampil jelas **di atas kepala tiap pemain di dunia 3D** dan di dalam **Peta (`M`) / Tab `👥 Pemain Online`**. Cache PWA: **`verdantia3d-pwa-v10`**.
