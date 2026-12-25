@@ -5,8 +5,22 @@
 > **3D Reference Gallery:** `https://bisma1821.tail5d542c.ts.net/game3d/refs/`  
 > **Directory:** `/root/verdantia-3d/` *(100% terpisah dari `/root/openworld-game/` / `/game`)*  
 > **Port:** `127.0.0.1:8094` (`verdantia-3d.service`)  
-> **PWA Cache:** `verdantia3d-pwa-v7`  
+> **PWA Cache:** `verdantia3d-pwa-v8`  
 > **Last Updated:** `2026-12-25` (UTC)
+
+## Pembaruan v8 (`2026-12-25`, `fd431ff1-efda-406b-b5ac-584cbe4b3688`)
+1. **Zona Aman Desa Rimbun Anti-Musuh (`server.js`, `engine-3d.js`):**
+   - Menetapkan radius larangan keras **`VILLAGE_SAFE_R = 18.5 tile` (`1184px`)** dan radius spawn minimal **`21 tile`** mengelilingi pusat Desa `(80.5, 80.5)`.
+   - Musuh liar maupun boss tidak pernah spawn dekat desa, mengabaikan pemain di dalam zona aman desa, otomatis tertahan di luar batas desa (termasuk saat knockback), dan kembali ke titik asalnya bila tidak ada target di luar desa.
+2. **Posisi Semua Pemain Lain Live di Peta & Minimap (`server.js`, `engine-3d.js`, `index.html`):**
+   - Server menyiarkan `map_peers` tiap **1 detik** beserta koordinat, level, dan `hp/maxHp` seluruh pemain room; client juga menyinkronkan `mapPeersById` langsung saat `welcome`, `peer_join`, `peer_leave`, dan `room_state`.
+   - **Peta Dunia (`M`)** kini auto-refresh live tiap `250ms` selama modal terbuka, menampilkan marker biru bercahaya + nama + level + **mini HP bar** tiap pemain lain.
+   - **Minimap HUD** menampilkan pemain lain di sekitar + titik indikator di tepi minimap ke arah pemain yang jauh.
+3. **Tampilan HP Masing-Masing Pemain (`engine-3d.js`, `index.html`):**
+   - **3D Overhead HP Bar:** bar HP berwarna (hijau/kuning/merah) + angka `HP/MaxHP` tampil langsung di atas kepala tiap pemain lain di dunia 3D.
+   - **Panel Party / Pemain Online HUD (`#peer-hud`):** daftar ringkas live di bawah HUD kiri atas saat ada pemain lain (tampilkan nama, level, bar HP live, angka HP, dan ketuk untuk arahkan kompas `🎯`).
+   - **Tab `👥 Pemain Online` di Peta** (bisa diakses cepat dengan klik `👥` di HUD) kini menampilkan bar HP live, angka `❤️ HP / MaxHP`, koordinat, & tombol Kompas `🎯`.
+   - Cache PWA dinaikkan ke **`verdantia3d-pwa-v8`**.
 
 ## Pembaruan v7 (`2026-12-25`, `fd431ff1-efda-406b-b5ac-584cbe4b3688`)
 - **Tebang Pohon, Tambang Bijih & Panen Sumber Daya 3D (`engine-3d.js`, `server.js`, `index.html`):**

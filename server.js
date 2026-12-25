@@ -209,14 +209,23 @@ function createServerEnemy(room, type, x, y, level, altarId = null, forcedId = n
   const maxHp = Math.round(spec.hp * mult);
   const dmg = Math.round(spec.dmg * (isBoss ? 1 : (1 + (level - 1) * 0.12)));
   const id = forcedId || ('e' + (room.nextEnemyId++));
+  const vCx = 80.5 * GAME_DATA.TILE, vCy = 80.5 * GAME_DATA.TILE, safeR = 18.5 * GAME_DATA.TILE;
+  let sx = Math.max(160, Math.min(WORLD_MAX - 160, Math.round(x)));
+  let sy = Math.max(160, Math.min(WORLD_MAX - 160, Math.round(y)));
+  const dv = Math.hypot(sx - vCx, sy - vCy);
+  if (dv < safeR) {
+    const ang = dv > 0.1 ? Math.atan2(sy - vCy, sx - vCx) : 0;
+    sx = Math.round(vCx + Math.cos(ang) * (safeR + 32));
+    sy = Math.round(vCy + Math.sin(ang) * (safeR + 32));
+  }
   const e = {
     id,
     type,
     level,
-    x: Math.max(160, Math.min(WORLD_MAX - 160, Math.round(x))),
-    y: Math.max(160, Math.min(WORLD_MAX - 160, Math.round(y))),
-    homeX: Math.round(x),
-    homeY: Math.round(y),
+    x: sx,
+    y: sy,
+    homeX: sx,
+    homeY: sy,
     yaw: 0,
     hp: maxHp,
     maxHp,
@@ -621,7 +630,8 @@ function handleMessage(client, text) {
       const kbY = Math.max(-40, Math.min(40, Number(msg.kbY)));
       const nx = Math.max(160, Math.min(WORLD_MAX - 160, e.x + kbX));
       const ny = Math.max(160, Math.min(WORLD_MAX - 160, e.y + kbY));
-      if (!WORLD || !WORLD.isSolidTile(WORLD.getTile(Math.floor(nx / GAME_DATA.TILE), Math.floor(ny / GAME_DATA.TILE)))) {
+      const vCx = 80.5 * GAME_DATA.TILE, vCy = 80.5 * GAME_DATA.TILE, safeR = 18.5 * GAME_DATA.TILE;
+      if (Math.hypot(nx - vCx, ny - vCy) >= safeR && (!WORLD || !WORLD.isSolidTile(WORLD.getTile(Math.floor(nx / GAME_DATA.TILE), Math.floor(ny / GAME_DATA.TILE))))) {
         e.x = nx; e.y = ny;
       }
     }
@@ -923,7 +933,7 @@ setInterval(() => {
             const ex = Math.max(300, Math.min(WORLD_MAX - 300, p.x + Math.cos(ang) * d));
             const ey = Math.max(300, Math.min(WORLD_MAX - 300, p.y + Math.sin(ang) * d));
             if (WORLD.isSolidTile(WORLD.getTile(Math.floor(ex / TILE), Math.floor(ey / TILE)))) continue;
-            if (Math.hypot(ex - 80.5 * TILE, ey - 80.5 * TILE) < 16 * TILE) continue;
+            if (Math.hypot(ex - 80.5 * TILE, ey - 80.5 * TILE) < 21 * TILE) continue;
             const lvl = lo + Math.floor(Math.random() * (hi - lo + 1));
             createServerEnemy(room, etype, ex, ey, lvl, null);
             totalWild++;
@@ -932,20 +942,32 @@ setInterval(() => {
       }
     }
 
-    // 2. Move enemies toward nearest player (or leash bosses back to altar) & despawn idle wild mobs
+    // 2. Move enemies toward nearest player outside Village Safe Zone & despawn idle wild mobs
+    const vCx = 80.5 * TILE, vCy = 80.5 * TILE, villageSafeR = 18.5 * TILE;
     for (const [eid, e] of room.enemies) {
-      let bestP = null, bestD = Infinity;
+      let bestP = null, bestD = Infinity, anyPlayerD = Infinity;
       for (const p of players) {
         const d = Math.hypot(p.x - e.x, p.y - e.y);
+        if (d < anyPlayerD) anyPlayerD = d;
+        // Players inside Desa Rimbun Safe Zone cannot be aggroed or chased!
+        if (Math.hypot(p.x - vCx, p.y - vCy) < villageSafeR) continue;
         if (d < bestD) { bestD = d; bestP = p; }
       }
       if (!e.isBoss) {
-        if (bestD <= 1850) e.lastNearPlayerAt = now;
+        if (anyPlayerD <= 1850) e.lastNearPlayerAt = now;
         else if (now - e.lastNearPlayerAt > 12000) { room.enemies.delete(eid); continue; }
       }
       const aggro = e.isBoss ? 820 : 500;
       const stopR = (e.r || 20) + 46;
       const spd = e.spd * (now < e.slowUntil ? 0.55 : 1);
+
+      // Push enemy out if somehow inside Village Safe Zone
+      const curVD = Math.hypot(e.x - vCx, e.y - vCy);
+      if (curVD < villageSafeR) {
+        const outAng = curVD > 0.1 ? Math.atan2(e.y - vCy, e.x - vCx) : 0;
+        e.x = vCx + Math.cos(outAng) * (villageSafeR + 12);
+        e.y = vCy + Math.sin(outAng) * (villageSafeR + 12);
+      }
 
       if (e.isBoss) {
         const dHome = Math.hypot(e.x - e.homeX, e.y - e.homeY);
@@ -965,17 +987,35 @@ setInterval(() => {
         const ang = Math.atan2(bestP.x - e.x, bestP.y - e.y);
         const mx = Math.sin(ang) * spd * dt;
         const my = Math.cos(ang) * spd * dt;
-        const nx = Math.max(160, Math.min(WORLD_MAX - 160, e.x + mx));
-        const ny = Math.max(160, Math.min(WORLD_MAX - 160, e.y + my));
+        let nx = Math.max(160, Math.min(WORLD_MAX - 160, e.x + mx));
+        let ny = Math.max(160, Math.min(WORLD_MAX - 160, e.y + my));
+        // Strictly block enemies from stepping into Village Safe Zone
+        const nextVD = Math.hypot(nx - vCx, ny - vCy);
+        if (nextVD < villageSafeR) {
+          const outAng = Math.atan2(ny - vCy, nx - vCx);
+          nx = vCx + Math.cos(outAng) * villageSafeR;
+          ny = vCy + Math.sin(outAng) * villageSafeR;
+        }
         if (!e.isBoss && WORLD.isSolidTile(WORLD.getTile(Math.floor(nx / TILE), Math.floor(ny / TILE)))) {
-          const txOk = !WORLD.isSolidTile(WORLD.getTile(Math.floor(nx / TILE), Math.floor(e.y / TILE)));
-          const tyOk = !WORLD.isSolidTile(WORLD.getTile(Math.floor(e.x / TILE), Math.floor(ny / TILE)));
+          const txOk = !WORLD.isSolidTile(WORLD.getTile(Math.floor(nx / TILE), Math.floor(e.y / TILE))) && Math.hypot(nx - vCx, e.y - vCy) >= villageSafeR;
+          const tyOk = !WORLD.isSolidTile(WORLD.getTile(Math.floor(e.x / TILE), Math.floor(ny / TILE))) && Math.hypot(e.x - vCx, ny - vCy) >= villageSafeR;
           if (txOk) e.x = nx;
           if (tyOk) e.y = ny;
         } else {
           e.x = nx; e.y = ny;
         }
         e.yaw = ang;
+      } else if (!e.isBoss) {
+        // Drift back toward home if no valid target outside village
+        const dHome = Math.hypot(e.x - e.homeX, e.y - e.homeY);
+        if (dHome > 180) {
+          const ang = Math.atan2(e.homeX - e.x, e.homeY - e.y);
+          const nx = e.x + Math.sin(ang) * spd * 0.7 * dt;
+          const ny = e.y + Math.cos(ang) * spd * 0.7 * dt;
+          if (Math.hypot(nx - vCx, ny - vCy) >= villageSafeR && !WORLD.isSolidTile(WORLD.getTile(Math.floor(nx / TILE), Math.floor(ny / TILE)))) {
+            e.x = nx; e.y = ny; e.yaw = ang;
+          }
+        }
       }
     }
 
@@ -986,17 +1026,20 @@ setInterval(() => {
   }
 }, ENEMY_TICK_MS);
 
-// Low-frequency world-map peer coordinates (every 2s) so Full Map tracks all players cheaply
+// World-map peer coordinates & live HP (every 1s) so Full Map & Party HUD track all players accurately
 setInterval(() => {
   for (const room of rooms.values()) {
-    if (room.players.size <= 1) continue;
+    if (room.players.size === 0) continue;
     const list = [];
     for (const c of room.players.values()) {
-      list.push({ id: c.id, name: c.name, lvl: c.lvl, team: c.team || 'SOLO', x: c.x, y: c.y });
+      list.push({
+        id: c.id, name: c.name, color: c.color, lvl: c.lvl, team: c.team || 'SOLO',
+        x: c.x, y: c.y, hp: c.hp, maxHp: c.maxHp, mountId: c.mountId || null,
+      });
     }
     broadcastRoom(room, { type: 'map_peers', players: list, count: room.players.size });
   }
-}, 2000);
+}, 1000);
 
 setInterval(() => {
   const ping = encodeFrame(Buffer.alloc(0), 0x9);

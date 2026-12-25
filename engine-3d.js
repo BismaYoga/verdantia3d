@@ -813,11 +813,22 @@ export function startVerdantia3D(ui) {
     ent.y += (dy / d) * push;
   }
 
+  const VILLAGE_CX_PX = 80.5 * TILE, VILLAGE_CY_PX = 80.5 * TILE, VILLAGE_SAFE_R = 18.5 * TILE;
   const STRUCT_HALF = { wall: 24, gate: 24, tower: 20, altar: 19, crystal: 15, statue: 15, lamp: 7 };
   function resolveCollisions(ent, entR, isEnemy = false) {
     for (let pass = 0; pass < 2; pass++) {
       ent.x = clamp(ent.x, 128, WORLD_W - 128);
       ent.y = clamp(ent.y, 128, WORLD_H - 128);
+      if (isEnemy) {
+        const dvx = ent.x - VILLAGE_CX_PX, dvy = ent.y - VILLAGE_CY_PX;
+        const dv2 = dvx * dvx + dvy * dvy;
+        const minVR = VILLAGE_SAFE_R + entR;
+        if (dv2 < minVR * minVR) {
+          const dv = Math.sqrt(dv2) || 0.001;
+          ent.x = VILLAGE_CX_PX + (dvx / dv) * minVR;
+          ent.y = VILLAGE_CY_PX + (dvy / dv) * minVR;
+        }
+      }
       const cx0 = Math.floor((ent.x - entR - 60) / COLL_CELL);
       const cx1 = Math.floor((ent.x + entR + 60) / COLL_CELL);
       const cy0 = Math.floor((ent.y - entR - 60) / COLL_CELL);
@@ -940,17 +951,34 @@ export function startVerdantia3D(ui) {
       fxCtx.fillText(`${e.spec.isBoss ? '👑 ' : ''}${e.spec.label} Lv.${e.level}`, sx, sy - 5);
     }
 
-    // Peer nameplates
-    fxCtx.font = '700 11px system-ui';
+    // Peer nameplates + Live 3D Overhead HP Bars
     for (const pr of peers.values()) {
       if (!pr.model.root.visible) continue;
-      _v3.set(pr.model.root.position.x, pr.model.root.position.y + 2.55, pr.model.root.position.z).project(camera);
+      _v3.set(pr.model.root.position.x, pr.model.root.position.y + 2.68, pr.model.root.position.z).project(camera);
       if (_v3.z > 1 || _v3.z < -1) continue;
       const sx = (_v3.x * 0.5 + 0.5) * w, sy = (-_v3.y * 0.5 + 0.5) * h;
-      fxCtx.fillStyle = 'rgba(10,16,24,0.7)';
-      fxCtx.fillRect(sx - 44, sy - 12, 88, 16);
+      if (sx < -90 || sx > w + 90 || sy < -50 || sy > h + 50) continue;
+      const pHp = Math.max(0, Math.round(pr.data.hp ?? 100));
+      const pMax = Math.max(1, Math.round(pr.data.maxHp ?? 100));
+      const pct = clamp(pHp / pMax, 0, 1);
+      const hpCol = pct > 0.5 ? '#22c55e' : pct > 0.25 ? '#facc15' : '#ef4444';
+      const label = `${pr.data.name || 'Pemain'} Lv.${pr.data.lvl || 1}`;
+      fxCtx.font = '700 11px system-ui';
+      const boxW = Math.max(82, fxCtx.measureText(label).width + 16);
+      fxCtx.fillStyle = 'rgba(10,16,24,0.78)';
+      fxCtx.fillRect(sx - boxW / 2, sy - 23, boxW, 15);
       fxCtx.fillStyle = '#93c5fd';
-      fxCtx.fillText(`${pr.data.name || 'Pemain'} Lv.${pr.data.lvl || 1}`, sx, sy);
+      fxCtx.fillText(label, sx, sy - 12);
+      // HP Bar
+      const bw = 72, bh = 6;
+      fxCtx.fillStyle = 'rgba(10,16,24,0.86)';
+      fxCtx.fillRect(sx - bw / 2 - 1, sy - 6, bw + 2, bh + 2);
+      fxCtx.fillStyle = hpCol;
+      fxCtx.fillRect(sx - bw / 2, sy - 5, bw * pct, bh);
+      // Numeric HP
+      fxCtx.font = '700 9px system-ui';
+      fxCtx.fillStyle = '#e2e8f0';
+      fxCtx.fillText(`${pHp}/${pMax}`, sx, sy + 9);
     }
 
     // Floating damage texts (pooled)
@@ -1076,7 +1104,7 @@ export function startVerdantia3D(ui) {
       const ex = clamp(player.x + Math.cos(ang) * d, 300, WORLD_W - 300);
       const ey = clamp(player.y + Math.sin(ang) * d, 300, WORLD_H - 300);
       if (world.isSolidTile(world.getTile(Math.floor(ex / TILE), Math.floor(ey / TILE)))) continue;
-      if (dist(ex, ey, 80.5 * TILE, 80.5 * TILE) < 16 * TILE) continue;
+      if (dist(ex, ey, VILLAGE_CX_PX, VILLAGE_CY_PX) < 21 * TILE) continue;
       spawnEnemy(type, ex, ey, Math.floor(randRange(lo, hi + 1)));
     }
   }
@@ -1439,10 +1467,17 @@ export function startVerdantia3D(ui) {
      MULTIPLAYER AOI + WORLD MAP PEERS
      ========================================================= */
   let ws = null, myId = null, onlineCount = 1;
-  const peers = new Map(); // nearby 3D peers (capped at gfx.maxPeers!)
-  let mapPeers = [];       // lightweight coords for Full Map (all online players)
+  const peers = new Map();       // nearby 3D peers (capped at gfx.maxPeers!)
+  const mapPeersById = new Map(); // all online players in room (for Full Map, Minimap & Party HP!)
   const wsReady = () => ws && ws.readyState === WebSocket.OPEN;
   const wsSend = (o) => { if (wsReady()) ws.send(JSON.stringify(o)); };
+
+  function getAllPeersList() {
+    const out = new Map();
+    for (const [id, mp] of mapPeersById) if (id !== myId) out.set(id, { ...mp });
+    for (const [id, pr] of peers) if (id !== myId) out.set(id, Object.assign(out.get(id) || {}, pr.data));
+    return [...out.values()];
+  }
 
   function connectWs(roomCode = 'PUBLIK') {
     if (ws) { try { ws.close(); } catch (_) {} }
@@ -1451,16 +1486,25 @@ export function startVerdantia3D(ui) {
     try {
       ws = new WebSocket(`${proto}://${location.host}${base}`);
       ws.onopen = () => {
-        wsSend({ type: 'join', room: roomCode, name: gs.name, color: gs.cloak, team: gs.team || 'SOLO', lvl: gs.level, x: player.x, y: player.y, mountId: gs.activeMount });
+        const st = calcStats();
+        wsSend({
+          type: 'join', room: roomCode, name: gs.name, color: gs.cloak, team: gs.team || 'SOLO',
+          lvl: gs.level, hp: Math.round(player.hp), maxHp: st.maxHp,
+          x: player.x, y: player.y, mountId: gs.activeMount,
+        });
       };
       ws.onmessage = (ev) => {
         let m; try { m = JSON.parse(ev.data); } catch (_) { return; }
         if (m.count) onlineCount = m.count;
         if (m.type === 'welcome') {
           myId = m.id;
+          mapPeersById.clear();
           if (Array.isArray(m.shrines)) for (let i = 0; i < 4; i++) if (m.shrines[i]) gs.shrines[i] = true;
           if (Array.isArray(m.structures)) m.structures.forEach(addStructureLocal);
-          if (Array.isArray(m.players)) syncNearbyPeers(m.players);
+          if (Array.isArray(m.players)) {
+            for (const p of m.players) if (p && p.id && p.id !== myId) mapPeersById.set(p.id, { ...p });
+            syncNearbyPeers(m.players);
+          }
           if (Array.isArray(m.enemies)) syncRoomEnemies(m.enemies);
           if (Array.isArray(m.harvestedProps)) {
             for (const hp of m.harvestedProps) {
@@ -1475,6 +1519,7 @@ export function startVerdantia3D(ui) {
             if (dist(player.x, player.y, p.x, p.y) < 1200) spawnFxBurst(p.x, p.y, '#d97706', 8);
           }
         } else if (m.type === 'room_state' && Array.isArray(m.players)) {
+          for (const p of m.players) if (p && p.id && p.id !== myId) mapPeersById.set(p.id, Object.assign(mapPeersById.get(p.id) || {}, p));
           syncNearbyPeers(m.players);
         } else if (m.type === 'room_enemies' && Array.isArray(m.enemies)) {
           syncRoomEnemies(m.enemies);
@@ -1505,10 +1550,18 @@ export function startVerdantia3D(ui) {
         } else if (m.type === 'toast' && m.message) {
           ui.toast(m.message);
         } else if (m.type === 'map_peers' && Array.isArray(m.players)) {
-          mapPeers = m.players.filter(p => p.id !== myId);
+          const freshIds = new Set();
+          for (const p of m.players) {
+            if (!p || !p.id || p.id === myId) continue;
+            freshIds.add(p.id);
+            mapPeersById.set(p.id, Object.assign(mapPeersById.get(p.id) || {}, p));
+          }
+          for (const id of [...mapPeersById.keys()]) if (!freshIds.has(id)) mapPeersById.delete(id);
         } else if (m.type === 'peer_join' && m.player && m.player.id !== myId) {
+          mapPeersById.set(m.player.id, { ...m.player });
           upsertPeer(m.player);
         } else if (m.type === 'peer_leave' && m.id) {
+          mapPeersById.delete(m.id);
           removePeer(m.id);
         } else if (m.type === 'build_place' && m.struct) {
           addStructureLocal(m.struct);
@@ -1653,11 +1706,20 @@ export function startVerdantia3D(ui) {
       const [mx, my] = toM(e.x, e.y);
       if (mx >= 0 && mx <= w && my >= 0 && my <= h) mmCtx.fillRect(mx - 1.5, my - 1.5, e.spec.isBoss ? 5 : 3, e.spec.isBoss ? 5 : 3);
     }
-    // Nearby peers
-    mmCtx.fillStyle = '#38bdf8';
-    for (const pr of peers.values()) {
-      const [mx, my] = toM(pr.data.x || 0, pr.data.y || 0);
-      if (mx >= 0 && mx <= w && my >= 0 && my <= h) { mmCtx.beginPath(); mmCtx.arc(mx, my, 3, 0, Math.PI * 2); mmCtx.fill(); }
+    // All online players on minimap (in-view dot + edge beacon for distant players!)
+    const allPeers = getAllPeersList();
+    for (const p of allPeers) {
+      const [mx, my] = toM(p.x || 0, p.y || 0);
+      if (mx >= 3 && mx <= w - 3 && my >= 3 && my <= h - 3) {
+        mmCtx.fillStyle = '#38bdf8';
+        mmCtx.strokeStyle = '#ffffff';
+        mmCtx.lineWidth = 1.4;
+        mmCtx.beginPath(); mmCtx.arc(mx, my, 3.8, 0, Math.PI * 2); mmCtx.fill(); mmCtx.stroke();
+      } else {
+        const cx = clamp(mx, 4, w - 4), cy = clamp(my, 4, h - 4);
+        mmCtx.fillStyle = 'rgba(56,189,248,0.92)';
+        mmCtx.beginPath(); mmCtx.arc(cx, cy, 2.8, 0, Math.PI * 2); mmCtx.fill();
+      }
     }
     // Compass line
     if (compassTarget) {
@@ -1694,15 +1756,30 @@ export function startVerdantia3D(ui) {
     // Castle structures
     ctx.fillStyle = '#5eead4';
     for (const s of structMeshes.values()) ctx.fillRect((s.data.x / TILE) * sx - 1.5, (s.data.y / TILE) * sy - 1.5, 3, 3);
-    // Online players (mapPeers + nearby peers)
-    const shownPeers = new Map();
-    for (const mp of mapPeers) shownPeers.set(mp.id, mp);
-    for (const [id, pr] of peers) shownPeers.set(id, pr.data);
-    for (const p of shownPeers.values()) {
+    // Online players (all players in room with glowing marker, name, level & live HP bar!)
+    const shownPeers = getAllPeersList();
+    for (const p of shownPeers) {
       const mx = (p.x / TILE) * sx, my = (p.y / TILE) * sy;
-      ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(mx, my, 3.6, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#e0f2fe'; ctx.font = 'bold 9px system-ui';
-      ctx.fillText(p.name || 'P', mx, my - 5);
+      // Glowing halo + bright cyan dot with white border
+      ctx.fillStyle = 'rgba(56,189,248,0.32)';
+      ctx.beginPath(); ctx.arc(mx, my, 7.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#38bdf8'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(mx, my, 4.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      // Name + Level tag
+      const tag = `${p.name || 'Pemain'} Lv.${p.lvl || 1}`;
+      ctx.font = 'bold 9.5px system-ui'; ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(7,16,24,0.82)';
+      const tw = ctx.measureText(tag).width + 6;
+      ctx.fillRect(mx - tw / 2, my - 17, tw, 11);
+      ctx.fillStyle = '#e0f2fe';
+      ctx.fillText(tag, mx, my - 8.5);
+      // Mini live HP bar below marker
+      const pct = clamp((p.hp ?? 100) / Math.max(1, p.maxHp ?? 100), 0, 1);
+      const bw = 24, bh = 3;
+      ctx.fillStyle = 'rgba(0,0,0,0.82)';
+      ctx.fillRect(mx - bw / 2 - 1, my + 6, bw + 2, bh + 2);
+      ctx.fillStyle = pct > 0.5 ? '#22c55e' : pct > 0.25 ? '#facc15' : '#ef4444';
+      ctx.fillRect(mx - bw / 2, my + 7, bw * pct, bh);
     }
     // Compass target ring
     if (compassTarget) {
@@ -1918,10 +1995,11 @@ export function startVerdantia3D(ui) {
       } else {
         if (!e.spec.isBoss && d > 1750) { removeEnemy(e); continue; }
         const aggro = e.spec.isBoss ? 780 : 480;
-        if (d < aggro && d > stopR) {
+        const playerInVillage = dist(player.x, player.y, VILLAGE_CX_PX, VILLAGE_CY_PX) < VILLAGE_SAFE_R;
+        if (!playerInVillage && d < aggro && d > stopR) {
           const ang = Math.atan2(player.x - e.x, player.y - e.y);
           const spd = e.spd * (e.slowTimer > 0 ? 0.55 : 1);
-          moveWithCollisions(e, Math.sin(ang) * spd * dt, Math.cos(ang) * spd * dt, eRad, !e.spec.isBoss);
+          moveWithCollisions(e, Math.sin(ang) * spd * dt, Math.cos(ang) * spd * dt, eRad, true);
           e.yaw = ang;
         }
       }
@@ -2135,6 +2213,7 @@ export function startVerdantia3D(ui) {
       mount: gs.activeMount ? MOUNTS[gs.activeMount] : null,
       skillCds: [...player.skillCds], spellSlots: [...gs.spellSlots], healCd: player.healCd,
       online: onlineCount, fps: fpsVal, gfxKey,
+      peersList: getAllPeersList(),
       nearBoss: nearBoss ? { label: nearBoss.spec.label, level: nearBoss.level, hp: Math.max(0, nearBoss.hp), maxHp: nearBoss.maxHp } : null,
       canInteract, isDev: isDevAccount(), stats: st,
     };
@@ -2155,12 +2234,7 @@ export function startVerdantia3D(ui) {
   return {
     D, world, getState: () => gs, getPlayer: () => player, getDev: () => dev, isDevAccount, calcStats,
     getTerrainHeight, resolveCollisions, moveWithCollisions,
-    getMapPeers: () => {
-      const m = new Map();
-      for (const p of mapPeers) m.set(p.id, p);
-      for (const [id, pr] of peers) m.set(id, pr.data);
-      return [...m.values()];
-    },
+    getMapPeers: () => getAllPeersList(),
     getStructures: () => [...structMeshes.values()].map(v => v.data),
     renderFullMap, setCompass: (t) => { compassTarget = t; },
     setGfxPreset: (k) => { applyGfxPreset(k); scheduleChunks(true); updateVisibilityCulling(); },

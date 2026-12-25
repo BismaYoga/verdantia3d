@@ -68,6 +68,11 @@
   .bar-st > i { background: linear-gradient(90deg, #0ea5e9, #38bdf8); }
   .bar-xp > i { background: linear-gradient(90deg, #eab308, #fde047); }
   .hud-meta { display: flex; flex-wrap: wrap; gap: 6px; font-size: 11px; color: var(--muted); margin-top: 4px; }
+  #peer-hud { position: absolute; top: calc(106px + var(--sat)); left: calc(10px + var(--sal)); width: min(210px, 46vw); padding: 6px 8px; display: none; flex-direction: column; gap: 5px; max-height: 30vh; overflow-y: auto; }
+  .peer-row { display: flex; flex-direction: column; gap: 2px; cursor: pointer; }
+  .peer-row .ptop { display: flex; justify-content: space-between; font-size: 10.5px; font-weight: 700; color: #bae6fd; }
+  .peer-row .pbar { height: 5px; background: rgba(15,23,42,0.92); border-radius: 999px; overflow: hidden; }
+  .peer-row .pbar > i { display: block; height: 100%; border-radius: 999px; transition: width .15s; }
 
   #biome-pill { position: absolute; top: calc(10px + var(--sat)); left: 50%; transform: translateX(-50%); padding: 5px 12px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap; max-width: 44vw; overflow: hidden; text-overflow: ellipsis; }
   #boss-bar { position: absolute; top: calc(44px + var(--sat)); left: 50%; transform: translateX(-50%); width: min(370px, 82vw); padding: 6px 12px; display: none; }
@@ -211,10 +216,11 @@
       <span id="h-coins">🪙 120</span>
       <span id="h-wood">🪵 8</span>
       <span id="h-ore">⛏️ 8</span>
-      <span id="h-online">👥 1</span>
+      <span id="h-online" style="cursor:pointer;color:#7dd3fc;font-weight:700" title="Lihat Pemain Online di Peta">👥 1</span>
       <span id="h-fps" style="color:#5eead4">60 FPS</span>
     </div>
   </div>
+  <div id="peer-hud" class="hud-box"></div>
 
   <div id="biome-pill" class="hud-box">Desa Rimbun</div>
 
@@ -307,6 +313,8 @@ function showRealmBanner(icon, title, sub) {
 
 let selectedSpellSlot = 0, selectedSpellCat = 'all', selectedShopTab = 'weapon', selectedMapTab = 'bosses';
 let game = null;
+let mapRefreshTimer = null;
+let lastPeerHudKey = '';
 
 function setSweep(el, cd, maxCd) {
   if (cd > 0.05) {
@@ -330,6 +338,32 @@ const ui = {
     $('h-ore').textContent = `⛏️ ${s.ore}`;
     $('h-online').textContent = `👥 ${s.online}`;
     $('h-fps').textContent = `${s.fps} FPS`;
+    // Compact Live Party / Online Players HP HUD (top-left below player HUD)
+    const ph = $('peer-hud');
+    const plist = s.peersList || [];
+    if (plist.length > 0) {
+      const key = plist.slice(0, 6).map(p => `${p.id}:${p.name}:${p.lvl}:${Math.round(p.hp||0)}/${Math.round(p.maxHp||100)}`).join('|');
+      if (key !== lastPeerHudKey) {
+        lastPeerHudKey = key;
+        ph.style.display = 'flex';
+        ph.innerHTML = '';
+        plist.slice(0, 6).forEach(p => {
+          const hp = Math.max(0, Math.round(p.hp ?? 100)), mx = Math.max(1, Math.round(p.maxHp ?? 100));
+          const pct = Math.max(0, Math.min(100, (hp / mx) * 100));
+          const col = pct > 50 ? '#22c55e' : pct > 25 ? '#facc15' : '#ef4444';
+          const row = document.createElement('div');
+          row.className = 'peer-row';
+          row.title = 'Ketuk untuk arahkan kompas ke pemain ini';
+          row.innerHTML = `<div class="ptop"><span>👤 ${p.name || 'Pemain'} Lv.${p.lvl || 1}</span><span>${hp}/${mx}</span></div><div class="pbar"><i style="width:${pct}%;background:${col}"></i></div>`;
+          row.onclick = () => { game.setCompass({ x: p.x, y: p.y, label: p.name || 'Pemain', color: '#38bdf8' }); toast(`🎯 Kompas → ${p.name || 'Pemain'}`); };
+          ph.appendChild(row);
+        });
+      }
+    } else if (lastPeerHudKey !== '') {
+      lastPeerHudKey = '';
+      ph.style.display = 'none';
+      ph.innerHTML = '';
+    }
     $('heal-count').textContent = s.potions;
     $('biome-pill').textContent = s.mount ? `${s.biome} · ${s.mount.icon}` : s.biome;
     $('d-dev').style.display = s.isDev ? 'inline-block' : 'none';
@@ -490,6 +524,7 @@ $('btn-magic-2').onpointerdown = fireIfNotEdit(() => game.castSkillSlot(1));
 $('btn-magic-3').onpointerdown = fireIfNotEdit(() => game.castSkillSlot(2));
 
 $('minimap-box').onclick = () => openModal('map');
+$('h-online').onclick = () => { selectedMapTab = 'peers'; openModal('map'); };
 $('btn-drawer').onclick = () => { const d = $('drawer'); d.style.display = d.style.display === 'flex' ? 'none' : 'flex'; };
 $('btn-bag').onclick = () => openModal('bag');
 $('btn-spells').onclick = () => openModal('spells');
@@ -519,9 +554,14 @@ function renderBuildBar() {
   bb.appendChild(x);
 }
 
-function closeAllModals() { $('modal-wrap').style.display = 'none'; game.setPaused(false); }
+function closeAllModals() {
+  if (mapRefreshTimer) { clearInterval(mapRefreshTimer); mapRefreshTimer = null; }
+  $('modal-wrap').style.display = 'none';
+  game.setPaused(false);
+}
 
 function openModal(name) {
+  if (mapRefreshTimer) { clearInterval(mapRefreshTimer); mapRefreshTimer = null; }
   $('modal-wrap').style.display = 'flex';
   game.setPaused(name === 'pause');
   const gs = game.getState(), body = $('m-body');
@@ -644,6 +684,10 @@ function openModal(name) {
     const wrap = document.createElement('div'); wrap.className = 'map-wrap';
     const cv = document.createElement('canvas'); cv.id = 'full-map'; cv.width = 384; cv.height = 384;
     game.renderFullMap(cv);
+    mapRefreshTimer = setInterval(() => {
+      if ($('modal-wrap').style.display !== 'flex' || !document.body.contains(cv)) { clearInterval(mapRefreshTimer); mapRefreshTimer = null; return; }
+      game.renderFullMap(cv);
+    }, 250);
     wrap.appendChild(cv);
 
     // Quick region compass chips
@@ -682,8 +726,13 @@ function openModal(name) {
       const peers = game.getMapPeers();
       if (!peers.length) list.innerHTML = '<div class="item-card"><div class="sub">Belum ada pemain lain di room ini.</div></div>';
       peers.forEach(p => {
+        const hp = Math.max(0, Math.round(p.hp ?? 100)), mx = Math.max(1, Math.round(p.maxHp ?? 100));
+        const pct = Math.max(0, Math.min(100, (hp / mx) * 100));
+        const col = pct > 50 ? '#22c55e' : pct > 25 ? '#facc15' : '#ef4444';
         const card = document.createElement('div'); card.className = 'item-card';
-        card.innerHTML = `<div class="name">👤 ${p.name || 'Pemain'} (Lv.${p.lvl || 1})</div><div class="sub">(${Math.round((p.x||0)/D.TILE)}, ${Math.round((p.y||0)/D.TILE)})</div>`;
+        card.innerHTML = `<div class="name">👤 ${p.name || 'Pemain'} (Lv.${p.lvl || 1})</div>
+          <div class="bar" style="height:7px;margin:2px 0"><i style="width:${pct}%;background:${col}"></i></div>
+          <div class="sub">❤️ ${hp.toLocaleString()} / ${mx.toLocaleString()} · Posisi (${Math.round((p.x||0)/D.TILE)}, ${Math.round((p.y||0)/D.TILE)})</div>`;
         const pin = document.createElement('button'); pin.className = 'btn btn-dark btn-sm'; pin.textContent = '🎯 Kompas';
         pin.onclick = () => { game.setCompass({ x: p.x, y: p.y, label: p.name || 'Pemain', color: '#38bdf8' }); closeAllModals(); };
         card.appendChild(pin); list.appendChild(card);
