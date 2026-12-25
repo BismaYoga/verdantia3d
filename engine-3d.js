@@ -228,6 +228,7 @@ export function startVerdantia3D(ui) {
   sunLight.shadow.bias = -0.0009;
   scene.add(sunLight, sunLight.target);
 
+  let lastChunkKey = '';
   function applyGfxPreset(key) {
     gfxKey = GFX_PRESETS[key] ? key : 'med';
     gfx = GFX_PRESETS[gfxKey];
@@ -445,7 +446,6 @@ export function startVerdantia3D(ui) {
     return { group, animatedProps, terrainGeo };
   }
 
-  let lastChunkKey = '';
   function scheduleChunks(immediateCenter = false) {
     const ccx = Math.floor(player.x / TILE / CHUNK_TILES);
     const ccy = Math.floor(player.y / TILE / CHUNK_TILES);

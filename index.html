@@ -280,6 +280,11 @@
 <script type="module">
 import { startVerdantia3D } from './engine-3d.js';
 
+window.addEventListener('error', (e) => {
+  const t = document.getElementById('toast');
+  if (t) { t.textContent = '⚠️ ' + (e.message || 'Error'); t.style.display = 'block'; }
+});
+
 const $ = (id) => document.getElementById(id);
 const LAYOUT_KEY = 'verdantia3d_layout_v1';
 let toastTimer = null;
