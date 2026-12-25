@@ -730,9 +730,14 @@ export const TILE_PALETTE = {
 export function generateWorldData() {
   const tiles = new Uint8Array(MAP_W * MAP_H);
   const tileVar = new Uint8Array(MAP_W * MAP_H);
+  const riverMask = new Uint8Array(MAP_W * MAP_H);       // 0=none, 1=riverbank shallow, 2=river deep channel
+  const riverWaterH = new Float32Array(MAP_W * MAP_H);   // water surface Y (meters) along sloped rivers
+  const riverFlowX = new Int8Array(MAP_W * MAP_H);       // unit downstream X * 100
+  const riverFlowY = new Int8Array(MAP_W * MAP_H);       // unit downstream Y * 100
+  const heightMap = new Float32Array((MAP_W + 1) * (MAP_H + 1)); // Precomputed 3D corner elevation (meters)
   let props = [], houses = [], npcs = [], shrines = [], chests = [], campfires = [];
   let enemies = [], projectiles = [], drops = [], particles = [], floats = [], slashArcs = [], afterimages = [], spellEffects = [], activeZones = [];
-  let allies = [], bossAltars = [];
+  let allies = [], bossAltars = [], waterfalls = [], bridges = [];
 
   const S = (v) => Math.round(v * WORLD_SCALE);
   const P = (x320, y320) => { const [nx, ny] = mapV30ToV31(S(x320), S(y320)); return [Math.round(nx), Math.round(ny)]; };
@@ -1015,6 +1020,122 @@ export function generateWorldData() {
     carveP(256, 256, 258, 294, 1);
     carveP(292, 258, 296, 296, 1);// Istana Naga -> Maharaja Naga Lv.1600
     carveP(258, 294, 296, 296, 1);
+
+    // === 3 SCENIC MEANDERING RIVERS (Highlands -> Village Outskirts -> Lake / Sea) ===
+    // Carved AFTER roads so crossings become crisp T_BRIDGE + 3D Arched Bridges, and BEFORE houses so houses never overlap rivers!
+    const riverPaths = [];
+    {
+      const sampleSpline = (pts, segSteps = 44) => {
+        const out = [];
+        for (let i = 0; i < pts.length - 1; i++) {
+          const p0 = pts[Math.max(0, i - 1)];
+          const p1 = pts[i];
+          const p2 = pts[i + 1];
+          const p3 = pts[Math.min(pts.length - 1, i + 2)];
+          for (let s = 0; s < segSteps; s++) {
+            const t = s / segSteps, t2 = t * t, t3 = t2 * t;
+            const x = 0.5 * ((2 * p1[0]) + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3);
+            const y = 0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3);
+            out.push([x, y]);
+          }
+        }
+        out.push(pts[pts.length - 1]);
+        return out;
+      };
+
+      const r1Pts = [
+        P(46, 20), P(58, 42),
+        [VILLAGE_CX - 54, VILLAGE_CY - 62],
+        [VILLAGE_CX - 48, VILLAGE_CY - 16],
+        [VILLAGE_CX - 52, VILLAGE_CY + 24],
+        [VILLAGE_CX - 44, VILLAGE_CY + 68],
+        [VILLAGE_CX - 62, VILLAGE_CY + 94],
+        P(48, 108),
+      ];
+      const r2Pts = [
+        P(116, 22), P(104, 46),
+        [VILLAGE_CX + 52, VILLAGE_CY - 60],
+        [VILLAGE_CX + 56, VILLAGE_CY - 14],
+        [VILLAGE_CX + 50, VILLAGE_CY + 28],
+        [VILLAGE_CX + 46, VILLAGE_CY + 72],
+        [VILLAGE_CX + 20, VILLAGE_CY + 106],
+        P(78, 194),
+      ];
+      const r3Pts = [
+        P(188, 28), P(200, 48), P(207, 74), P(210, 96), P(214, 114),
+      ];
+      const specs = [
+        { name: 'west', pts: sampleSpline(r1Pts, 42), halfW: 1.75, startH: 4.8, endH: -0.22 },
+        { name: 'east', pts: sampleSpline(r2Pts, 42), halfW: 1.75, startH: 5.4, endH: -0.22 },
+        { name: 'bali', pts: sampleSpline(r3Pts, 34), halfW: 1.45, startH: 4.4, endH: -0.22 },
+      ];
+
+      for (const sp of specs) {
+        const pts = sp.pts;
+        const carvedPts = [];
+        for (let i = 0; i < pts.length; i++) {
+          const [rx, ry] = pts[i];
+          const nx = pts[Math.min(pts.length - 1, i + 1)][0] - pts[Math.max(0, i - 1)][0];
+          const ny = pts[Math.min(pts.length - 1, i + 1)][1] - pts[Math.max(0, i - 1)][1];
+          const nl = Math.hypot(nx, ny) || 1;
+          const fx = Math.round((nx / nl) * 100), fy = Math.round((ny / nl) * 100);
+          const frac = i / Math.max(1, pts.length - 1);
+          // Smooth downhill profile with a dramatic Highland->Valley Waterfall cascade right at frac ~ 0.20..0.24!
+          let wh;
+          if (frac < 0.20) wh = lerp(sp.startH, sp.startH - 0.7, frac / 0.20);
+          else if (frac < 0.25) wh = lerp(sp.startH - 0.7, 1.45, (frac - 0.20) / 0.05);
+          else wh = lerp(1.45, sp.endH, (frac - 0.25) / 0.75);
+          carvedPts.push({ x: rx, y: ry, fx: nx / nl, fy: ny / nl, wh, frac });
+
+          // Keep safe clearance from Core Village (r <= 38)
+          if (dist(rx, ry, VILLAGE_CX, VILLAGE_CY) < VILLAGE_CORE_SAFE_R + 3) continue;
+          const rad = Math.ceil(sp.halfW + 1.4);
+          for (let dy = -rad; dy <= rad; dy++) {
+            for (let dx = -rad; dx <= rad; dx++) {
+              const tx = Math.round(rx) + dx, ty = Math.round(ry) + dy;
+              if (tx <= 5 || ty <= 5 || tx >= MAP_W - 6 || ty >= MAP_H - 6) continue;
+              const d = Math.hypot(tx - rx, ty - ry);
+              if (d > sp.halfW + 1.1) continue;
+              const idx = ty * MAP_W + tx;
+              const cur = tiles[idx];
+              if (cur === T_LAVA) continue;
+              if (cur === T_ROAD || cur === T_PLAZA || cur === T_BRIDGE) {
+                if (d <= sp.halfW + 0.55) {
+                  tiles[idx] = T_BRIDGE;
+                  if (riverMask[idx] === 0) {
+                    riverMask[idx] = 2;
+                    riverWaterH[idx] = wh;
+                    riverFlowX[idx] = fx; riverFlowY[idx] = fy;
+                  }
+                  // Record deduplicated 3D Arched Bridge center!
+                  const bx = (tx + 0.5) * TILE, by = (ty + 0.5) * TILE;
+                  if (d < 0.9 && !bridges.some(b => dist(b.x, b.y, bx, by) < 7.5 * TILE)) {
+                    // Bridge runs perpendicular to river flow!
+                    const roadRot = Math.atan2(nx / nl, ny / nl) + Math.PI / 2;
+                    bridges.push({ x: bx, y: by, tx, ty, rot: roadRot, waterH: wh, len: Math.max(4.6, sp.halfW * 2 + 2.4) });
+                  }
+                }
+                continue;
+              }
+              if (d <= sp.halfW * 0.72) {
+                tiles[idx] = T_WATER;
+                riverMask[idx] = 2;
+                riverWaterH[idx] = wh;
+                riverFlowX[idx] = fx; riverFlowY[idx] = fy;
+              } else if (d <= sp.halfW + 0.55 && cur !== T_WATER && cur !== T_TROPICAL_WATER) {
+                tiles[idx] = T_SHALLOW;
+                if (riverMask[idx] < 1) {
+                  riverMask[idx] = 1;
+                  riverWaterH[idx] = wh;
+                  riverFlowX[idx] = fx; riverFlowY[idx] = fy;
+                }
+              }
+            }
+          }
+        }
+        riverPaths.push({ name: sp.name, pts: carvedPts, halfW: sp.halfW });
+      }
+    }
 
     // Core Village Plaza Houses (4 distinct architectural styles right around Central Plaza!)
     const VOFF = VILLAGE_PAD; // +68 tile shift for core town around (168, 168)
@@ -1681,12 +1802,311 @@ export function generateWorldData() {
     addScaledLandmark('cosmic_ring', 92, 270, 26);
     addScaledLandmark('cosmic_ring', 132, 282, 26);
     addScaledLandmark('cosmic_ring', 70, 284, 26);
+
+    // === 2 SPINNING VILLAGE WATERWHEELS + 4 WOODEN RIVER PIERS ===
+    const waterwheelCoords = [];
+    for (const rp of riverPaths) {
+      if (rp.name === 'west' || rp.name === 'east') {
+        // Place a rustic spinning waterwheel mill right on the village countryside riverbank!
+        const target = rp.pts.find(pt => {
+          const dv = dist(pt.x, pt.y, VILLAGE_CX, VILLAGE_CY);
+          return dv > 46 && dv < 62 && Math.abs(pt.y - VILLAGE_CY) > 10 && Math.abs(pt.y - VILLAGE_CY) < 34;
+        });
+        if (target) {
+          const side = rp.name === 'west' ? 1 : -1;
+          const wx = Math.round(target.x + side * 2.6), wy = Math.round(target.y);
+          const rot = Math.atan2(target.fx, target.fy);
+          props.push({ type: 'waterwheel', x: (wx + 0.5) * TILE, y: (wy + 0.5) * TILE, r: 34, hp: 999, maxHp: 999, rot, waterH: target.wh, shake: 0, respawn: 0 });
+          waterwheelCoords.push([wx, wy]);
+        }
+        // Place 2 rustic wooden piers along each village river
+        for (const fTarget of [0.46, 0.72]) {
+          const pt = rp.pts[Math.floor(rp.pts.length * fTarget)];
+          if (!pt) continue;
+          const px = Math.round(pt.x + (rp.name === 'west' ? 2.2 : -2.2)), py = Math.round(pt.y);
+          const tCheck = getTile(px, py);
+          if (tCheck !== T_ROAD && tCheck !== T_BRIDGE && tCheck !== T_PLAZA) {
+            props.push({ type: 'wooden_pier', x: (px + 0.5) * TILE, y: (py + 0.5) * TILE, r: 18, hp: 999, maxHp: 999, shake: 0, respawn: 0 });
+          }
+        }
+      }
+    }
+
+    // === PRECOMPUTED 3D ELEVATION HEIGHTMAP (Highlands, Hills, Valleys, Dunes, Riverbeds & Auto-Flatten Pads!) ===
+    {
+      const MW1 = MAP_W + 1, MH1 = MAP_H + 1;
+      const smoothstep = (e0, e1, x) => { const t = clamp((x - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t); };
+
+      // 1. Raw natural multi-octave elevation per vertex (fast O(1) tile lookup!)
+      for (let vy = 0; vy < MH1; vy++) {
+        const ty = Math.min(MAP_H - 1, vy);
+        const rowOff = vy * MW1;
+        for (let vx = 0; vx < MW1; vx++) {
+          const tx = Math.min(MAP_W - 1, vx);
+          const tidx = ty * MAP_W + tx;
+          const t = tiles[tidx];
+          const dv = dist(vx, vy, VILLAGE_CX, VILLAGE_CY);
+
+          // Multi-scale coherent height noise
+          const nBig = smoothNoise(vx, vy, 30, 301);
+          const nMid = smoothNoise(vx, vy, 13, 307);
+          const nSm  = smoothNoise(vx, vy, 6, 313);
+          const ridge = 1.0 - Math.abs(nBig * 2.0 - 1.0); // crisp mountain ridges!
+          const hill = nBig * 0.58 + nMid * 0.30 + nSm * 0.12;
+
+          let h = 0.25;
+          if (t === T_WATER || t === T_TROPICAL_WATER) {
+            h = riverMask[tidx] > 0 ? (riverWaterH[tidx] - 0.65) : -0.88;
+          } else if (t === T_SHALLOW) {
+            h = riverMask[tidx] > 0 ? (riverWaterH[tidx] - 0.26) : -0.34;
+          } else if (t === T_LAVA) {
+            h = -0.52;
+          } else if (dv <= VILLAGE_CORE_SAFE_R) {
+            // Core Village Rimbun: nearly flat with gentle living ±0.14m micro-contour!
+            h = 0.14 + (nMid - 0.5) * 0.24 + (nSm - 0.5) * 0.08;
+          } else if (dv <= VILLAGE_R + 4) {
+            // Expanded Village Countryside (r=35..102): gentle rolling hills & scenic meadows (0.2m..3.6m)!
+            const ramp = smoothstep(VILLAGE_CORE_SAFE_R, VILLAGE_CORE_SAFE_R + 16, dv);
+            const rawHill = 0.18 + Math.pow(Math.max(0, hill - 0.22), 1.25) * 4.4 + (nSm - 0.5) * 0.25;
+            h = lerp(0.16, rawHill, ramp);
+          } else if (t === T_BASALT || t === T_STONE) {
+            // Volcanic Highlands & Dramatic Mountain Ridges (+1.5m .. +10.2m)!
+            h = 1.3 + ridge * 5.8 + nMid * 3.1 + (nSm - 0.5) * 0.5;
+          } else if (t === T_SNOW) {
+            // Tundra Icy Peaks & Snowy Plateaus (+1.8m .. +9.6m)!
+            h = 1.6 + ridge * 5.2 + nBig * 2.6 + nSm * 0.45;
+          } else if (t === T_FOREST) {
+            // Lush Forest Hills & Rolling Ridges (+0.5m .. +6.4m)!
+            h = 0.45 + hill * 4.6 + ridge * 1.45;
+          } else if (t === T_SAND) {
+            // Sweeping Desert Sand Dunes (+0.2m .. +5.4m)!
+            const dune = 0.5 + 0.5 * Math.sin(vx * 0.17 + vy * 0.09 + nMid * 4.5);
+            h = 0.25 + dune * 2.8 + nBig * 2.2;
+          } else if (t === T_WHITE_SAND) {
+            // Gentle coastal beach sloping softly to sea
+            h = 0.12 + nSm * 0.32;
+          } else if (t === T_RICE) {
+            // Authentic stepped Balinese Rice Terraces!
+            const stepLvl = Math.floor((hill * 5.5 + (vx % 2 === 0 ? 0 : 0.05))) * 0.62;
+            h = 0.65 + clamp(stepLvl, 0, 3.6);
+          } else if (t === T_TROPICAL) {
+            // Balinese Highland Hills sloping down toward white-sand coast
+            h = 0.35 + hill * 5.0 + ridge * 1.1;
+          } else if (t === T_SAKURA || t === T_PETAL_PATH) {
+            // Scenic Sakura Hills & Blossom Valleys (+0.4m .. +5.8m)
+            h = 0.35 + hill * 4.4 + ridge * 1.2;
+          } else if (t === T_SWAMP) {
+            // Misty Lowlands (-0.05m .. +1.9m)
+            h = 0.02 + hill * 1.75;
+          } else if (t === T_CRYSTAL || t === T_ASTRAL) {
+            // Stepped Crystalline & Astral Highlands (+1.0m .. +7.8m)
+            const rawC = 0.9 + ridge * 4.5 + nMid * 2.4;
+            h = Math.round(rawC * 1.2) / 1.2 * 0.55 + rawC * 0.45;
+          } else if (t === T_GALAXY) {
+            // Cosmic Terraced Plateaus (+1.0m .. +7.5m)
+            h = 0.9 + ridge * 4.2 + nBig * 2.4;
+          } else if (t === T_DRAGON_FLOOR) {
+            // Grand Dragon Palace Highlands (+1.2m .. +8.4m)
+            h = 1.1 + ridge * 4.8 + nMid * 2.6;
+          } else if (t === T_UNDERSEA) {
+            // Undulating Undersea Trench & Coral Ridges (+0.1m .. +3.4m)
+            h = 0.12 + hill * 3.1;
+          } else {
+            // Meadow & general rolling hills (+0.2m .. +4.4m)
+            h = 0.2 + hill * 3.8 + (nSm - 0.5) * 0.25;
+          }
+          heightMap[rowOff + vx] = h;
+        }
+      }
+
+      // 2. Smooth 2-pass blur across terrain transitions (eliminates sharp cliffs at biome/ocean edges while preserving hills!)
+      const tmpH = new Float32Array(heightMap.length);
+      for (let pass = 0; pass < 2; pass++) {
+        for (let vy = 1; vy < MH1 - 1; vy++) {
+          const r = vy * MW1;
+          for (let vx = 1; vx < MW1 - 1; vx++) {
+            tmpH[r + vx] = (
+              heightMap[r + vx] * 4 +
+              heightMap[r + vx - 1] + heightMap[r + vx + 1] +
+              heightMap[r - MW1 + vx] + heightMap[r + MW1 + vx]
+            ) * 0.125;
+          }
+        }
+        for (let vy = 1; vy < MH1 - 1; vy++) {
+          const r = vy * MW1;
+          for (let vx = 1; vx < MW1 - 1; vx++) heightMap[r + vx] = tmpH[r + vx];
+        }
+      }
+
+      // 3. Re-carve Ocean, Lake & Downhill River Valleys cleanly + detect Scenic 3D Waterfalls!
+      for (let ty = 1; ty < MAP_H - 1; ty++) {
+        for (let tx = 1; tx < MAP_W - 1; tx++) {
+          const idx = ty * MAP_W + tx;
+          const t = tiles[idx];
+          if (riverMask[idx] > 0) {
+            const targetBed = t === T_BRIDGE ? (riverWaterH[idx] + 0.36) : (riverMask[idx] === 2 ? riverWaterH[idx] - 0.62 : riverWaterH[idx] - 0.22);
+            const rIdx = ty * MW1 + tx;
+            heightMap[rIdx] = lerp(heightMap[rIdx], targetBed, 0.82);
+            heightMap[rIdx + 1] = lerp(heightMap[rIdx + 1], targetBed, 0.82);
+            heightMap[rIdx + MW1] = lerp(heightMap[rIdx + MW1], targetBed, 0.82);
+            heightMap[rIdx + MW1 + 1] = lerp(heightMap[rIdx + MW1 + 1], targetBed, 0.82);
+          } else if (t === T_WATER || t === T_TROPICAL_WATER) {
+            const rIdx = ty * MW1 + tx;
+            heightMap[rIdx] = Math.min(heightMap[rIdx], -0.78);
+            heightMap[rIdx + 1] = Math.min(heightMap[rIdx + 1], -0.78);
+            heightMap[rIdx + MW1] = Math.min(heightMap[rIdx + MW1], -0.78);
+            heightMap[rIdx + MW1 + 1] = Math.min(heightMap[rIdx + MW1 + 1], -0.78);
+          } else if (t === T_LAVA) {
+            const rIdx = ty * MW1 + tx;
+            heightMap[rIdx] = Math.min(heightMap[rIdx], -0.48);
+          }
+        }
+      }
+
+      // Carve gentle sloping valley banks around rivers (4-tile blend) & place Waterfalls at highland cascade drops!
+      for (const rp of riverPaths) {
+        for (let i = 0; i < rp.pts.length; i += 2) {
+          const pt = rp.pts[i];
+          const cx = Math.round(pt.x), cy = Math.round(pt.y);
+          const bankR = 5;
+          for (let dy = -bankR; dy <= bankR; dy++) {
+            for (let dx = -bankR; dx <= bankR; dx++) {
+              const vx = cx + dx, vy = cy + dy;
+              if (vx <= 1 || vy <= 1 || vx >= MAP_W - 1 || vy >= MAP_H - 1) continue;
+              const d = Math.hypot(vx - pt.x, vy - pt.y);
+              if (d <= rp.halfW || d > bankR) continue;
+              const blend = 1 - smoothstep(rp.halfW, bankR, d);
+              const idxV = vy * MW1 + vx;
+              const targetBank = pt.wh + 0.35;
+              if (heightMap[idxV] > targetBank) heightMap[idxV] = lerp(heightMap[idxV], targetBank, blend * 0.72);
+            }
+          }
+        }
+        // Place a dramatic 3D Waterfall right at the Highland->Valley cascade drop (frac 0.225)!
+        const wfIdx = Math.floor(rp.pts.length * 0.225);
+        const pTop = rp.pts[Math.max(0, wfIdx - 6)];
+        const pBot = rp.pts[Math.min(rp.pts.length - 1, wfIdx + 6)];
+        const pMid = rp.pts[wfIdx];
+        if (pTop && pBot && pMid && (pTop.wh - pBot.wh) >= 0.8) {
+          waterfalls.push({
+            x: pMid.x * TILE, y: pMid.y * TILE,
+            topY: pTop.wh + 0.15, botY: pBot.wh - 0.08,
+            rot: Math.atan2(pMid.fx, pMid.fy),
+            width: Math.max(3.8, rp.halfW * 2.2 * TILE_3D),
+          });
+        }
+      }
+
+      // 4. Smooth Auto-Flatten Pads under EVERY House, Altar, Shrine, Campfire, Arena & Waterwheel (ZERO floating buildings!)
+      const flattenPad = (cxTile, cyTile, innerR, outerR, minH = 0.22) => {
+        const cx = clamp(Math.round(cxTile), 2, MAP_W - 2);
+        const cy = clamp(Math.round(cyTile), 2, MAP_H - 2);
+        const targetH = Math.max(minH, heightMap[cy * MW1 + cx]);
+        const rMax = Math.ceil(outerR);
+        for (let dy = -rMax; dy <= rMax; dy++) {
+          for (let dx = -rMax; dx <= rMax; dx++) {
+            const vx = cx + dx, vy = cy + dy;
+            if (vx <= 0 || vy <= 0 || vx >= MAP_W || vy >= MAP_H) continue;
+            const d = Math.hypot(vx - cxTile, vy - cyTile);
+            if (d > outerR) continue;
+            const wgt = d <= innerR ? 1.0 : (1.0 - smoothstep(innerR, outerR, d));
+            const vi = vy * MW1 + vx;
+            heightMap[vi] = lerp(heightMap[vi], targetH, wgt);
+          }
+        }
+      };
+      // Flatten Core Village Plazas & Boss Arena & Pura Agung
+      flattenPad(VILLAGE_CX + 0.5, VILLAGE_CY + 0.5, 9.5, 16, 0.16);
+      flattenPad(bossTx, bossTy, 9.5, 14, 1.8);
+      { const [px, py] = P(196, 80); flattenPad(px, py, 11, 16, 2.2); }
+      for (const h of houses) flattenPad(h.cx / TILE, h.cy / TILE, 2.6, 5.2, 0.25);
+      for (const a of bossAltars) flattenPad(a.tx + 0.5, a.ty + 0.5, 3.0, 5.8, 0.3);
+      for (const s of shrines) flattenPad(s.x / TILE, s.y / TILE, 2.8, 5.2, 0.3);
+      for (const c of campfires) flattenPad(c.x / TILE, c.y / TILE, 1.8, 3.6, 0.22);
+      for (const [wx, wy] of waterwheelCoords) flattenPad(wx + 0.5, wy + 0.5, 1.8, 3.4, 0.35);
+
+      // Keep bridge decks cleanly arched above riverWaterH
+      for (let ty = 1; ty < MAP_H - 1; ty++) {
+        for (let tx = 1; tx < MAP_W - 1; tx++) {
+          const idx = ty * MAP_W + tx;
+          if (tiles[idx] === T_BRIDGE) {
+            const bh = riverMask[idx] > 0 ? (riverWaterH[idx] + 0.34) : 0.22;
+            const vi = ty * MW1 + tx;
+            heightMap[vi] = Math.max(heightMap[vi], bh);
+            heightMap[vi + 1] = Math.max(heightMap[vi + 1], bh);
+            heightMap[vi + MW1] = Math.max(heightMap[vi + MW1], bh);
+            heightMap[vi + MW1 + 1] = Math.max(heightMap[vi + MW1 + 1], bh);
+          }
+        }
+      }
+
+      // 5. Place Riverbank Willows & Mossy Boulders, Highland Cliff Crags, & 8 Scenic Summit Banners on local hilltops!
+      const vrng2 = mulberry32(20261232);
+      for (let ty = 6; ty < MAP_H - 6; ty += 2) {
+        for (let tx = 6; tx < MAP_W - 6; tx += 2) {
+          const idx = ty * MAP_W + tx;
+          if (reservedTile[idx]) continue;
+          const t = tiles[idx];
+          if (t === T_WATER || t === T_TROPICAL_WATER || t === T_LAVA || t === T_ROAD || t === T_BRIDGE || t === T_PLAZA) continue;
+          const nearRiver = (
+            riverMask[idx - 1] > 0 || riverMask[idx + 1] > 0 ||
+            riverMask[idx - MAP_W] > 0 || riverMask[idx + MAP_W] > 0 ||
+            riverMask[idx - 2] > 0 || riverMask[idx + 2] > 0
+          );
+          const r = vrng2();
+          if (nearRiver) {
+            const wx = (tx + 0.5) * TILE, wy = (ty + 0.5) * TILE;
+            if (r < 0.16 && (t === T_GRASS || t === T_FOREST || t === T_TROPICAL || t === T_SAKURA)) {
+              props.push({ type: 'willow_tree', x: wx, y: wy, r: 19, hp: 4, maxHp: 4, shake: 0, respawn: 0 });
+            } else if (r < 0.34) {
+              props.push({ type: 'river_boulder', x: wx, y: wy, r: 16, hp: 4, maxHp: 4, shake: 0, respawn: 0 });
+            }
+          } else {
+            const h = heightMap[ty * MW1 + tx];
+            if (h > 4.6 && r < 0.045 && (t === T_FOREST || t === T_BASALT || t === T_STONE || t === T_SNOW || t === T_GRASS)) {
+              props.push({ type: 'cliff_crag', x: (tx + 0.5) * TILE, y: (ty + 0.5) * TILE, r: 22, hp: 999, maxHp: 999, shake: 0, respawn: 0 });
+            }
+          }
+        }
+      }
+
+      // Find 8 prominent scenic hilltops (2 in Outer Village hills + 6 across Forest/Volcano/Tundra/Bali/Sakura/Desert!) for Summit Banners!
+      const bannerRegions = [
+        [VILLAGE_CX - 64, VILLAGE_CY - 46, 22, '#22c55e'],
+        [VILLAGE_CX + 62, VILLAGE_CY + 52, 22, '#f59e0b'],
+        [...P(44, 44), 26, '#4ade80'],
+        [...P(136, 48), 26, '#f97316'],
+        [...P(24, 46), 22, '#38bdf8'],
+        [...P(126, 118), 26, '#facc15'],
+        [...P(186, 52), 24, '#ef4444'],
+        [...P(80, 198), 24, '#f472b6'],
+      ];
+      for (const [cx, cy, rad, col] of bannerRegions) {
+        let bestH = -99, bestX = cx, bestY = cy;
+        for (let dy = -rad; dy <= rad; dy += 2) {
+          for (let dx = -rad; dx <= rad; dx += 2) {
+            const tx = clamp(Math.round(cx + dx), 10, MAP_W - 10);
+            const ty = clamp(Math.round(cy + dy), 10, MAP_H - 10);
+            const idx = ty * MAP_W + tx;
+            if (reservedTile[idx] || riverMask[idx] > 0) continue;
+            const t = tiles[idx];
+            if (t === T_WATER || t === T_TROPICAL_WATER || t === T_LAVA || t === T_ROAD || t === T_BRIDGE || t === T_PLAZA || t === T_SHALLOW) continue;
+            const h = heightMap[ty * MW1 + tx];
+            if (h > bestH) { bestH = h; bestX = tx; bestY = ty; }
+          }
+        }
+        if (bestH > 1.4) {
+          props.push({ type: 'summit_banner', x: (bestX + 0.5) * TILE, y: (bestY + 0.5) * TILE, r: 14, col, hp: 999, maxHp: 999, shake: 0, respawn: 0 });
+        }
+      }
+    }
   }
 
   generateWorld();
 
   return {
-    tiles, tileVar, props, houses, npcs, shrines, chests, campfires, bossAltars,
+    tiles, tileVar, riverMask, riverWaterH, riverFlowX, riverFlowY, heightMap, waterfalls, bridges,
+    props, houses, npcs, shrines, chests, campfires, bossAltars,
     VILLAGE_CX, VILLAGE_CY, VILLAGE_R, VILLAGE_CORE_SAFE_R, BOSS_ARENA, TILE_PALETTE,
     getTile, getBiomeAtTile, isWaterTile, isSolidTile,
   };

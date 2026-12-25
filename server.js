@@ -430,6 +430,8 @@ function publicPlayerSummary(c) {
     weaponVisual: c.weaponVisual,
     outfit: c.outfit || null,
     walking: c.walking,
+    z: c.z || 0,
+    air: c.air || 0,
     scale: c.scale || 1,
     mountId: c.mountId || null,
     petId: c.petId || null,
@@ -544,6 +546,8 @@ function handleMessage(client, text) {
     if (Number.isFinite(msg.costumeCount)) client.costumeCount = Math.max(0, Math.min(500, Math.round(msg.costumeCount)));
     if (Number.isFinite(msg.bossKills)) client.bossKills = Math.max(0, Math.min(99999, Math.round(msg.bossKills)));
     client.walking = !!msg.walking;
+    if (Number.isFinite(msg.z)) client.z = Math.max(0, Math.min(25, Number(msg.z.toFixed(2))));
+    if (Number.isFinite(msg.air)) client.air = Math.max(0, Math.min(3, Math.round(msg.air)));
     room.dirty = true;
     return;
   }
@@ -562,7 +566,7 @@ function handleMessage(client, text) {
 
   if (msg.type === 'action') {
     const kind = String(msg.kind || '').slice(0, 16);
-    if (!['slash', 'magic', 'dash', 'emote'].includes(kind)) return;
+    if (!['slash', 'magic', 'dash', 'emote', 'plunge'].includes(kind)) return;
     broadcastRoom(room, {
       type: 'peer_action',
       id: client.id,

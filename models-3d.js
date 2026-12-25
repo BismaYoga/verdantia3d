@@ -1222,7 +1222,7 @@ export function createHeroModel(cloakColor = '#059669', weaponSpec = null, shiel
 
   return {
     root, body, head, legL, legR, armL, armR, capePivot, weaponSlot, shieldSlot, mountSlot, shieldDome, torso, aura,
-    capeAnim: capeBuilt.anim, hatAnim, bandTail, shoeWingL, shoeWingR, skirtPivot,
+    shadow, blob, capeAnim: capeBuilt.anim, hatAnim, bandTail, shoeWingL, shoeWingR, skirtPivot,
   };
 }
 
@@ -1783,6 +1783,61 @@ export function createLandmarkModel(p) {
     addMesh(g, getGeo('ws_b1', () => new THREE.CapsuleGeometry(0.14, 1.15, 4, 6)), dkWood, 0.48, 1.85, 0.18).rotation.z = -0.78;
     addMesh(g, getGeo('ws_b2', () => new THREE.CapsuleGeometry(0.12, 0.95, 4, 6)), dkWood, -0.42, 1.65, -0.16).rotation.z = 0.82;
     addMesh(g, getGeo('ws_ms', () => new THREE.DodecahedronGeometry(0.45, 0)), stdMat('#65a30d', { flat: true, emissive: '#4d7c0f', emInt: 0.3 }), 0.22, 1.45, 0.32);
+  } else if (t === 'waterwheel') {
+    // Rustic Village Riverside Spinning Waterwheel Mill + Foam Splash!
+    const wd = stdMat('#78350f', { map: getWoodPlankTex('#8c5327', '#4e290e'), texKey: 'plk_ww', rough: 0.8 });
+    const rf = stdMat('#9a3412', { map: getRoofTex('#9a3412', '#5c1d0a'), texKey: 'rf_ww', rough: 0.82 });
+    addMesh(g, getGeo('ww_bs', () => new THREE.BoxGeometry(2.6, 0.72, 2.4)), darkStone, 0, 0.36, 0);
+    addMesh(g, getGeo('ww_bd', () => new THREE.BoxGeometry(2.35, 2.15, 2.1)), wd, 0, 1.75, 0);
+    addMesh(g, getGeo('ww_rf', () => new THREE.ConeGeometry(2.1, 1.25, 4)), rf, 0, 3.42, 0).rotation.y = Math.PI / 4;
+    addMesh(g, getGeo('ww_wn', () => new THREE.BoxGeometry(0.55, 0.55, 0.12)), stdMat('#fde68a', { emissive: '#f59e0b', emInt: 1.2 }), 0, 1.85, 1.08, false);
+    const gl = createGlowSprite('#fbbf24', 2.2, 0.45); gl.position.set(0, 1.85, 1.2); g.add(gl);
+    // Wooden waterwheel axle + giant spoked rotating wheel
+    addMesh(g, getGeo('ww_ax', () => new THREE.CylinderGeometry(0.14, 0.14, 1.2, 8)), wd, 1.38, 1.25, 0).rotation.z = Math.PI / 2;
+    const wheel = new THREE.Group();
+    wheel.position.set(1.62, 1.25, 0);
+    const rim = addMesh(wheel, getGeo('ww_rm', () => new THREE.TorusGeometry(1.18, 0.12, 6, 16)), wd, 0, 0, 0);
+    rim.rotation.y = Math.PI / 2;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const sp = addMesh(wheel, getGeo('ww_sp', () => new THREE.BoxGeometry(0.1, 2.25, 0.12)), wd, 0, 0, 0);
+      sp.rotation.x = a;
+      const pad = addMesh(wheel, getGeo('ww_pd', () => new THREE.BoxGeometry(0.42, 0.1, 0.28)), stdMat('#a16207', { rough: 0.85 }), 0, Math.sin(a) * 1.18, Math.cos(a) * 1.18);
+      pad.rotation.x = a;
+    }
+    g.add(wheel);
+    const splash = new THREE.Mesh(
+      getGeo('ww_spl', () => new THREE.TorusGeometry(0.75, 0.14, 6, 14)),
+      basicMat('#e0f2fe', { trans: true, op: 0.65, depthWrite: false })
+    );
+    splash.rotation.x = Math.PI / 2;
+    splash.position.set(1.62, 0.08, 0);
+    g.add(splash);
+    g.userData.wheel = wheel;
+    g.userData.splash = splash;
+  } else if (t === 'summit_banner') {
+    // Hilltop Exploration Cairn + Fluttering Wind Banner!
+    const col = p.col || '#f59e0b';
+    addMesh(g, getGeo('sb_c1', () => new THREE.DodecahedronGeometry(0.68, 0)), stoneMat, 0, 0.34, 0);
+    addMesh(g, getGeo('sb_c2', () => new THREE.DodecahedronGeometry(0.45, 0)), darkStone, 0.32, 0.24, 0.22);
+    addMesh(g, getGeo('sb_pl', () => new THREE.CylinderGeometry(0.065, 0.085, 3.6, 7)), stdMat('#78350f', { rough: 0.85 }), 0, 2.0, 0);
+    addMesh(g, getGeo('sb_fn', () => new THREE.OctahedronGeometry(0.18, 0)), goldMat, 0, 3.9, 0, false);
+    const cloth = new THREE.Group();
+    cloth.position.set(0.04, 3.35, 0);
+    addMesh(cloth, getGeo('sb_fl', () => new THREE.BoxGeometry(1.35, 0.72, 0.06)), stdMat(col, { emissive: col, emInt: 0.28, rough: 0.55 }), 0.68, 0, 0, false);
+    addMesh(cloth, getGeo('sb_tr', () => new THREE.BoxGeometry(1.36, 0.12, 0.08)), goldMat, 0.68, -0.32, 0, false);
+    g.add(cloth);
+    g.userData.bannerCloth = cloth;
+  } else if (t === 'wooden_pier') {
+    // Rustic Riverside Wooden Pier / Jetty with lantern post!
+    const wd = stdMat('#8c5327', { map: getWoodPlankTex('#8c5327', '#522c10'), texKey: 'plk_pr', rough: 0.82 });
+    addMesh(g, getGeo('pr_dk', () => new THREE.BoxGeometry(2.1, 0.16, 3.4)), wd, 0, 0.56, 0);
+    for (const sx of [-0.88, 0.88]) for (const sz of [-1.4, 0, 1.4]) {
+      addMesh(g, getGeo('pr_pl', () => new THREE.CylinderGeometry(0.1, 0.12, 1.45, 7)), stdMat('#5c2d16'), sx, 0.22, sz);
+    }
+    addMesh(g, getGeo('pr_lp', () => new THREE.CylinderGeometry(0.06, 0.08, 1.8, 6)), stdMat('#451a03'), 0.88, 1.38, 1.4);
+    addMesh(g, getGeo('pr_lt', () => new THREE.BoxGeometry(0.24, 0.3, 0.24)), stdMat('#fde047', { emissive: '#f59e0b', emInt: 1.4 }), 0.88, 2.25, 1.4, false);
+    const gl = createGlowSprite('#fde047', 1.8, 0.45); gl.position.set(0.88, 2.25, 1.4); g.add(gl);
   } else if (t === 'tea_bench') {
     // Traditional Sakura Garden Red-Lacquer Bench & Parasol
     const red = stdMat('#dc2626', { rough: 0.45 });
@@ -2152,6 +2207,27 @@ export function getInstancedPropDefs() {
     ember_fern: [
       { geo: getGeo('in_ebf1', () => new THREE.ConeGeometry(0.58, 0.62, 6)), mat: stdMat('#b91c1c', { flat: true, emissive: '#ea580c', emInt: 0.55 }), y: 0.31 },
       { geo: getGeo('in_ebf2', () => new THREE.ConeGeometry(0.34, 0.76, 5)), mat: stdMat('#f97316', { flat: true, emissive: '#fb923c', emInt: 0.85 }), y: 0.46 },
+    ],
+    // 15. Riverbank & Highland Assets (v32)
+    willow_tree: [
+      { geo: makeCurvedTrunkGeo('in_wltr', [[0, 0, 0], [0.15, 1.1, 0.08], [0.42, 2.25, 0.14], [0.65, 3.15, 0.2]], 0.32, 0.14), mat: barkMat, y: 0 },
+      { geo: getGeo('in_wlc1', () => new THREE.DodecahedronGeometry(1.42, 1)), mat: stdMat('#22c55e', { flat: true, rough: 0.74 }), x: 0.58, y: 3.45, z: 0.18 },
+      { geo: getGeo('in_wlc2', () => new THREE.DodecahedronGeometry(1.05, 1)), mat: stdMat('#4ade80', { flat: true, rough: 0.72 }), x: -0.22, y: 3.18, z: -0.2 },
+      // Drooping willow curtain vines hanging toward the water!
+      { geo: getGeo('in_wlv', () => new THREE.CylinderGeometry(0.06, 0.02, 1.95, 5)), mat: stdMat('#4ade80', { rough: 0.75 }), x: 1.45, y: 2.05, z: 0.45 },
+      { geo: getGeo('in_wlv', () => new THREE.CylinderGeometry(0.06, 0.02, 1.95, 5)), mat: stdMat('#22c55e', { rough: 0.75 }), x: 1.12, y: 1.92, z: -0.58 },
+      { geo: getGeo('in_wlv', () => new THREE.CylinderGeometry(0.06, 0.02, 1.95, 5)), mat: stdMat('#4ade80', { rough: 0.75 }), x: -0.68, y: 1.88, z: 0.42 },
+      { geo: getGeo('in_wlv', () => new THREE.CylinderGeometry(0.06, 0.02, 1.95, 5)), mat: stdMat('#22c55e', { rough: 0.75 }), x: 0.25, y: 1.82, z: 1.12 },
+    ],
+    river_boulder: [
+      { geo: getGeo('in_rb1', () => new THREE.DodecahedronGeometry(0.76, 1)), mat: stdMat('#64748b', { flat: true, rough: 0.78 }), y: 0.36 },
+      { geo: getGeo('in_rb2', () => new THREE.DodecahedronGeometry(0.48, 1)), mat: stdMat('#94a3b8', { flat: true, rough: 0.74 }), x: 0.56, y: 0.24, z: 0.28 },
+      { geo: getGeo('in_rbm', () => new THREE.SphereGeometry(0.56, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.48)), mat: stdMat('#4d7c0f', { flat: true, rough: 0.85 }), y: 0.62 },
+    ],
+    cliff_crag: [
+      { geo: getGeo('in_cc1', () => new THREE.ConeGeometry(0.95, 2.45, 5)), mat: stdMat('#64748b', { flat: true, rough: 0.88 }), y: 1.15, rz: 0.14 },
+      { geo: getGeo('in_cc2', () => new THREE.ConeGeometry(0.68, 1.72, 5)), mat: stdMat('#475569', { flat: true, rough: 0.9 }), x: 0.68, y: 0.78, z: 0.26, rz: -0.28 },
+      { geo: getGeo('in_cc3', () => new THREE.DodecahedronGeometry(0.65, 0)), mat: stdMat('#78716c', { flat: true, rough: 0.88 }), x: -0.52, y: 0.42, z: -0.22 },
     ],
   };
   const optimized = {};
@@ -2758,4 +2834,98 @@ export function createPetModel(petId, spec = {}) {
   root.add(blob);
 
   return { root, body, wingL, wingR, tail, glow, flies: !!spec.flies };
+}
+
+/* =========================================================
+   3D ARCHED WOODEN RIVER BRIDGES & ANIMATED WATERFALLS (v32)
+   ========================================================= */
+export function createArchedBridgeModel(lenTiles = 5.4) {
+  const g = new THREE.Group();
+  const lenM = Math.max(8.5, lenTiles * 2.67);
+  const wM = 4.6;
+  const wdDeck = stdMat('#8c5327', { map: getWoodPlankTex('#9a5b2c', '#5c2d16'), texKey: 'plk_br', rough: 0.8 });
+  const wdDark = stdMat('#5c2d16', { rough: 0.86 });
+  const ropeMat = stdMat('#d6b278', { rough: 0.9 });
+  const lanMat = stdMat('#fde047', { emissive: '#f59e0b', emInt: 1.45 });
+
+  // Segmented arched plank deck (7 smooth segments curving gently over the river!)
+  const segs = 7;
+  const segL = lenM / segs;
+  const archH = 0.68;
+  for (let i = 0; i < segs; i++) {
+    const f0 = i / segs, f1 = (i + 1) / segs, fm = (f0 + f1) * 0.5;
+    const z0 = (f0 - 0.5) * lenM, z1 = (f1 - 0.5) * lenM, zm = (z0 + z1) * 0.5;
+    const y0 = Math.sin(f0 * Math.PI) * archH;
+    const y1 = Math.sin(f1 * Math.PI) * archH;
+    const ym = (y0 + y1) * 0.5;
+    const slope = Math.atan2(y1 - y0, z1 - z0);
+    const lk = Math.round(lenM);
+    const plank = addMesh(g, getGeo(`br_plk_${lk}`, () => new THREE.BoxGeometry(wM, 0.22, segL + 0.14)), wdDeck, 0, ym, zm);
+    plank.rotation.x = -slope;
+    // Arched side handrails
+    for (const sx of [-wM * 0.47, wM * 0.47]) {
+      const rail = addMesh(g, getGeo(`br_rl_${lk}`, () => new THREE.BoxGeometry(0.14, 0.14, segL + 0.12)), wdDark, sx, ym + 0.96, zm);
+      rail.rotation.x = -slope;
+      const midR = addMesh(g, getGeo(`br_mr_${lk}`, () => new THREE.BoxGeometry(0.08, 0.08, segL + 0.12)), ropeMat, sx, ym + 0.52, zm, false);
+      midR.rotation.x = -slope;
+    }
+  }
+  // Sturdy wooden posts along both sides + glowing warm lanterns at the 4 bridge corners!
+  for (let i = 0; i <= segs; i += 2) {
+    const f = i / segs;
+    const z = (f - 0.5) * lenM;
+    const y = Math.sin(f * Math.PI) * archH;
+    const isEnd = (i === 0 || i === segs);
+    for (const sx of [-wM * 0.47, wM * 0.47]) {
+      addMesh(g, getGeo('br_pst', () => new THREE.BoxGeometry(0.22, 1.35, 0.22)), wdDark, sx, y + 0.58, z);
+      // Support pilings reaching down into riverbed
+      addMesh(g, getGeo('br_pil', () => new THREE.CylinderGeometry(0.16, 0.2, 2.2, 7)), wdDark, sx * 0.92, y - 1.05, z);
+      if (isEnd) {
+        addMesh(g, getGeo('br_lnt', () => new THREE.BoxGeometry(0.28, 0.34, 0.28)), lanMat, sx, y + 1.42, z, false);
+        const gl = createGlowSprite('#fbbf24', 2.0, 0.48);
+        gl.position.set(sx, y + 1.42, z);
+        g.add(gl);
+      }
+    }
+  }
+  return g;
+}
+
+export function createWaterfallModel(dropM = 2.6, widthM = 5.2) {
+  const g = new THREE.Group();
+  const h = Math.max(1.8, dropM);
+  const w = Math.max(3.6, widthM);
+  const wfTex = getWaterTex().clone();
+  wfTex.needsUpdate = true;
+  wfTex.wrapS = wfTex.wrapT = THREE.RepeatWrapping;
+  wfTex.repeat.set(Math.max(1, Math.round(w / 2.2)), Math.max(1, Math.round(h / 1.4)));
+  const wfMat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color('#7dd3fc'),
+    map: wfTex,
+    transparent: true,
+    opacity: 0.78,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  // Slightly tilted waterfall curtain cascading down the cliff!
+  const curtain = new THREE.Mesh(new THREE.PlaneGeometry(w, h + 0.45, 4, 4), wfMat);
+  curtain.position.set(0, h * 0.5, 0.35);
+  curtain.rotation.x = -0.26;
+  g.add(curtain);
+  // White foaming crest at top & turbulent foam pool at base!
+  const foamMat = basicMat('#f0f9ff', { trans: true, op: 0.72, depthWrite: false });
+  const topFoam = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, w * 0.95, 8), foamMat);
+  topFoam.rotation.z = Math.PI / 2;
+  topFoam.position.set(0, h + 0.04, 0.02);
+  g.add(topFoam);
+  const botFoam = new THREE.Mesh(new THREE.TorusGeometry(w * 0.36, 0.32, 6, 16), foamMat);
+  botFoam.rotation.x = Math.PI / 2;
+  botFoam.scale.set(1.25, 0.65, 1);
+  botFoam.position.set(0, 0.14, 0.85);
+  g.add(botFoam);
+  const mist = createGlowSprite('#e0f2fe', w * 1.15, 0.48);
+  mist.position.set(0, 0.65, 0.95);
+  g.add(mist);
+  g.userData.waterfall = { tex: wfTex, botFoam, mist };
+  return g;
 }

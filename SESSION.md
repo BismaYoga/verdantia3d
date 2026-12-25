@@ -5,8 +5,22 @@
 > **3D Reference Gallery:** `https://bisma1821.tail5d542c.ts.net/game3d/refs/`  
 > **Directory:** `/root/verdantia-3d/` *(100% terpisah dari `/root/openworld-game/` / `/game`)*  
 > **Port:** `127.0.0.1:8094` (`verdantia-3d.service`)  
-> **PWA Cache:** `verdantia3d-pwa-v31`  
+> **PWA Cache:** `verdantia3d-pwa-v32`  
 > **Last Updated:** `2026-12-25` (UTC)
+
+## Pembaruan v32 (`2026-12-25`, `78e8d25e-4b87-4974-b2c0-d1f41c6dbd42`)
+1. **Terrain 3D Nyata (Dataran Tinggi, Bukit, Lembah, Gumuk Pasir & Terasering) + Auto-Flatten Pad (`game-data.js`, `engine-3d.js`):**
+   - Menambahkan *precomputed 3D heightmap* `Float32Array((537×537))` (`-0.88m` s.d. `+10.06m`, generate ~`1.08s`): **Inti Desa (`r ≤ 35`)** tetap datar lembut (`0.00..0.26m`), **Pinggiran Desa (`r = 35..102`)** punya perbukitan landai (`0..3.08m`), dan seluruh 14 bioma luar punya kontur khas (pegunungan Vulkanik/Tundra hingga `10m`, perbukitan Hutan/Sakura/Bali, gumuk pasir Gurun, sawah terasering bertingkat Bali, lembah Rawa).
+   - **Auto-Flatten Pad otomatis** di bawah semua **114 rumah**, **50 Altar Boss**, 4 Kuil, 16 Api Unggun, 2 Kincir Air, & Alun-Alun (deviasi maks `< 0.26m` — nol bangunan melayang/tertanam!).
+   - **Pewarnaan Elevasi, Lereng Tebing Batu (*Cliff Rock*) & Tepi Sungai Basah** lewat vertex coloring (0 draw call tambahan) + goyangan angin lembut pada rumput/pakis (`Seimbang`/`Tinggi`).
+2. **3 Aliran Sungai Berkelok + Jembatan Lengkung 3D + Air Terjun + Aset Baru (`game-data.js`, `models-3d.js`, `engine-3d.js`):**
+   - Mengukir **3 sungai utama berkelok** (*Sungai Rimbun Barat*, *Sungai Lembah Timur*, & *Sungai Tropis Bali*) dari dataran tinggi menuruni lembah melewati pinggiran Desa Rimbun hingga Danau/Laut dengan mesh air sungai miring mengikuti elevasi + arus UV mengalir + busa tepian + dorongan arus saat berenang/wading.
+   - Menambahkan aset 3D baru: **13 Jembatan Kayu Melengkung 3D (`createArchedBridgeModel`)** berlentera di tiap perpotongan jalan, **3 Air Terjun 3D Beranimasi (`createWaterfallModel`, jatuh `2.4–2.9m`)**, **2 Kincir Air Desa Berputar (`waterwheel`)**, **4 Dermaga Kayu (`wooden_pier`)**, **89 Pohon Willow (`willow_tree`)**, **237 Batu Sungai Berlumut (`river_boulder`)**, **171 Batu Tebing (`cliff_crag`)**, & **8 Bendera Puncak Bukit Berkibar (`summit_banner`)**.
+3. **Mekanik Lompat (`LOMPAT` / `Space`), Wing Glide, Plunge Attack, Batas Lereng & Sync Multiplayer (`engine-3d.js`, `server.js`, `index.html`, `models-3d.js`):**
+   - Menambahkan tombol **`LOMPAT`** (ikon SVG baru, mendukung *press & hold* + bisa diatur di `Atur Tombol`; desktop: **`Space`** lompat/glide, **`J`/`Enter`** serang, **`Shift`** dash) lengkap dengan *coyote time*, *jump buffer*, animasi 3 fase (*takeoff → airborne → landing* + bayangan tanah mengecil & menempel di tanah), serta **postur tubuh mengikuti kemiringan bukit** & **batas kemiringan tebing curam**.
+   - **Wing Glide:** tahan `LOMPAT`/`Space` saat melayang memakai kostum bersayap (`angel/dragon/phoenix/fairy/crystal_wings` atau `jetpack`) untuk meluncur pelan dari puncak bukit dengan sayap membentang lebar & trail cahaya!
+   - **Plunge Attack:** tekan `SERANG` di udara untuk menukik berputar & menghantam tanah/monster dengan ledakan kejut AoE (`1.62×` ATK)!
+   - Seluruh ketinggian lompat (`z`), pose udara (`air`: jump/glide/plunge), & ledakan `plunge` tersinkron real-time di multiplayer (`server.js` + `engine-3d.js`). Cache PWA: **`verdantia3d-pwa-v32`**.
 
 ## Pembaruan v31 (`2026-12-25`, `78e8d25e-4b87-4974-b2c0-d1f41c6dbd42`)
 1. **Perluasan 3× Khusus Wilayah Desa Rimbun Tanpa Memperluas Bioma Lain (`game-data.js`, `engine-3d.js`, `server.js`, `index.html`):**

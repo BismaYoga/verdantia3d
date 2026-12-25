@@ -171,10 +171,11 @@
 
   #btn-attack   { width: 82px; height: 82px; right: calc(20px + var(--sar));  bottom: calc(22px + var(--sab));  background: radial-gradient(circle at 35% 30%, #f59e0b, #b45309); border-color: #fef08a; }
   #btn-attack .lb { font-size: 9px; }
-  #btn-dash     { width: 58px; height: 58px; right: calc(120px + var(--sar)); bottom: calc(18px + var(--sab));  background: radial-gradient(circle at 35% 30%, #0ea5e9, #0369a1); border-color: #bae6fd; }
-  #btn-magic    { width: 58px; height: 58px; right: calc(112px + var(--sar)); bottom: calc(96px + var(--sab));  background: radial-gradient(circle at 35% 30%, #8b5cf6, #5b21b6); border-color: #ddd6fe; }
-  #btn-magic-2  { width: 52px; height: 52px; right: calc(186px + var(--sar)); bottom: calc(72px + var(--sab));  background: radial-gradient(circle at 35% 30%, #0284c7, #1e3a8a); border-color: #7dd3fc; }
-  #btn-magic-3  { width: 52px; height: 52px; right: calc(178px + var(--sar)); bottom: calc(140px + var(--sab)); background: radial-gradient(circle at 35% 30%, #e11d48, #881337); border-color: #fda4af; }
+  #btn-jump     { width: 58px; height: 58px; right: calc(114px + var(--sar)); bottom: calc(18px + var(--sab));  background: radial-gradient(circle at 35% 30%, #10b981, #047857); border-color: #a7f3d0; }
+  #btn-dash     { width: 54px; height: 54px; right: calc(182px + var(--sar)); bottom: calc(18px + var(--sab));  background: radial-gradient(circle at 35% 30%, #0ea5e9, #0369a1); border-color: #bae6fd; }
+  #btn-magic    { width: 56px; height: 56px; right: calc(112px + var(--sar)); bottom: calc(92px + var(--sab));  background: radial-gradient(circle at 35% 30%, #8b5cf6, #5b21b6); border-color: #ddd6fe; }
+  #btn-magic-2  { width: 52px; height: 52px; right: calc(182px + var(--sar)); bottom: calc(84px + var(--sab));  background: radial-gradient(circle at 35% 30%, #0284c7, #1e3a8a); border-color: #7dd3fc; }
+  #btn-magic-3  { width: 52px; height: 52px; right: calc(174px + var(--sar)); bottom: calc(148px + var(--sab)); background: radial-gradient(circle at 35% 30%, #e11d48, #881337); border-color: #fda4af; }
   #btn-heal     { width: 54px; height: 54px; right: calc(28px + var(--sar));  bottom: calc(128px + var(--sab)); background: radial-gradient(circle at 35% 30%, #22c55e, #15803d); border-color: #bbf7d0; }
   #btn-interact { width: 60px; height: 60px; right: calc(24px + var(--sar));  bottom: calc(198px + var(--sab)); background: radial-gradient(circle at 35% 30%, #34d399, #059669); border-color: #d1fae5; box-shadow: 0 0 22px rgba(52,211,153,0.78); display: none; }
   #heal-count   { position: absolute; top: 3px; right: 5px; background: #0f172a; color: #86efac; font-size: 9px; font-weight: 900; border-radius: 999px; min-width: 16px; height: 16px; display: flex; align-items: center; justify-content: center; padding: 0 3px; border: 1px solid rgba(134,239,172,0.6); pointer-events: none; }
@@ -374,6 +375,7 @@
     <div id="joy-base" data-drag="joy"><div id="joy-knob"></div></div>
 
     <button class="act-btn" id="btn-attack" data-drag="btn-attack"><span class="ic" id="ic-atk"></span><span class="lb">SERANG</span></button>
+    <button class="act-btn" id="btn-jump" data-drag="btn-jump"><span class="ic" id="ic-jump"></span><span class="lb">LOMPAT</span></button>
     <button class="act-btn" id="btn-dash" data-drag="btn-dash"><span class="ic" id="ic-dash"></span><span class="lb">DASH</span></button>
     <button class="act-btn" id="btn-magic" data-drag="btn-magic"><span class="ic" id="ic-s0"></span><span class="lb">SIHIR 1</span><span class="cd-sweep" id="cd-0"></span></button>
     <button class="act-btn" id="btn-magic-2" data-drag="btn-magic-2"><span class="ic" id="ic-s1"></span><span class="lb">SIHIR 2</span><span class="cd-sweep" id="cd-1"></span></button>
@@ -453,6 +455,7 @@ const SVG_PATHS = {
   wrench:    '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4l-6 6a2 2 0 1 0 2.8 2.8l6-6a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.8-2.8z"/>',
   sword:     '<path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6-6M16 16l4 4M19 21l2-2"/>',
   dash:      '<path d="M3 8h11a3 3 0 1 0-3-3"/><path d="M3 12h15a3 3 0 1 1-3 3"/><path d="M3 16h8"/>',
+  jump:      '<path d="M12 19V5"/><path d="M6 11l6-6 6 6"/><path d="M7 19h10"/>',
   potion:    '<path d="M9 3h6M10 3v5l-5 8a3 3 0 0 0 2.6 4.5h8.8A3 3 0 0 0 19 16l-5-8V3"/><path d="M7.5 14h9"/>',
   hand:      '<path d="M18 11V6a2 2 0 0 0-4 0M14 10V4a2 2 0 0 0-4 0v6M10 10V6a2 2 0 0 0-4 0v8a6 6 0 0 0 12 0v-3a2 2 0 0 0-2-2z"/>',
   close:     '<path d="M18 6L6 18M6 6l12 12"/>',
@@ -577,6 +580,7 @@ function hydrateStaticIcons() {
   $('minimap-tag').innerHTML = `${svgIc('map', 10, '#fde047')} M`;
   $('o2-ic').innerHTML = svgIc('bubble', 13, '#67e8f9');
   $('ic-atk').innerHTML = svgIc('sword', 28);
+  $('ic-jump').innerHTML = svgIc('jump', 22);
   $('ic-dash').innerHTML = svgIc('dash', 20);
   $('ic-s0').innerHTML = svgIc('sparkle', 20);
   $('ic-s1').innerHTML = svgIc('flame', 20);
@@ -879,6 +883,20 @@ $('btn-attack').onpointerdown = fireIfNotEdit(() => game.doAttack());
 $('btn-dash').onpointerdown = fireIfNotEdit(() => game.doDash());
 $('btn-heal').onpointerdown = fireIfNotEdit(() => game.doPotion());
 $('btn-interact').onpointerdown = fireIfNotEdit(() => game.doInteract());
+// Jump & Hold-to-Glide Wing Button!
+{
+  const jb = $('btn-jump');
+  jb.onpointerdown = (e) => {
+    if (document.body.classList.contains('editing-layout')) return;
+    e.stopPropagation(); e.preventDefault();
+    try { jb.setPointerCapture(e.pointerId); } catch (_) {}
+    game.jumpPress();
+  };
+  const endJump = (e) => { if (document.body.classList.contains('editing-layout')) return; e.stopPropagation(); game.jumpRelease(); };
+  jb.onpointerup = endJump;
+  jb.onpointercancel = endJump;
+  jb.onlostpointercapture = endJump;
+}
 
 // Manual Skill Aiming (hold & drag SIHIR 1/2/3 to aim in 3D, quick tap to auto-aim, drag to cancel!)
 const aimPad = $('skill-aim-pad'), aimKnob = $('skill-aim-knob'), aimCancel = $('btn-skill-cancel');

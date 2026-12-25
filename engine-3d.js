@@ -5,6 +5,7 @@ import {
   createHeroModel, disposeHeroModel, createNpcModel, createMountModel, createEnemyModel, createPetModel,
   createLandmarkModel, getInstancedPropDefs, getGroundFoliageDefs,
   createHouseModel, createVillageCenterModel, createVillageSupportProp,
+  createArchedBridgeModel, createWaterfallModel,
   createShrineModel, createChestModel, createAltarModel, createCampfireModel,
   createStructModel, createWeaponMesh, createShieldMesh,
 } from './models-3d.js';
@@ -446,12 +447,31 @@ export function startVerdantia3D(ui) {
 
   const player = {
     x: gs.x || (VILLAGE_CX + 0.5) * TILE, y: gs.y || (VILLAGE_CY + 2.8) * TILE, yaw: 0,
+    z: 0, vz: 0, coyoteTimer: 0, jumpBufTimer: 0, jumpHeld: false, gliding: false, plunging: false,
+    takeoffTimer: 0, landSquashTimer: 0, wadeRippleT: 0, slopePitch: 0, glideFxT: 0,
     hp: gs.hp || 160, maxHp: 160, stamina: 100, maxStamina: 100, oxygen: 100,
     atkCd: 0, dashCd: 0, dashTimer: 0, healCd: 0, skillCds: [0, 0, 0],
     swingTimer: 0, skillAnimTimer: 0, combo: 0, comboReset: 0, celebrateTimer: 0,
     hurtTimer: 0, poisonTimer: 0, slowTimer: 0,
     shieldHp: 0, shieldTimer: 0, orbitTimer: 0, orbitTick: 0, walkPhase: 0, walking: false,
   };
+
+  const WING_CAPE_STYLES = new Set(['angel_wings', 'dragon_wings', 'phoenix_wings', 'fairy_wings', 'crystal_wings', 'jetpack']);
+  function hasGlideWings() {
+    const capeId = gs.outfit && gs.outfit.cape;
+    const cape = capeId && COSTUMES[capeId];
+    return !!(cape && WING_CAPE_STYLES.has(cape.style));
+  }
+  function jumpPress() {
+    if (!started || paused) return;
+    audio.unlock();
+    player.jumpHeld = true;
+    player.jumpBufTimer = 0.16;
+  }
+  function jumpRelease() {
+    player.jumpHeld = false;
+    player.gliding = false;
+  }
 
   function calcStats() {
     const w = getItem(gs.weaponId, gs.customItems) || ITEMS.wood_sword;
@@ -778,33 +798,11 @@ export function startVerdantia3D(ui) {
      + CONTINUOUS WATERTIGHT TERRAIN HEIGHTFIELD
      ========================================================= */
 
-  function tileHeight(t, tx, ty) {
-    if (t === T_WATER || t === T_TROPICAL_WATER) return -0.75;
-    if (t === T_SHALLOW) return -0.32;
-    if (t === T_LAVA) return -0.45;
-    if (t === T_BRIDGE) return 0.14;
-    if (t === T_PLAZA || t === T_ROAD || t === T_PETAL_PATH) return 0.08;
-    if (t === T_WHITE_SAND || t === T_SAND) return 0.06 + hash2D(tx, ty, 3) * 0.12;
-    if (t === T_RICE) return 0.22 + (Math.floor(ty / 4) % 2) * 0.2;
-    if (t === T_STONE || t === T_BASALT) return 0.2 + hash2D(tx, ty, 9) * 0.36;
-    if (t === T_CRYSTAL) return 0.18 + hash2D(tx, ty, 13) * 0.3;
-    return 0.04 + hash2D(tx, ty, 5) * 0.12;
-  }
-
-  // Shared corner vertex height (averages 4 adjacent tiles -> zero cracks, smooth slopes!)
+  // O(1) Precomputed 3D Heightfield corner lookup (Highlands, Hills, Valleys, Dunes, Rivers & Flatten Pads!)
+  const HM_W = MAP_W + 1;
   function cornerHeight(vx, vy) {
-    const x0 = clamp(vx - 1, 0, MAP_W - 1), x1 = clamp(vx, 0, MAP_W - 1);
-    const y0 = clamp(vy - 1, 0, MAP_H - 1), y1 = clamp(vy, 0, MAP_H - 1);
-    const t00 = world.tiles[y0 * MAP_W + x0], t10 = world.tiles[y0 * MAP_W + x1];
-    const t01 = world.tiles[y1 * MAP_W + x0], t11 = world.tiles[y1 * MAP_W + x1];
-    // Keep bridge corners elevated cleanly above water
-    if (t00 === T_BRIDGE || t10 === T_BRIDGE || t01 === T_BRIDGE || t11 === T_BRIDGE) return 0.14;
-    return (
-      tileHeight(t00, x0, y0) +
-      tileHeight(t10, x1, y0) +
-      tileHeight(t01, x0, y1) +
-      tileHeight(t11, x1, y1)
-    ) * 0.25;
+    const cx = clamp(vx, 0, MAP_W), cy = clamp(vy, 0, MAP_H);
+    return world.heightMap[cy * HM_W + cx];
   }
 
   // Exact barycentric terrain height matching buildChunk's triangle split!
@@ -822,10 +820,24 @@ export function startVerdantia3D(ui) {
     return h11 + (1 - fx) * (h01 - h11) + (1 - fz) * (h10 - h11);
   }
 
+  function getWaterLevelAt(wx, wy) {
+    const tx = clamp(Math.floor(wx / TILE), 0, MAP_W - 1);
+    const ty = clamp(Math.floor(wy / TILE), 0, MAP_H - 1);
+    const idx = ty * MAP_W + tx;
+    if (world.riverMask[idx] > 0) return world.riverWaterH[idx];
+    return -0.22;
+  }
+
   function getSurfaceY(wx, wy, flying = false) {
     const th = getTerrainHeight(wx, wy);
-    const t = world.getTile(Math.floor(wx / TILE), Math.floor(wy / TILE));
-    if (world.isWaterTile(t)) return flying ? Math.max(-0.08, th) : Math.max(-0.52, th);
+    const tx = clamp(Math.floor(wx / TILE), 0, MAP_W - 1);
+    const ty = clamp(Math.floor(wy / TILE), 0, MAP_H - 1);
+    const idx = ty * MAP_W + tx;
+    const t = world.tiles[idx];
+    if (world.isWaterTile(t)) {
+      const wl = world.riverMask[idx] > 0 ? world.riverWaterH[idx] : -0.22;
+      return flying ? Math.max(wl + 0.14, th) : Math.max(wl - 0.30, th);
+    }
     if (t === T_LAVA) return flying ? Math.max(-0.12, th) : Math.max(-0.36, th);
     return th;
   }
@@ -873,10 +885,15 @@ export function startVerdantia3D(ui) {
 
   const terrainTex = getTerrainTex();
   const waterTex = getWaterTex();
+  const riverTex = waterTex.clone();
+  riverTex.needsUpdate = true;
+  riverTex.wrapS = riverTex.wrapT = THREE.RepeatWrapping;
+  riverTex.repeat.set(1, 1);
   // Smooth shaded terrain with analytical heightfield corner normals -> ZERO straight black lines on grass!
   const terrainMat = new THREE.MeshLambertMaterial({ vertexColors: true, map: terrainTex, flatShading: false });
   const chunkWaterGeo = getGeo('chunk_water_shared', () => new THREE.PlaneGeometry(CHUNK_TILES * TILE_3D, CHUNK_TILES * TILE_3D));
   const chunkWaterMat = stdMat('#38bdf8', { map: waterTex, texKey: 'water_caustic', trans: true, op: 0.64 });
+  const riverWaterMat = new THREE.MeshLambertMaterial({ vertexColors: true, map: riverTex, transparent: true, opacity: 0.72, side: THREE.DoubleSide });
 
   function cornerNormal(vx, vy) {
     const hL = cornerHeight(vx - 1, vy), hR = cornerHeight(vx + 1, vy);
@@ -891,17 +908,53 @@ export function startVerdantia3D(ui) {
     const group = new THREE.Group();
     const x0 = cx * CHUNK_TILES, y0 = cy * CHUNK_TILES;
     const positions = [], normals = [], colors = [], uvs = [], indices = [];
-    let vi = 0, hasWater = false;
+    const rPos = [], rNorm = [], rCol = [], rUv = [], rIdx = [];
+    let vi = 0, rvi = 0, hasFlatWater = false;
+
+    const shadeVert = (r0, g0, b0, h, ny, t, nearRiv) => {
+      let r = r0, g = g0, b = b0;
+      const isSoftSurface = (t !== T_WATER && t !== T_TROPICAL_WATER && t !== T_LAVA && t !== T_ROAD && t !== T_BRIDGE && t !== T_PLAZA);
+      if (isSoftSurface) {
+        // Altitude depth tint (richer valleys, crisper sunlit hilltops)
+        const altShift = clamp((h - 1.2) * 0.018, -0.07, 0.11);
+        r = clamp(r + altShift, 0, 1);
+        g = clamp(g + altShift * 1.05, 0, 1);
+        b = clamp(b + altShift * 0.9, 0, 1);
+        // High mountain frost tint on tall peaks (>6.8m) in snowy/rocky highlands
+        if (h > 6.8 && (t === T_SNOW || t === T_STONE || t === T_FOREST)) {
+          const sn = clamp((h - 6.8) / 2.8, 0, 0.65);
+          r = lerp(r, 0.90, sn); g = lerp(g, 0.95, sn); b = lerp(b, 0.99, sn);
+        }
+        // Wet riverbank pebble/moss transition next to rivers
+        if (nearRiv && h < 1.8) {
+          r = lerp(r, 0.44, 0.24); g = lerp(g, 0.48, 0.20); b = lerp(b, 0.36, 0.22);
+        }
+        // Automatic Cliff Rock Coloring on steep slopes (ny < 0.87)!
+        if (ny < 0.87) {
+          const cliffMix = clamp((0.87 - ny) / 0.24, 0, 0.88);
+          let cr = 0.47, cg = 0.45, cb = 0.43; // Warm granite cliff rock
+          if (t === T_BASALT || t === T_DRAGON_FLOOR) { cr = 0.24; cg = 0.21; cb = 0.23; }
+          else if (t === T_SNOW) { cr = 0.56; cg = 0.66; cb = 0.76; }
+          else if (t === T_SAND) { cr = 0.68; cg = 0.53; cb = 0.35; }
+          else if (t === T_CRYSTAL || t === T_ASTRAL || t === T_GALAXY) { cr = 0.32; cg = 0.30; cb = 0.54; }
+          r = lerp(r, cr, cliffMix); g = lerp(g, cg, cliffMix); b = lerp(b, cb, cliffMix);
+        }
+      }
+      return [r, g, b];
+    };
 
     for (let ly = 0; ly < CHUNK_TILES; ly++) {
       const ty = y0 + ly; if (ty < 0 || ty >= MAP_H) continue;
       for (let lx = 0; lx < CHUNK_TILES; lx++) {
         const tx = x0 + lx; if (tx < 0 || tx >= MAP_W) continue;
         const idx = ty * MAP_W + tx, t = world.tiles[idx];
-        if (t === T_WATER || t === T_TROPICAL_WATER || t === T_SHALLOW) hasWater = true;
+        const rm = world.riverMask[idx];
+        if (rm === 0 && (t === T_WATER || t === T_TROPICAL_WATER || t === T_SHALLOW)) hasFlatWater = true;
+        const nearRiv = rm > 0 || (tx > 0 && world.riverMask[idx - 1] > 0) || (tx < MAP_W - 1 && world.riverMask[idx + 1] > 0) ||
+          (ty > 0 && world.riverMask[idx - MAP_W] > 0) || (ty < MAP_H - 1 && world.riverMask[idx + MAP_W] > 0);
         const pal = world.TILE_PALETTE[t] || [80, 160, 74];
         const v = (world.tileVar[idx] - 1.5) * 6;
-        const r = clamp((pal[0] + v) / 255, 0, 1), g = clamp((pal[1] + v) / 255, 0, 1), b = clamp((pal[2] + v) / 255, 0, 1);
+        const r0 = clamp((pal[0] + v) / 255, 0, 1), g0 = clamp((pal[1] + v) / 255, 0, 1), b0 = clamp((pal[2] + v) / 255, 0, 1);
         const h00 = cornerHeight(tx, ty);
         const h10 = cornerHeight(tx + 1, ty);
         const h11 = cornerHeight(tx + 1, ty + 1);
@@ -910,18 +963,51 @@ export function startVerdantia3D(ui) {
         const n10 = cornerNormal(tx + 1, ty);
         const n11 = cornerNormal(tx + 1, ty + 1);
         const n01 = cornerNormal(tx, ty + 1);
+        const c00 = shadeVert(r0, g0, b0, h00, n00[1], t, nearRiv);
+        const c10 = shadeVert(r0, g0, b0, h10, n10[1], t, nearRiv);
+        const c11 = shadeVert(r0, g0, b0, h11, n11[1], t, nearRiv);
+        const c01 = shadeVert(r0, g0, b0, h01, n01[1], t, nearRiv);
         const wx0 = toX3(tx * TILE), wx1 = wx0 + TILE_3D, wz0 = toZ3(ty * TILE), wz1 = wz0 + TILE_3D;
         const u0 = tx * 0.25, u1 = (tx + 1) * 0.25, v0 = ty * 0.25, v1 = (ty + 1) * 0.25;
         positions.push(wx0, h00, wz0, wx1, h10, wz0, wx1, h11, wz1, wx0, h01, wz1);
         normals.push(n00[0], n00[1], n00[2], n10[0], n10[1], n10[2], n11[0], n11[1], n11[2], n01[0], n01[1], n01[2]);
-        colors.push(r, g, b, r, g, b, r, g, b, r, g, b);
+        colors.push(c00[0], c00[1], c00[2], c10[0], c10[1], c10[2], c11[0], c11[1], c11[2], c01[0], c01[1], c01[2]);
         uvs.push(u0, v0, u1, v0, u1, v1, u0, v1);
         indices.push(vi, vi + 3, vi + 1, vi + 1, vi + 3, vi + 2);
         vi += 4;
+
+        // Sloped Flowing River Water Quad (follows elevation downhill + bank foam tint!)
+        if (rm > 0) {
+          const rwY = (cTx, cTy) => {
+            const xA = clamp(cTx - 1, 0, MAP_W - 1), xB = clamp(cTx, 0, MAP_W - 1);
+            const yA = clamp(cTy - 1, 0, MAP_H - 1), yB = clamp(cTy, 0, MAP_H - 1);
+            let sum = 0, cnt = 0;
+            for (const qy of [yA, yB]) for (const qx of [xA, xB]) {
+              const qi = qy * MAP_W + qx;
+              if (world.riverMask[qi] > 0) { sum += world.riverWaterH[qi]; cnt++; }
+            }
+            return cnt > 0 ? sum / cnt : world.riverWaterH[idx];
+          };
+          const w00 = rwY(tx, ty), w10 = rwY(tx + 1, ty), w11 = rwY(tx + 1, ty + 1), w01 = rwY(tx, ty + 1);
+          // Align river UV along flow direction so scrolling riverTex visibly moves downstream!
+          const fx = (world.riverFlowX[idx] || 0) / 100, fy = (world.riverFlowY[idx] || 100) / 100;
+          const proj = (px, py) => [(px * (-fy) + py * fx) * 0.35, (px * fx + py * fy) * 0.35];
+          const [ru00, rv00] = proj(tx, ty), [ru10, rv10] = proj(tx + 1, ty);
+          const [ru11, rv11] = proj(tx + 1, ty + 1), [ru01, rv01] = proj(tx, ty + 1);
+          // Shallow riverbanks get airy white-cyan foam tint; center channel is rich turquoise-blue
+          const foam = rm === 1 ? 0.42 : 0.0;
+          const wr = lerp(0.18, 0.88, foam), wg = lerp(0.72, 0.96, foam), wb = lerp(0.95, 1.0, foam);
+          rPos.push(wx0, w00, wz0, wx1, w10, wz0, wx1, w11, wz1, wx0, w01, wz1);
+          rNorm.push(0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0);
+          rCol.push(wr, wg, wb, wr, wg, wb, wr, wg, wb, wr, wg, wb);
+          rUv.push(ru00, rv00, ru10, rv10, ru11, rv11, ru01, rv01);
+          rIdx.push(rvi, rvi + 3, rvi + 1, rvi + 1, rvi + 3, rvi + 2);
+          rvi += 4;
+        }
       }
     }
 
-    let terrainGeo = null;
+    let terrainGeo = null, riverGeo = null;
     if (indices.length > 0) {
       terrainGeo = new THREE.BufferGeometry();
       terrainGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
@@ -934,15 +1020,26 @@ export function startVerdantia3D(ui) {
       group.add(mesh);
     }
 
-    if (hasWater) {
+    if (hasFlatWater) {
       const wp = new THREE.Mesh(chunkWaterGeo, chunkWaterMat);
       wp.rotation.x = -Math.PI / 2;
       wp.position.set(toX3((x0 + CHUNK_TILES / 2) * TILE), -0.22, toZ3((y0 + CHUNK_TILES / 2) * TILE));
       group.add(wp);
     }
+    if (rIdx.length > 0) {
+      riverGeo = new THREE.BufferGeometry();
+      riverGeo.setAttribute('position', new THREE.Float32BufferAttribute(rPos, 3));
+      riverGeo.setAttribute('normal', new THREE.Float32BufferAttribute(rNorm, 3));
+      riverGeo.setAttribute('color', new THREE.Float32BufferAttribute(rCol, 3));
+      riverGeo.setAttribute('uv', new THREE.Float32BufferAttribute(rUv, 2));
+      riverGeo.setIndex(rIdx);
+      const rMesh = new THREE.Mesh(riverGeo, riverWaterMat);
+      group.add(rMesh);
+    }
 
     // Batch repeated props into InstancedMesh (massive draw call reduction!)
     const animatedProps = [];
+    const swayMeshes = [];
     const byType = new Map();
     const list = propsByChunk.get(key) || [];
     for (const p of list) {
@@ -955,9 +1052,9 @@ export function startVerdantia3D(ui) {
       } else {
         const m = createLandmarkModel(p);
         m.position.set(toX3(p.x), getTerrainHeight(p.x, p.y) - 0.04, toZ3(p.y));
-        m.rotation.y = hash2D(tx, ty, 55) * Math.PI * 2;
+        m.rotation.y = Number.isFinite(p.rot) ? p.rot : hash2D(tx, ty, 55) * Math.PI * 2;
         group.add(m);
-        if (m.userData.ring || m.userData.float) animatedProps.push(m);
+        if (m.userData.ring || m.userData.float || m.userData.wheel || m.userData.bannerCloth) animatedProps.push(m);
       }
     }
 
@@ -1048,18 +1145,20 @@ export function startVerdantia3D(ui) {
       }
       im.instanceMatrix.needsUpdate = true;
       im.computeBoundingSphere();
+      if (fk === 'grass_tuft' || fk === 'fern' || fk === 'rice_stalk') { im.userData.sway = true; swayMeshes.push(im); }
       group.add(im);
     }
 
     chunkGroup.add(group);
-    // Freeze matrices on static chunk geometry & InstancedMeshes (eliminates per-frame matrix updates!)
+    // Freeze matrices on static chunk geometry & InstancedMeshes (keep animated landmarks & wind-sway foliage dynamic!)
     group.updateMatrixWorld(true);
     group.matrixAutoUpdate = false;
     for (let i = 0; i < group.children.length; i++) {
       const ch = group.children[i];
-      if (!ch.userData || (!ch.userData.ring && !ch.userData.float)) freezeStatic(ch);
+      const ud = ch.userData;
+      if (!ud || (!ud.ring && !ud.float && !ud.wheel && !ud.bannerCloth && !ud.sway)) freezeStatic(ch);
     }
-    return { group, animatedProps, terrainGeo, chunkPropIds };
+    return { group, animatedProps, swayMeshes, terrainGeo, riverGeo, chunkPropIds };
   }
 
   function scheduleChunks(immediateCenter = false) {
@@ -1100,6 +1199,7 @@ export function startVerdantia3D(ui) {
       if (!needed.has(key)) {
         chunkGroup.remove(ch.group);
         if (ch.terrainGeo) ch.terrainGeo.dispose();
+        if (ch.riverGeo) ch.riverGeo.dispose();
         if (ch.chunkPropIds) for (const pid of ch.chunkPropIds) propInstanceMap.delete(pid);
         loadedChunks.delete(key);
       }
@@ -1160,6 +1260,7 @@ export function startVerdantia3D(ui) {
     star_crystal: 16, dragon_banner: 11, jade_urn: 16,
     market_stall: 32, penjor: 12, wooden_boat: 30, snowman: 18,
     astral_monolith: 22, obelisk_mini: 22, cosmic_ring: 24, willow_stump: 18, tea_bench: 22,
+    willow_tree: 16, river_boulder: 17, cliff_crag: 22, waterwheel: 34, summit_banner: 13, wooden_pier: 18,
   };
   const GATE_PILLARS = {
     candi_bentar: { off: 1.62 / UNIT_SCALE, r: 18 },
@@ -1188,7 +1289,7 @@ export function startVerdantia3D(ui) {
     addStaticCollider({ kind: 'c', x: p.x, y: p.y, r: baseR * sc, prop: p });
   }
 
-  const npcVisuals = [], shrineVisuals = [], chestVisuals = [], campVisuals = [], altarVisuals = [], houseVisuals = [];
+  const npcVisuals = [], shrineVisuals = [], chestVisuals = [], campVisuals = [], altarVisuals = [], houseVisuals = [], waterfallVisuals = [];
   for (const h of world.houses) {
     const cx = h.cx ?? (h.x + h.w / 2), cy = h.cy ?? (h.y + h.h / 2);
     const m = createHouseModel(h, UNIT_SCALE);
@@ -1198,6 +1299,25 @@ export function startVerdantia3D(ui) {
     staticGroup.add(m);
     houseVisuals.push({ x: cx, y: cy, obj: m });
     addStaticCollider({ kind: 'b', x0: h.x - 4, y0: h.y - 4, x1: h.x + h.w + 4, y1: h.y + h.h + 4 });
+  }
+  // 3D Arched Wooden River Bridges (where roads cross winding rivers!)
+  for (const br of (world.bridges || [])) {
+    const bm = createArchedBridgeModel(br.len || 5.4);
+    bm.position.set(toX3(br.x), Math.max(getTerrainHeight(br.x, br.y), (br.waterH ?? 0) + 0.25), toZ3(br.y));
+    bm.rotation.y = br.rot || 0;
+    freezeStatic(bm);
+    staticGroup.add(bm);
+    houseVisuals.push({ x: br.x, y: br.y, obj: bm });
+  }
+  // 3D Animated Waterfalls cascading down Highland Rivers!
+  for (const wf of (world.waterfalls || [])) {
+    const drop = Math.max(1.8, (wf.topY || 3.2) - (wf.botY || 1.2));
+    const wfm = createWaterfallModel(drop, wf.width || 4.8);
+    wfm.position.set(toX3(wf.x), wf.botY ?? 1.0, toZ3(wf.y));
+    wfm.rotation.y = wf.rot || 0;
+    staticGroup.add(wfm);
+    houseVisuals.push({ x: wf.x, y: wf.y, obj: wfm });
+    waterfallVisuals.push({ x: wf.x, y: wf.y, obj: wfm, wf: wfm.userData.waterfall });
   }
   // Lively 3x Expanded Village Supporting Assets (Wishing Well, 4 Outer Welcome Gates at r=99, Crossroads Lampposts/Benches/Carts/Signposts!)
   {
@@ -1448,9 +1568,23 @@ export function startVerdantia3D(ui) {
     if (total < 0.0001) return;
     const steps = Math.max(1, Math.min(20, Math.ceil(total / 16)));
     const sx = dx / steps, sy = dy / steps;
+    const checkSlope = (ent === player && !activeMountVisual && (ent.z || 0) < 0.28);
     for (let i = 0; i < steps; i++) {
       const ox = ent.x, oy = ent.y;
+      const hPrev = checkSlope ? getTerrainHeight(ox, oy) : 0;
       ent.x += sx; ent.y += sy;
+      if (checkSlope) {
+        const hNext = getTerrainHeight(ent.x, ent.y);
+        const step3 = Math.max(0.06, Math.hypot(sx, sy) * UNIT_SCALE);
+        // Steep Cliff Slope Limit (~36 deg): walk around or Jump / use Flying Mount!
+        if ((hNext - hPrev) / step3 > 0.72) {
+          const hX = getTerrainHeight(ox + sx, oy), hY = getTerrainHeight(ox, oy + sy);
+          const xOk = (hX - hPrev) / Math.max(0.06, Math.abs(sx) * UNIT_SCALE) <= 0.72;
+          const yOk = (hY - hPrev) / Math.max(0.06, Math.abs(sy) * UNIT_SCALE) <= 0.72;
+          ent.x = xOk ? ox + sx : ox;
+          ent.y = yOk ? oy + sy : oy;
+        }
+      }
       if (isEnemy && world.isSolidTile(world.getTile(Math.floor(ent.x / TILE), Math.floor(ent.y / TILE)))) {
         const txOk = !world.isSolidTile(world.getTile(Math.floor((ox + sx) / TILE), Math.floor(oy / TILE)));
         const tyOk = !world.isSolidTile(world.getTile(Math.floor(ox / TILE), Math.floor((oy + sy) / TILE)));
@@ -2220,9 +2354,34 @@ export function startVerdantia3D(ui) {
     return hitProp;
   }
 
+  function executePlungeImpact() {
+    const st = calcStats();
+    const dmg = Math.round(st.atk * 1.62 * (isDevAccount() ? dev.dmgMult : 1));
+    const col = st.weapon.color || '#facc15';
+    spawnFxRing(player.x, player.y, 4.4, col, 0.44);
+    spawnFxRing(player.x, player.y, 2.6, '#ffffff', 0.30);
+    spawnFxBurst(player.x, player.y, col, 14);
+    camShake = Math.max(camShake, 0.28);
+    audio.playSfx('boom', 0.65, 0.08);
+    hitAreaEnemies(player.x, player.y, 128, dmg, { slow: false });
+    harvestNearbyProps(105);
+    if (wsReady()) wsSend({ type: 'action', kind: 'plunge', color: col });
+  }
+
   function doAttack() {
     if (!started || paused || player.atkCd > 0) return;
     audio.unlock();
+    // Airborne Plunge Attack! Slam down from hills/jumps for AoE shockwave!
+    if (player.z > 0.62 && !activeMountVisual && !player.plunging) {
+      player.plunging = true;
+      player.gliding = false;
+      player.vz = -23.0;
+      player.atkCd = 0.34;
+      player.swingTimer = 0.32;
+      audio.playSfx('dash', 0.62, 0.14);
+      spawnFxBurst(player.x, player.y, '#fef08a', 6);
+      return;
+    }
     const st = calcStats();
     const w = st.weapon;
     // 2D-matched 3-Hit Combo System!
@@ -2918,6 +3077,12 @@ export function startVerdantia3D(ui) {
               spawnAfterimage(ax, ay, ang, (pr && pr.data.color) || '#38bdf8', 0.3);
               spawnFxBurst(ax, ay, '#e2e8f0', 5);
               if (dPeer < 750) audio.playSfx('dash', 0.22, 0.1);
+            } else if (m.kind === 'plunge') {
+              const pCol = m.color || '#facc15';
+              spawnFxRing(ax, ay, 4.2, pCol, 0.42);
+              spawnFxRing(ax, ay, 2.4, '#ffffff', 0.28);
+              spawnFxBurst(ax, ay, pCol, 12);
+              if (dPeer < 850) audio.playSfx('boom', 0.32, 0.08);
             } else if (m.kind === 'magic') {
               const tx = Number.isFinite(m.tx) ? m.tx : (ax + Math.sin(ang) * 240);
               const ty = Number.isFinite(m.ty) ? m.ty : (ay + Math.cos(ang) * 240);
@@ -3454,7 +3619,8 @@ export function startVerdantia3D(ui) {
     const isRepeat = keys.has(k);
     keys.add(k);
     if (!started || paused) return;
-    if (k === ' ') { e.preventDefault(); doAttack(); }
+    if (k === ' ') { e.preventDefault(); if (!isRepeat) jumpPress(); }
+    else if (k === 'j' || k === 'enter') doAttack();
     else if (k === 'shift') doDash();
     else if (!isRepeat && (k === '1' || k === '2' || k === 'z' || k === '3' || k === 'x')) {
       keyAimSlot = k === '1' ? 0 : (k === '2' || k === 'z') ? 1 : 2;
@@ -3479,6 +3645,7 @@ export function startVerdantia3D(ui) {
   window.addEventListener('keyup', (e) => {
     const k = e.key.toLowerCase();
     keys.delete(k);
+    if (k === ' ') jumpRelease();
     if (keyAimSlot >= 0 && ((k === '1' && keyAimSlot === 0) || ((k === '2' || k === 'z') && keyAimSlot === 1) || ((k === '3' || k === 'x') && keyAimSlot === 2))) {
       const slot = keyAimSlot;
       const heldMs = performance.now() - keyAimStartT;
@@ -3636,12 +3803,14 @@ export function startVerdantia3D(ui) {
 
     const mag = Math.hypot(ix, iy);
     player.walking = mag > 0.04;
+    const prevGroundY = getSurfaceY(player.x, player.y, !!activeMountVisual);
     if (player.walking) {
       ix /= Math.max(1, mag); iy /= Math.max(1, mag);
       const fwdX = -Math.sin(camYaw), fwdZ = -Math.cos(camYaw);
       const rgtX = Math.cos(camYaw), rgtZ = -Math.sin(camYaw);
       const mx = fwdX * (-iy) + rgtX * ix, mz = fwdZ * (-iy) + rgtZ * ix;
-      const spd = st.spd * (player.dashTimer > 0 ? 2.6 : 1);
+      const glideSpdMult = player.gliding ? 1.24 : 1.0;
+      const spd = st.spd * (player.dashTimer > 0 ? 2.6 : 1) * glideSpdMult;
       moveWithCollisions(player, mx * spd * dt, mz * spd * dt, PLAYER_R, false);
       // Smooth yaw interpolation
       const targetYaw = Math.atan2(mx, mz);
@@ -3652,7 +3821,98 @@ export function startVerdantia3D(ui) {
       player.walkPhase += dt * (player.dashTimer > 0 ? 18 : 10.5);
     }
 
-    const curTile = world.getTile(Math.floor(player.x / TILE), Math.floor(player.y / TILE));
+    // Gentle downstream River Current & Shallow River Wading Splashes!
+    const curTx = clamp(Math.floor(player.x / TILE), 0, MAP_W - 1);
+    const curTy = clamp(Math.floor(player.y / TILE), 0, MAP_H - 1);
+    const curIdx = curTy * MAP_W + curTx;
+    const curTile = world.tiles[curIdx];
+    const curRm = world.riverMask[curIdx];
+    if (curRm > 0 && curTile !== T_BRIDGE && player.z <= 0.1 && !activeMountVisual) {
+      const fx = (world.riverFlowX[curIdx] || 0) / 100;
+      const fy = (world.riverFlowY[curIdx] || 0) / 100;
+      const pushSpd = curRm === 2 ? 44 : 22;
+      moveWithCollisions(player, fx * pushSpd * dt, fy * pushSpd * dt, PLAYER_R, false);
+      player.wadeRippleT = (player.wadeRippleT || 0) - dt;
+      if (player.walking && player.wadeRippleT <= 0) {
+        player.wadeRippleT = 0.24;
+        spawnFxRing(player.x, player.y, 1.15, '#bae6fd', 0.36);
+        spawnFxBurst(player.x, player.y, '#e0f2fe', 3);
+      }
+    }
+
+    // === TRUE 3D VERTICAL JUMP, WING GLIDE, PLUNGE ATTACK & LANDING PHYSICS! ===
+    const newGroundY = getSurfaceY(player.x, player.y, !!activeMountVisual);
+    // Walking off a ledge smoothly puts player airborne so they can glide or fall naturally!
+    if (player.z <= 0.01 && prevGroundY - newGroundY > 0.35 && !activeMountVisual && !world.isWaterTile(curTile)) {
+      player.z = prevGroundY - newGroundY;
+    }
+    if (player.z <= 0.01) player.coyoteTimer = 0.14;
+    else player.coyoteTimer = Math.max(0, player.coyoteTimer - dt);
+    if (player.jumpBufTimer > 0) player.jumpBufTimer = Math.max(0, player.jumpBufTimer - dt);
+    if (player.takeoffTimer > 0) player.takeoffTimer = Math.max(0, player.takeoffTimer - dt);
+    if (player.landSquashTimer > 0) player.landSquashTimer = Math.max(0, player.landSquashTimer - dt);
+
+    // Execute buffered Jump!
+    if (player.jumpBufTimer > 0 && (player.coyoteTimer > 0 || player.swimming || !!activeMountVisual)) {
+      player.vz = activeMountVisual ? 7.8 : 9.6;
+      player.z = Math.max(player.z, 0.08);
+      player.coyoteTimer = 0;
+      player.jumpBufTimer = 0;
+      player.takeoffTimer = 0.16;
+      player.plunging = false;
+      player.gliding = false;
+      audio.playSfx('dash', 0.38, 0.22);
+      const isWat = world.isWaterTile(curTile) || curTile === T_SHALLOW;
+      spawnFxRing(player.x, player.y, isWat ? 1.65 : 1.15, isWat ? '#bae6fd' : '#e2e8f0', 0.34);
+      spawnFxBurst(player.x, player.y, isWat ? '#e0f2fe' : '#d6d3d1', 4);
+    }
+
+    // Integrate vertical velocity, Wing Glide & Landing!
+    if (player.z > 0 || player.vz > 0) {
+      const canGlide = player.jumpHeld && player.z > 0.42 && player.vz < -0.5 && !activeMountVisual && !player.plunging && hasGlideWings();
+      player.gliding = canGlide;
+      const grav = canGlide ? 5.2 : 25.5;
+      player.vz -= grav * dt;
+      if (canGlide && player.vz < -2.35) player.vz = -2.35;
+      player.z += player.vz * dt;
+      if (canGlide) {
+        player.glideFxT = (player.glideFxT || 0) - dt;
+        if (player.glideFxT <= 0) {
+          player.glideFxT = 0.14;
+          const cape = COSTUMES[gs.outfit.cape];
+          spawnFxBurst(player.x, player.y, (cape && cape.accent) || '#fef08a', 2);
+        }
+      }
+      if (player.z <= 0) {
+        const impactSpd = -player.vz;
+        const wasPlunge = player.plunging;
+        player.z = 0; player.vz = 0; player.gliding = false; player.plunging = false;
+        player.landSquashTimer = 0.22;
+        if (wasPlunge) {
+          executePlungeImpact();
+        } else if (impactSpd > 3.5) {
+          const isWat = world.isWaterTile(curTile) || curTile === T_SHALLOW;
+          if (isWat) {
+            spawnFxRing(player.x, player.y, 2.35, '#bae6fd', 0.52);
+            spawnFxBurst(player.x, player.y, '#e0f2fe', 10);
+          } else {
+            const dCol = curTile === T_SNOW ? '#f0f9ff' : curTile === T_SAND || curTile === T_WHITE_SAND ? '#fde68a' : curTile === T_SAKURA ? '#fbcfe8' : '#d6d3d1';
+            spawnFxRing(player.x, player.y, 1.35, dCol, 0.30);
+            spawnFxBurst(player.x, player.y, dCol, 6);
+          }
+        }
+      }
+    } else {
+      player.z = 0; player.vz = 0; player.gliding = false; player.plunging = false;
+    }
+
+    // Subtle terrain slope pitch along facing direction for natural hill climbing posture!
+    {
+      const aheadH = getTerrainHeight(player.x + Math.sin(player.yaw) * 32, player.y + Math.cos(player.yaw) * 32);
+      const behindH = getTerrainHeight(player.x - Math.sin(player.yaw) * 32, player.y - Math.cos(player.yaw) * 32);
+      const targetSlope = player.z > 0.15 ? 0 : clamp((behindH - aheadH) * 0.22, -0.34, 0.34);
+      player.slopePitch = lerp(player.slopePitch || 0, targetSlope, Math.min(1, dt * 10));
+    }
     const mount = gs.activeMount ? MOUNTS[gs.activeMount] : null;
     player.swimming = world.isWaterTile(curTile) && !(mount && mount.flyWater);
     // Biome-matched Footstep Dust / Snow / Petal / Splash puffs while running or dashing!
@@ -3968,6 +4228,8 @@ export function startVerdantia3D(ui) {
         weaponId: gs.weaponId, armorId: gs.armorId, shieldId: gs.shieldId,
         weaponVisual: getActiveWeaponVisual(),
         outfit: gs.outfit, walking: player.walking, mountId: gs.activeMount, petId: gs.activePet,
+        z: Number((player.z || 0).toFixed(2)),
+        air: player.plunging ? 3 : player.gliding ? 2 : (player.z > 0.15 ? 1 : 0),
         costumeCount: (gs.ownedCostumes || []).length, bossKills: gs.bossKills || 0,
         scale: isDevAccount() ? dev.scale : 1,
       });
@@ -4250,11 +4512,20 @@ export function startVerdantia3D(ui) {
     const hurtT = extra.hurtTimer || 0;
     const celebT = extra.celebrateTimer || 0;
     const combo = extra.combo || 0;
+    const airZ = extra.z || 0;
+    const airState = extra.air || 0; // 0=ground, 1=jump, 2=glide, 3=plunge
+    const landSq = extra.landSquashTimer || 0;
+    const slopePitch = extra.slopePitch || 0;
     const ph = extra.phaseOff || 0;
     const tNow = globalTime + ph;
 
     // Reset default tilts cleanly
     m.body.rotation.x = 0; m.body.rotation.y = 0; m.body.rotation.z = 0;
+    m.body.scale.set(1, 1, 1);
+    // Keep ground shadow pinned to ground and shrink smoothly with Jump/Glide altitude!
+    const shScale = clamp(1 / (1 + airZ * 0.28), 0.32, 1.0);
+    if (m.shadow) { m.shadow.position.y = -airZ + 0.03; m.shadow.scale.setScalar(shScale); }
+    if (m.blob) { m.blob.position.y = -airZ + 0.04; m.blob.scale.setScalar(shScale); }
     m.armL.rotation.z = 0; m.armR.rotation.z = 0;
     m.armL.rotation.y = 0; m.armR.rotation.y = 0;
     if (m.head) { m.head.rotation.x = 0; m.head.rotation.y = 0; m.head.rotation.z = 0; }
@@ -4294,6 +4565,34 @@ export function startVerdantia3D(ui) {
         m.armL.rotation.z = -1.15 * p; m.armR.rotation.z = 1.15 * p;
       }
       m.capePivot.rotation.x = 0.42 + p * 0.45;
+    } else if (airState === 3 && rideY === 0) {
+      // Heroic Spinning Plunge Attack Dive!
+      m.body.position.y = rideY + 0.08;
+      m.body.rotation.x = 0.62;
+      m.body.rotation.y = tNow * 16.0;
+      m.armR.rotation.x = -2.4; m.armR.rotation.z = 0.2;
+      m.armL.rotation.x = 0.55; m.armL.rotation.z = -0.55;
+      m.legL.rotation.x = -0.45; m.legR.rotation.x = 0.45;
+      m.capePivot.rotation.x = 1.15;
+    } else if (airState === 2 && rideY === 0) {
+      // Majestic Wing Gliding Soar!
+      m.body.position.y = rideY + 0.16 + Math.sin(tNow * 4.2) * 0.06;
+      m.body.rotation.x = 0.42;
+      m.body.rotation.z = Math.sin(tNow * 2.4) * 0.08;
+      m.armL.rotation.x = -0.35; m.armR.rotation.x = -0.35;
+      m.armL.rotation.z = -1.18; m.armR.rotation.z = 1.18;
+      m.legL.rotation.x = 0.42; m.legR.rotation.x = 0.28;
+      if (m.head) m.head.rotation.x = -0.32;
+      m.capePivot.rotation.x = 0.35;
+    } else if ((airState === 1 || airZ > 0.16) && rideY === 0) {
+      // Athletic 3-Phase Mid-Air Jump Pose!
+      m.body.position.y = rideY + 0.12;
+      m.body.rotation.x = isMoving ? 0.18 : 0.06;
+      m.legL.rotation.x = -0.68; m.legR.rotation.x = 0.42;
+      m.armL.rotation.x = -0.95; m.armR.rotation.x = -0.75;
+      m.armL.rotation.z = -0.52; m.armR.rotation.z = 0.52;
+      if (m.head) m.head.rotation.x = -0.14;
+      m.capePivot.rotation.x = 0.72;
     } else if (isSwimming && rideY === 0) {
       // Freestyle 3D Swimming Animation!
       const st = isMoving ? walkPhase * 1.15 : tNow * 3.2;
@@ -4329,8 +4628,14 @@ export function startVerdantia3D(ui) {
       m.capePivot.rotation.x = 0.32 + hop * 0.35;
     } else {
       m.body.position.y = rideY + (isMoving ? Math.abs(wp) * 0.105 : Math.sin(tNow * 2.6) * 0.035);
-      // Forward sprint lean & playful stride roll when moving
-      m.body.rotation.x = isMoving ? 0.11 : 0;
+      // Landing knee-squash bounce & terrain slope lean!
+      if (landSq > 0) {
+        const sq = Math.sin(clamp(landSq / 0.22, 0, 1) * Math.PI);
+        m.body.scale.set(1 + sq * 0.16, 1 - sq * 0.18, 1 + sq * 0.16);
+        m.body.position.y -= sq * 0.12;
+      }
+      // Forward sprint lean & subtle hill slope pitch!
+      m.body.rotation.x = (isMoving ? 0.11 : 0) + slopePitch * 0.55;
       m.body.rotation.z = isMoving ? wp * 0.055 : Math.sin(tNow * 1.6) * 0.018;
       m.legL.rotation.x = rideY > 0 ? 0.35 : wp * 0.68;
       m.legR.rotation.x = rideY > 0 ? 0.35 : -wp * 0.68;
@@ -4386,18 +4691,19 @@ export function startVerdantia3D(ui) {
       const intense = (skillAnimTimer > 0 || isDashing || celebT > 0) ? 1 : 0;
       const moveFactor = isDashing ? 1.85 : intense ? 1.55 : isMoving ? 1.0 : 0.38;
       if ((ca.style === 'angel_wings' || ca.style === 'phoenix_wings' || ca.style === 'crystal_wings') && ca.wingL && ca.wingR) {
-        // Majestic dual-joint feathered angel / blazing phoenix / crystal prism wing flap!
+        // Majestic dual-joint feathered angel / blazing phoenix / crystal prism wing flap (+ wide Wing Glide soar!)
+        const isGlide = airState === 2;
         const isPhx = ca.style === 'phoenix_wings';
         const isCry = ca.style === 'crystal_wings';
-        const freq = isDashing ? 11.5 : intense ? 9.5 : isMoving ? (isPhx ? 7.2 : 6.2) : (isCry ? 3.4 : 2.7);
-        const amp = isDashing ? 0.56 : intense ? 0.62 : isMoving ? 0.42 : (isCry ? 0.18 : 0.22);
+        const freq = isGlide ? 2.2 : isDashing ? 11.5 : intense ? 9.5 : isMoving ? (isPhx ? 7.2 : 6.2) : (isCry ? 3.4 : 2.7);
+        const amp = isGlide ? 0.10 : isDashing ? 0.56 : intense ? 0.62 : isMoving ? 0.42 : (isCry ? 0.18 : 0.22);
         const flap = Math.sin(tNow * freq) * amp;
         const tipLag = Math.sin(tNow * freq - 0.72) * (amp * 0.68);
-        const sweepBack = isDashing ? 0.45 : isMoving ? 0.22 : 0.08;
-        ca.wingL.rotation.y = 0.28 + sweepBack + flap;
-        ca.wingR.rotation.y = -(0.28 + sweepBack + flap);
-        ca.wingL.rotation.z = flap * 0.36;
-        ca.wingR.rotation.z = -flap * 0.36;
+        const sweepBack = isGlide ? -0.18 : isDashing ? 0.45 : isMoving ? 0.22 : 0.08;
+        ca.wingL.rotation.y = (isGlide ? 0.06 : 0.28) + sweepBack + flap;
+        ca.wingR.rotation.y = -((isGlide ? 0.06 : 0.28) + sweepBack + flap);
+        ca.wingL.rotation.z = (isGlide ? 0.24 : 0) + flap * 0.36;
+        ca.wingR.rotation.z = (isGlide ? -0.24 : 0) - flap * 0.36;
         if (ca.tipL && ca.tipR) {
           ca.tipL.rotation.y = tipLag * 0.85;
           ca.tipR.rotation.y = -tipLag * 0.85;
@@ -4522,11 +4828,14 @@ export function startVerdantia3D(ui) {
       const sc = isDevAccount() ? dev.scale : 1;
       heroModel.root.scale.setScalar(sc);
       const rideY = activeMountVisual ? 1.15 : 0;
-      heroModel.root.position.set(toX3(player.x), heroBaseH + (activeMountVisual ? Math.sin(globalTime * 4) * 0.16 + 0.42 : 0), toZ3(player.y));
+      const mountBob = activeMountVisual ? Math.sin(globalTime * 4) * 0.16 + 0.42 : 0;
+      heroModel.root.position.set(toX3(player.x), heroBaseH + (player.z || 0) + mountBob, toZ3(player.y));
       heroModel.root.rotation.y = player.yaw;
       if (player.celebrateTimer > 0) player.celebrateTimer = Math.max(0, player.celebrateTimer - dt);
-      applyCharacterPose(heroModel, rideY, player.walking, !!player.swimming, player.walkPhase, player.swingTimer, player.skillAnimTimer, player.skillPose, dt, {
+      const heroAir = player.plunging ? 3 : player.gliding ? 2 : (player.z > 0.15 ? 1 : 0);
+      applyCharacterPose(heroModel, rideY, player.walking, !!player.swimming && player.z <= 0.1, player.walkPhase, player.swingTimer, player.skillAnimTimer, player.skillPose, dt, {
         dashTimer: player.dashTimer, hurtTimer: player.hurtTimer, combo: player.combo, celebrateTimer: player.celebrateTimer, phaseOff: 0,
+        z: player.z || 0, air: heroAir, landSquashTimer: player.landSquashTimer || 0, slopePitch: player.slopePitch || 0,
       });
       updateHeroAura(heroModel, dt, gs.level || 1, getItem(gs.weaponId, gs.customItems), gs.cloak, player.skillAnimTimer, player.skillColor, 0);
       if (orbitBladesMesh && orbitBladesMesh.visible) orbitBladesMesh.rotation.y += dt * 4.5;
@@ -4690,8 +4999,9 @@ export function startVerdantia3D(ui) {
       const isMoving = !!d.walking || movedDist > 0.35;
 
       const pBaseH = getSurfaceY(pr.curX, pr.curY, !!pr.mountVisual);
+      pr.curZ = lerp(pr.curZ ?? 0, d.z || 0, peerLerp);
       const rideY = pr.mountVisual ? 1.15 : 0;
-      m.root.position.set(toX3(pr.curX), pBaseH + (pr.mountVisual ? Math.sin(globalTime * 4 + pr.walkPhase * 0.2) * 0.16 + 0.42 : 0), toZ3(pr.curY));
+      m.root.position.set(toX3(pr.curX), pBaseH + pr.curZ + (pr.mountVisual ? Math.sin(globalTime * 4 + pr.walkPhase * 0.2) * 0.16 + 0.42 : 0), toZ3(pr.curY));
 
       // Smooth yaw interpolation
       let targetYaw = Number.isFinite(d.angle) ? d.angle : pr.curYaw;
@@ -4712,9 +5022,11 @@ export function startVerdantia3D(ui) {
         if (m.shieldDome) m.shieldDome.visible = pr.shieldTimer > 0;
       }
       const pTile = world.getTile(Math.floor(pr.curX / TILE), Math.floor(pr.curY / TILE));
-      const peerSwim = world.isWaterTile(pTile) && !pr.mountVisual;
+      const peerSwim = world.isWaterTile(pTile) && !pr.mountVisual && (pr.curZ || 0) <= 0.1;
       applyCharacterPose(m, rideY, isMoving, peerSwim, pr.walkPhase, pr.swingTimer, pr.skillAnimTimer, pr.skillPose, dt, {
         phaseOff: (pr.data.id || 1) * 1.37,
+        z: pr.curZ || 0,
+        air: d.air || (pr.curZ > 0.18 ? 1 : 0),
       });
       updateHeroAura(m, dt, d.lvl || 1, getItem(pr.weaponId), d.color, pr.skillAnimTimer, pr.skillColor, pr.walkPhase * 0.5);
       if (pr.mountVisual) {
@@ -4808,7 +5120,39 @@ export function startVerdantia3D(ui) {
       }
       if (v.capeAnim && v.capeAnim.capeLower) v.capeAnim.capeLower.rotation.x = (nv.moving ? 0.24 : 0.08) + Math.sin(globalTime * (nv.moving ? 7 : 2.8) + nv.homeX) * 0.08;
     }
-    for (const ch of loadedChunks.values()) for (const mp of ch.animatedProps) if (mp.userData.ring) mp.userData.ring.rotation.y += dt * 0.8;
+    // Flowing downhill river UV animation + Wind Sway + Animated Landmarks (Waterwheels, Summit Banners, Waterfalls!)
+    riverTex.offset.y -= dt * 0.52;
+    const windActive = gfxKey === 'med' || gfxKey === 'high';
+    const windTilt = Math.sin(globalTime * 2.15) * 0.032 + Math.sin(globalTime * 3.7) * 0.012;
+    for (const ch of loadedChunks.values()) {
+      for (const mp of ch.animatedProps) {
+        if (mp.userData.ring) mp.userData.ring.rotation.y += dt * 0.8;
+        if (mp.userData.wheel) {
+          mp.userData.wheel.rotation.x += dt * 1.65;
+          if (mp.userData.splash) {
+            const sp = 0.85 + Math.sin(globalTime * 8.5) * 0.22;
+            mp.userData.splash.scale.set(sp, sp, 1);
+          }
+        }
+        if (mp.userData.bannerCloth) {
+          mp.userData.bannerCloth.rotation.y = Math.sin(globalTime * 4.4 + mp.position.x) * 0.34;
+          mp.userData.bannerCloth.rotation.z = Math.cos(globalTime * 3.1 + mp.position.z) * 0.09;
+        }
+      }
+      if (windActive && ch.swayMeshes) {
+        for (let si = 0; si < ch.swayMeshes.length; si++) {
+          ch.swayMeshes[si].rotation.z = windTilt;
+        }
+      }
+    }
+    for (let wi = 0; wi < waterfallVisuals.length; wi++) {
+      const wv = waterfallVisuals[wi];
+      if (!wv.obj.visible || !wv.wf) continue;
+      wv.wf.tex.offset.y += dt * 1.45;
+      const fp = 0.92 + Math.sin(globalTime * 9.5 + wi) * 0.14;
+      wv.wf.botFoam.scale.set(1.25 * fp, 0.65 * fp, 1);
+      if (wv.wf.mist) wv.wf.mist.material.opacity = 0.38 + Math.sin(globalTime * 5.2 + wi) * 0.12;
+    }
 
     // Animate chopping shake on hit trees/rocks
     if (shakingProps.size > 0) {
@@ -4862,14 +5206,17 @@ export function startVerdantia3D(ui) {
       camShake = Math.max(0, camShake - dt * 1.6);
       const camX = px + Math.sin(camYaw) * hDist + sx;
       const camZ = pz + Math.cos(camYaw) * hDist + sz;
+      const targetCamFocusY = heroBaseH + (player.z || 0) * 0.65;
+      if (!Number.isFinite(player._camY)) player._camY = targetCamFocusY;
+      player._camY = lerp(player._camY, targetCamFocusY, Math.min(1, dt * 8.5));
       const camGround = Math.max(
         getTerrainHeight(fromX3(camX), fromZ3(camZ)),
         getTerrainHeight(fromX3((px + camX) * 0.5), fromZ3((pz + camZ) * 0.5)),
         -0.15
       );
-      const camY = Math.max(heroBaseH + vDist + 1.45, camGround + 1.05);
+      const camY = Math.max(player._camY + vDist + 1.45, camGround + 1.15);
       camera.position.set(camX, camY, camZ);
-      camera.lookAt(px, heroBaseH + 1.38, pz);
+      camera.lookAt(px, player._camY + 1.38, pz);
     }
     if (gfx.shadows) {
       sunLight.position.set(px + sunDirX * 38, heroBaseH + sunDirY * 38, pz + sunDirZ * 38);
@@ -5087,10 +5434,13 @@ export function startVerdantia3D(ui) {
     },
     teleport: (wx, wy) => {
       player.x = clamp(wx, 192, WORLD_W - 192); player.y = clamp(wy, 192, WORLD_H - 192);
+      player.z = 0; player.vz = 0; player.gliding = false; player.plunging = false;
       resolveCollisions(player, PLAYER_R, false);
+      player._camY = getSurfaceY(player.x, player.y, !!activeMountVisual);
       lastChunkKey = ''; scheduleChunks(true); updateVisibilityCulling();
       spawnFxPillar(player.x, player.y, 2.2, '#38bdf8', 0.6);
     },
+    jumpPress, jumpRelease,
     devUnlockAllMounts: () => { gs.unlockedMounts = [...MOUNT_ORDER]; gs.activeMount = 'sky_dragon'; syncMountVisual(); saveProgress(true); ui.toast('🐉 Semua 3 Mount terbuka!'); },
     devUnlockAllPets: () => { gs.ownedPets = [...PET_ORDER]; gs.activePet = 'mini_dragon'; syncHeroPetVisual(); syncNetTimer = 99; saveProgress(true); ui.toast(`Semua ${PET_ORDER.length} Companion Pet terbuka!`); },
     devUnlockAllSpells: () => { gs.unlockedSpells = SPELL_ORDER.filter(id => SPELLS[id].bossReq); saveProgress(true); ui.toast('👑 Semua jurus boss terbuka!'); },
