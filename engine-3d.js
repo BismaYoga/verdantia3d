@@ -39,10 +39,10 @@ const LAYOUT_KEY = 'verdantia3d_layout_v1';
 const BUILD_GRID = 48;
 
 const GFX_PRESETS = {
-  ultra: { label: '⚡ Turbo 60', chunkR: 1, chunkR2: 1, shadows: false, shadowSize: 256,  maxDpr: 0.72, folDensity: 0.0,  ambCount: 0,   cullDist: 1050, maxPeers: 8,  far: 128, autoScale: true },
-  low:   { label: 'Hemat',      chunkR: 1, chunkR2: 2, shadows: false, shadowSize: 256,  maxDpr: 0.90, folDensity: 0.20, ambCount: 30,  cullDist: 1380, maxPeers: 10, far: 165, autoScale: true },
-  med:   { label: 'Seimbang',   chunkR: 2, chunkR2: 4, shadows: true,  shadowSize: 512,  maxDpr: 1.00, folDensity: 0.40, ambCount: 55,  cullDist: 1780, maxPeers: 14, far: 210, autoScale: true },
-  high:  { label: 'Tinggi',     chunkR: 2, chunkR2: 5, shadows: true,  shadowSize: 1024, maxDpr: 1.35, folDensity: 0.85, ambCount: 110, cullDist: 2350, maxPeers: 16, far: 270, autoScale: false },
+  ultra: { label: '⚡ Turbo 60', chunkR: 1, chunkR2: 1, shadows: false, shadowSize: 256,  maxDpr: 0.72, folDensity: 0.0,  ambCount: 0,  cullDist: 1050, maxPeers: 8,  far: 128, autoScale: true },
+  low:   { label: 'Hemat',      chunkR: 1, chunkR2: 2, shadows: false, shadowSize: 256,  maxDpr: 0.90, folDensity: 0.20, ambCount: 8,  cullDist: 1380, maxPeers: 10, far: 165, autoScale: true },
+  med:   { label: 'Seimbang',   chunkR: 2, chunkR2: 4, shadows: true,  shadowSize: 512,  maxDpr: 1.00, folDensity: 0.40, ambCount: 14, cullDist: 1780, maxPeers: 14, far: 210, autoScale: true },
+  high:  { label: 'Tinggi',     chunkR: 2, chunkR2: 5, shadows: true,  shadowSize: 1024, maxDpr: 1.35, folDensity: 0.85, ambCount: 24, cullDist: 2350, maxPeers: 16, far: 270, autoScale: false },
 };
 
 const toX3 = (wx) => (wx - WORLD_W / 2) * UNIT_SCALE;
@@ -689,52 +689,52 @@ export function startVerdantia3D(ui) {
   cloudMesh.visible = gfxKey !== 'ultra';
   scene.add(cloudMesh);
 
-  // 1-Draw-Call World-Space Ambient Living Fauna (Butterflies / Fireflies / Sea Creatures wandering freely in 3D!)
-  const FAUNA_COUNT = 18;
-  const faunaGeo = new THREE.OctahedronGeometry(0.17, 0);
-  const faunaMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.92 });
+  // 1-Draw-Call World-Space Ambient Living Fauna (subtle, sparse Butterflies / Fireflies — zero visual clutter!)
+  const FAUNA_COUNT = 5;
+  const faunaGeo = new THREE.OctahedronGeometry(0.13, 0);
+  const faunaMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.72 });
   faunaMesh = new THREE.InstancedMesh(faunaGeo, faunaMat, FAUNA_COUNT);
   faunaMesh.frustumCulled = false;
   const initPx3 = toX3(player.x), initPz3 = toZ3(player.y);
   const faunaSeeds = Array.from({ length: FAUNA_COUNT }, (_, i) => {
     const a = (i / FAUNA_COUNT) * Math.PI * 2 + Math.random() * 0.4;
-    const r = 7 + Math.random() * 16;
+    const r = 10 + Math.random() * 18;
     return {
       wx: initPx3 + Math.cos(a) * r,
       wz: initPz3 + Math.sin(a) * r,
-      yOff: 1.0 + (i % 4) * 0.75 + Math.random() * 0.4,
+      yOff: 1.1 + (i % 3) * 0.75 + Math.random() * 0.4,
       heading: Math.random() * Math.PI * 2,
       turnRate: (Math.random() - 0.5) * 1.4,
       turnTimer: 1 + Math.random() * 2.5,
-      spd: 1.15 + (i % 4) * 0.38,
+      spd: 1.1 + (i % 3) * 0.32,
       ph: Math.random() * Math.PI * 2,
     };
   });
   faunaMesh.visible = gfxKey !== 'ultra';
   scene.add(faunaMesh);
 
-  // 1-Draw-Call True World-Space Ambient Weather Particles (soft glowing orbs/petals/snow/rain — never glued to screen!)
-  const AMB_COUNT = 110;
+  // 1-Draw-Call True World-Space Ambient Weather Particles (delicate, sparse fireflies/petals/snow/rain!)
+  const AMB_COUNT = 24;
   ambGeo = new THREE.BufferGeometry();
   const ambPos = new Float32Array(AMB_COUNT * 3);
   const ambSeed = new Float32Array(AMB_COUNT);
   const ambVelX = new Float32Array(AMB_COUNT);
   const ambVelZ = new Float32Array(AMB_COUNT);
   for (let i = 0; i < AMB_COUNT; i++) {
-    ambPos[i * 3] = initPx3 + (Math.random() - 0.5) * 44;
-    ambPos[i * 3 + 1] = 0.6 + Math.random() * 11.5;
-    ambPos[i * 3 + 2] = initPz3 + (Math.random() - 0.5) * 44;
+    ambPos[i * 3] = initPx3 + (Math.random() - 0.5) * 56;
+    ambPos[i * 3 + 1] = 0.7 + Math.random() * 11.5;
+    ambPos[i * 3 + 2] = initPz3 + (Math.random() - 0.5) * 56;
     ambSeed[i] = Math.random() * Math.PI * 2;
-    ambVelX[i] = (Math.random() - 0.5) * 1.4;
-    ambVelZ[i] = (Math.random() - 0.5) * 1.4;
+    ambVelX[i] = (Math.random() - 0.5) * 1.2;
+    ambVelZ[i] = (Math.random() - 0.5) * 1.2;
   }
   ambGeo.setAttribute('position', new THREE.BufferAttribute(ambPos, 3));
   const ambMat = new THREE.PointsMaterial({
     color: 0xfef08a,
     map: getGlowTex(),
-    size: 0.68,
+    size: 0.40,
     transparent: true,
-    opacity: 0.85,
+    opacity: 0.52,
     alphaTest: 0.02,
     depthWrite: false,
   });
@@ -4421,7 +4421,7 @@ export function startVerdantia3D(ui) {
       const isRain = currentBiome === 'swamp' || currentBiome === 'forest';
       const isFalling = currentBiome === 'sakura' || currentBiome === 'tundra';
       const isRising = currentBiome === 'undersea' || currentBiome === 'volcano' || currentBiome === 'dragon_palace';
-      const halfBox = 22, fullBox = 44;
+      const halfBox = 28, fullBox = 56;
       for (let i = 0; i < activeAmb; i++) {
         const i3 = i * 3;
         if (isRain) {

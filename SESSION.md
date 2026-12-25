@@ -5,8 +5,13 @@
 > **3D Reference Gallery:** `https://bisma1821.tail5d542c.ts.net/game3d/refs/`  
 > **Directory:** `/root/verdantia-3d/` *(100% terpisah dari `/root/openworld-game/` / `/game`)*  
 > **Port:** `127.0.0.1:8094` (`verdantia-3d.service`)  
-> **PWA Cache:** `verdantia3d-pwa-v34`  
+> **PWA Cache:** `verdantia3d-pwa-v35`  
 > **Last Updated:** `2026-12-25` (UTC)
+
+## Pembaruan v35 (`2026-12-25`, `78e8d25e-4b87-4974-b2c0-d1f41c6dbd42`)
+- **HUD Minimalis Tanpa Frame (`index.html`):** menghapus kotak/frame `hud-box` pada bar HP, Stamina, XP, Oksigen, Koin/Kayu/Bijih/Online/FPS (`#hud-tl`) serta nama bioma (`#biome-pill`), mengecilkan & merampingkan proporsi bar + teks dengan *text-shadow* tajam agar pandangan dunia 3D makin lega.
+- **Tombol Skill & Aksi Semi-Transparan (`index.html`):** menurunkan opasitas default tombol kontrol (`0.92 → 0.64`) dengan gradien `rgba(...)` tembus pandang (otomatis jelas saat ditekan `:active`, bisa diatur `25%–100%` di `Atur Tombol`).
+- **Kurangi Partikel Cahaya & Kupu-Kupu Terbang (`engine-3d.js`):** memangkas drastis jumlah kupu-kupu/kunang-kunang (`FAUNA_COUNT: 18 → 5`, lebih kecil & lembut) serta partikel cahaya/cuaca (`ambCount: 30/55/110 → 8/14/24`, `size 0.68 → 0.40`, `opacity 0.85 → 0.52`, tersebar di area `56m`) agar layar bersih & alami tanpa polusi visual. Cache PWA: **`verdantia3d-pwa-v35`**.
 
 ## Pembaruan v33–v34 (`2026-12-25`, `78e8d25e-4b87-4974-b2c0-d1f41c6dbd42`)
 - **Hotfix `v33` (`engine-3d.js`):** menghilangkan error TDZ `Cannot access 'HM_W' before initialization` saat memulai dengan Companion Pet aktif.
