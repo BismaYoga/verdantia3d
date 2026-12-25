@@ -1759,59 +1759,90 @@ export function startVerdantia3D(ui) {
   function renderMinimap() {
     if (!mmCtx || !started) return;
     const w = minimapCanvas.width, h = minimapCanvas.height;
-    const cropTiles = 46; // 46x46 tiles around player
+    const cropTiles = 46; // 46x46 tiles visible across minimap
+    const pxPerTile = w / cropTiles;
     const ptx = player.x / TILE, pty = player.y / TILE;
-    const sx = clamp(ptx - cropTiles / 2, 0, MAP_W - cropTiles);
-    const sy = clamp(pty - cropTiles / 2, 0, MAP_H - cropTiles);
-    mmCtx.clearRect(0, 0, w, h);
-    mmCtx.imageSmoothingEnabled = false;
-    mmCtx.drawImage(worldMapCanvas, sx, sy, cropTiles, cropTiles, 0, 0, w, h);
+    const cx = w / 2, cy = h / 2;
 
-    const toM = (wx, wy) => [((wx / TILE - sx) / cropTiles) * w, ((wy / TILE - sy) / cropTiles) * h];
+    mmCtx.clearRect(0, 0, w, h);
+    mmCtx.fillStyle = '#0e4f7a';
+    mmCtx.fillRect(0, 0, w, h);
+
+    // Rotate minimap smoothly with camera yaw so TOP of minimap = camera forward!
+    mmCtx.save();
+    mmCtx.translate(cx, cy);
+    mmCtx.rotate(camYaw);
+    mmCtx.imageSmoothingEnabled = false;
+    mmCtx.drawImage(worldMapCanvas, -ptx * pxPerTile, -pty * pxPerTile, MAP_W * pxPerTile, MAP_H * pxPerTile);
+
+    const toRel = (wx, wy) => [(wx / TILE - ptx) * pxPerTile, (wy / TILE - pty) * pxPerTile];
+    const maxR = w * 0.78;
+
     // Shrines
     for (const s of world.shrines) {
-      const [mx, my] = toM(s.x, s.y);
-      if (mx >= 0 && mx <= w && my >= 0 && my <= h) { mmCtx.fillStyle = s.color; mmCtx.fillRect(mx - 2.5, my - 2.5, 5, 5); }
+      const [rx, ry] = toRel(s.x, s.y);
+      if (Math.abs(rx) < maxR && Math.abs(ry) < maxR) { mmCtx.fillStyle = s.color; mmCtx.fillRect(rx - 2.5, ry - 2.5, 5, 5); }
     }
     // Altars
     for (const a of world.bossAltars) {
-      const [mx, my] = toM(a.x, a.y);
-      if (mx >= 0 && mx <= w && my >= 0 && my <= h) { mmCtx.fillStyle = a.color; mmCtx.beginPath(); mmCtx.arc(mx, my, 3, 0, Math.PI * 2); mmCtx.fill(); }
+      const [rx, ry] = toRel(a.x, a.y);
+      if (Math.abs(rx) < maxR && Math.abs(ry) < maxR) { mmCtx.fillStyle = a.color; mmCtx.beginPath(); mmCtx.arc(rx, ry, 3, 0, Math.PI * 2); mmCtx.fill(); }
     }
     // Enemies
     mmCtx.fillStyle = '#f87171';
     for (const e of enemies) {
-      const [mx, my] = toM(e.x, e.y);
-      if (mx >= 0 && mx <= w && my >= 0 && my <= h) mmCtx.fillRect(mx - 1.5, my - 1.5, e.spec.isBoss ? 5 : 3, e.spec.isBoss ? 5 : 3);
-    }
-    // All online players on minimap (in-view dot + edge beacon for distant players!)
-    const allPeers = getAllPeersList();
-    for (const p of allPeers) {
-      const [mx, my] = toM(p.x || 0, p.y || 0);
-      if (mx >= 3 && mx <= w - 3 && my >= 3 && my <= h - 3) {
-        mmCtx.fillStyle = '#38bdf8';
-        mmCtx.strokeStyle = '#ffffff';
-        mmCtx.lineWidth = 1.4;
-        mmCtx.beginPath(); mmCtx.arc(mx, my, 3.8, 0, Math.PI * 2); mmCtx.fill(); mmCtx.stroke();
-      } else {
-        const cx = clamp(mx, 4, w - 4), cy = clamp(my, 4, h - 4);
-        mmCtx.fillStyle = 'rgba(56,189,248,0.92)';
-        mmCtx.beginPath(); mmCtx.arc(cx, cy, 2.8, 0, Math.PI * 2); mmCtx.fill();
+      const [rx, ry] = toRel(e.x, e.y);
+      if (Math.abs(rx) < maxR && Math.abs(ry) < maxR) {
+        const sz = e.spec.isBoss ? 5 : 3;
+        mmCtx.fillRect(rx - sz / 2, ry - sz / 2, sz, sz);
       }
     }
     // Compass line
     if (compassTarget) {
-      const [px, py] = toM(player.x, player.y);
-      const [tx, ty] = toM(compassTarget.x, compassTarget.y);
-      mmCtx.strokeStyle = compassTarget.color || '#fde047'; mmCtx.lineWidth = 1.5;
-      mmCtx.beginPath(); mmCtx.moveTo(px, py); mmCtx.lineTo(tx, ty); mmCtx.stroke();
+      const [tx, ty] = toRel(compassTarget.x, compassTarget.y);
+      mmCtx.strokeStyle = compassTarget.color || '#fde047'; mmCtx.lineWidth = 1.6;
+      mmCtx.beginPath(); mmCtx.moveTo(0, 0); mmCtx.lineTo(tx, ty); mmCtx.stroke();
     }
-    // Player arrow
-    const [px, py] = toM(player.x, player.y);
-    mmCtx.save(); mmCtx.translate(px, py); mmCtx.rotate(player.yaw);
+    mmCtx.restore();
+
+    // All online players in screen-aligned rotated space (in-view dot + accurate edge beacon!)
+    const cosY = Math.cos(camYaw), sinY = Math.sin(camYaw);
+    const allPeers = getAllPeersList();
+    for (const p of allPeers) {
+      const dx = (p.x / TILE - ptx) * pxPerTile;
+      const dy = (p.y / TILE - pty) * pxPerTile;
+      const mx = cx + dx * cosY - dy * sinY;
+      const my = cy + dx * sinY + dy * cosY;
+      if (mx >= 4 && mx <= w - 4 && my >= 4 && my <= h - 4) {
+        mmCtx.fillStyle = '#38bdf8'; mmCtx.strokeStyle = '#ffffff'; mmCtx.lineWidth = 1.4;
+        mmCtx.beginPath(); mmCtx.arc(mx, my, 3.8, 0, Math.PI * 2); mmCtx.fill(); mmCtx.stroke();
+      } else {
+        const bx = clamp(mx, 4, w - 4), by = clamp(my, 4, h - 4);
+        mmCtx.fillStyle = 'rgba(56,189,248,0.95)';
+        mmCtx.beginPath(); mmCtx.arc(bx, by, 2.8, 0, Math.PI * 2); mmCtx.fill();
+      }
+    }
+
+    // Subtle camera forward view cone (always points UP)
+    mmCtx.save();
+    mmCtx.translate(cx, cy);
+    mmCtx.fillStyle = 'rgba(254,240,138,0.16)';
+    mmCtx.beginPath(); mmCtx.moveTo(0, 0); mmCtx.arc(0, 0, 22, -Math.PI * 0.72, -Math.PI * 0.28); mmCtx.closePath(); mmCtx.fill();
+    // Player arrow (rotated relative to camera forward!)
+    mmCtx.rotate(camYaw + Math.PI - player.yaw);
     mmCtx.fillStyle = '#fde047'; mmCtx.strokeStyle = '#0f172a'; mmCtx.lineWidth = 1.5;
-    mmCtx.beginPath(); mmCtx.moveTo(0, 5); mmCtx.lineTo(4, -4); mmCtx.lineTo(0, -2); mmCtx.lineTo(-4, -4); mmCtx.closePath();
-    mmCtx.fill(); mmCtx.stroke(); mmCtx.restore();
+    mmCtx.beginPath(); mmCtx.moveTo(0, -6); mmCtx.lineTo(4.5, 4.5); mmCtx.lineTo(0, 2); mmCtx.lineTo(-4.5, 4.5); mmCtx.closePath();
+    mmCtx.fill(); mmCtx.stroke();
+    mmCtx.restore();
+
+    // Rotating North ("N") indicator on minimap perimeter
+    const nx = cx + Math.sin(camYaw) * (w / 2 - 9);
+    const ny = cy - Math.cos(camYaw) * (h / 2 - 9);
+    mmCtx.fillStyle = 'rgba(15,23,42,0.8)';
+    mmCtx.beginPath(); mmCtx.arc(nx, ny, 7, 0, Math.PI * 2); mmCtx.fill();
+    mmCtx.fillStyle = '#f87171';
+    mmCtx.font = 'bold 9px system-ui'; mmCtx.textAlign = 'center'; mmCtx.textBaseline = 'middle';
+    mmCtx.fillText('N', nx, ny + 0.5);
   }
 
   function renderFullMap(canvasEl) {
@@ -1865,10 +1896,21 @@ export function startVerdantia3D(ui) {
       ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(mx, my, 7, 0, Math.PI * 2); ctx.stroke();
     }
-    // Local player dot
+    // Local player directional arrow + camera view cone
     const pmx = (player.x / TILE) * sx, pmy = (player.y / TILE) * sy;
-    ctx.fillStyle = '#fde047'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(pmx, pmy, 4.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.save();
+    ctx.translate(pmx, pmy);
+    ctx.rotate(-camYaw);
+    ctx.fillStyle = 'rgba(254,240,138,0.24)';
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 20, -Math.PI * 0.72, -Math.PI * 0.28); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    ctx.save();
+    ctx.translate(pmx, pmy);
+    ctx.rotate(Math.PI - player.yaw);
+    ctx.fillStyle = '#fde047'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(0, -7); ctx.lineTo(5, 5); ctx.lineTo(0, 2.5); ctx.lineTo(-5, 5); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.restore();
   }
 
   /* =========================================================
@@ -1965,7 +2007,7 @@ export function startVerdantia3D(ui) {
     renderOverlay2D(dt);
 
     minimapTimer += dt;
-    if (minimapTimer >= 0.08) { minimapTimer = 0; renderMinimap(); }
+    if (minimapTimer >= 0.04) { minimapTimer = 0; renderMinimap(); }
     if (started) ui.updateHud(getHudSnapshot());
   }
 

@@ -5,8 +5,13 @@
 > **3D Reference Gallery:** `https://bisma1821.tail5d542c.ts.net/game3d/refs/`  
 > **Directory:** `/root/verdantia-3d/` *(100% terpisah dari `/root/openworld-game/` / `/game`)*  
 > **Port:** `127.0.0.1:8094` (`verdantia-3d.service`)  
-> **PWA Cache:** `verdantia3d-pwa-v11`  
+> **PWA Cache:** `verdantia3d-pwa-v12`  
 > **Last Updated:** `2026-12-25` (UTC)
+
+## Pembaruan v12 (`2026-12-25`, `fd431ff1-efda-406b-b5ac-584cbe4b3688`)
+- **Minimap Berputar Mengikuti Arah Kamera (`engine-3d.js`, `sw.js`):**
+  - Minimap HUD kini berputar mulus (`25 FPS`) mengikuti rotasi kamera (`camYaw`) sehingga arah atas minimap selalu searah dengan pandangan depan kamera, lengkap dengan **indikator Utara (`N`)** yang ikut berputar, *view cone* kamera, panah arah karakter relatif terhadap kamera, serta penanda tepi pemain jauh yang akurat.
+  - Peta Dunia (`M`) juga menampilkan panah arah karakter & kerucut pandangan kamera. Cache PWA: **`verdantia3d-pwa-v12`**.
 
 ## Pembaruan v11 (`2026-12-25`, `fd431ff1-efda-406b-b5ac-584cbe4b3688`)
 - **Sinkronisasi Real-Time & Animasi Penuh Pemain Lain (`server.js`, `engine-3d.js`, `sw.js`):**
