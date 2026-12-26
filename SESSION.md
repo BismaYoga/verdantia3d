@@ -5,8 +5,27 @@
 > **3D Reference Gallery:** `https://bisma1821.tail5d542c.ts.net/game3d/refs/`  
 > **Directory:** `/root/verdantia-3d/` *(100% terpisah dari `/root/openworld-game/` / `/game`)*  
 > **Port:** `127.0.0.1:8094` (`verdantia-3d.service`)  
-> **PWA Cache:** `verdantia3d-pwa-v36`  
-> **Last Updated:** `2026-12-25` (UTC)
+> **PWA Cache:** `verdantia3d-pwa-v37`  
+> **Last Updated:** `2026-12-26` (UTC)
+
+## Pembaruan v37 (`2026-12-26`, `78e8d25e-4b87-4974-b2c0-d1f41c6dbd42`)
+1. **11 Aset Pohon & Flora Raksasa Sculpted Berkualitas Tinggi (`10m–17.8m`) di Seluruh Bioma (`models-3d.js`):**
+   - Membangun toolkit geometri organik baru: `makeSculptedCanopyGeo` (tajuk awan daun berbukit asimetris dengan *baked vertical sunlight-to-shadow vertex AO*), `makeConiferBoughGeo` (lapisan dahan cemara bergerigi menjuntai + opsi salju tebal di atas bough), `makePalmFrondGeo` (pelepah V-fold melengkung alami), `makeMushroomCapGeo` (payung jamur berlekuk bercahaya), `makeFlutedCactusGeo` (batang kaktus saguaro beralur 8 rusuk), & `buildRootButtresses` (akar banir mencengkeram tanah hingga `-0.45m` agar anti-melayang di lereng bukit!), serta mendukung *vertex color multiplication* & skala sub-part di `mergeBakedGeos`/`optimizePropParts`.
+   - Menambahkan **11 tipe flora raksasa baru** yang masing-masing dipahat detail (tetap hanya **1–4 draw call** via instanced merging):
+     - **`great_oak`** (`12.0–15.4m`, tajuk `12m`): 5 akar banir, batang melengkung, 5 dahan besar tinggi, 10 awan daun multi-gradasi, 5 sulur gantung, & jamur kayu di kulit batang.
+     - **`giant_pine` & `giant_snow_pine`** (`13.9–17.8m`): redwood/cemara raksasa 7 tingkat bough bergerigi menjuntai + tunggul ranting bawah (+ lapisan salju tebal & kristal es gantung di Tundra).
+     - **`great_sakura`** (`11.3–14.6m`, tajuk `13m`): pohon sakura seribu tahun dengan 4 dahan bonsai melengkung lebar, 9 awan bunga merah muda–putih, 5 tirai kelopak gantung, & **3 lentera kertas kuil bercahaya** di bawah dahan!
+     - **`giant_palm`** (`11.3–14.4m`): rumpun palem kelapa raja batang kembar melengkung dengan 11+9 pelepah panjang bertingkat & tandan kelapa.
+     - **`giant_bamboo`** (`12.5–16.0m`, 1 draw call!): katedral 7 batang bambu beruas melengkung dengan cincin buku ruas & kanopi daun hijau berlapis.
+     - **`giant_shroom`** (`8.8–11.3m`): jamur rawa bioluminesens raksasa berpayung berlekuk + insang spora bercahaya + 2 jamur pendamping + sulur spora.
+     - **`ancient_volcano_tree`** (`11.1–14.1m`): pohon obsidian purba bercabang petir dengan urat magma menyala di celah kulit & bara api di ujung dahan.
+     - **`giant_cactus`** (`8.3–10.6m`): saguaro gurun 8 rusuk berlengan 4 bertingkat + bunga mahkota menyala.
+     - **`giant_crystal`** (`11.5–14.8m`): menara kristal heksagonal raksasa bercabang cyan–ungu & pecahan kristal melayang.
+     - **`giant_coral`** (`9.9–12.6m`): pohon terumbu karang raksasa bercabang dengan lempeng karang bercahaya & taman anemon toska.
+   - Meng-upgrade seluruh **15 pohon & flora standar** (`oak`, `pine`, `snow_pine`, `palm`, `frangipani`, `sakura_tree`, `willow_tree`, `bamboo_cluster`, `banana_tree`, `cactus`, `charred_tree`, `glow_shroom`, `crystal_spire`, `coral_tree`, `sea_kelp`) agar jauh lebih tinggi (`4.2m–9.6m`), proporsional, & detail.
+2. **Penempatan Alami Anti-Tabrak + Skala Terpadu + Bisa Berjalan di Bawah Tajuk (`game-data.js`, `engine-3d.js`):**
+   - Menambahkan *spatial spacing mask* `tryClaimGiantSpot()` di `game-data.js` sehingga seluruh **765 flora raksasa** tersebar alami di semua bioma + **4 Pohon Penjaga Agung** di taman sudut Inti Desa (`0` tabrakan dengan jalan/jembatan/plaza/air/lava maupun 114 rumah!).
+   - Menyatukan skala `getPropScale()` & `getEffectivePropType()` antara rendering `InstancedMesh` dan kolisi; **radius kolisi `PROP_COLL_R` disesuaikan ketat ke pangkal batang saja** sehingga pemain bebas berlari, melompat, & bertarung di bawah tajuk raksasa; plus menaikkan HP (`6`) & bonus panen (`+5 🪵 Kayu Agung` / `+5 ⛏️ Bijih Kristal` / `+4 🍒 Berry`). Cache PWA: **`verdantia3d-pwa-v37`**.
 
 ## Pembaruan v36 (`2026-12-25`, `78e8d25e-4b87-4974-b2c0-d1f41c6dbd42`)
 1. **Gradasi Terrain Halus, Warna Rumput Natural & Tekstur Painterly `256×256` (`game-data.js`, `models-3d.js`, `engine-3d.js`):**

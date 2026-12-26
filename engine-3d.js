@@ -901,6 +901,31 @@ export function startVerdantia3D(ui) {
   const shakingProps = new Set();
   const respawningProps = new Set();
 
+  // Unified prop type & natural organic scale helper (100% shared between InstancedMesh rendering & trunk-base collision!)
+  const STD_TREE_TYPES = new Set([
+    'oak', 'pine', 'snow_pine', 'palm', 'frangipani', 'sakura_tree', 'willow_tree',
+    'bamboo_cluster', 'banana_tree', 'cactus', 'charred_tree', 'glow_shroom',
+    'crystal_spire', 'coral_tree', 'sea_kelp',
+  ]);
+  const GIANT_FLORA_TYPES = new Set([
+    'great_oak', 'giant_pine', 'giant_snow_pine', 'great_sakura', 'giant_palm',
+    'giant_bamboo', 'giant_shroom', 'ancient_volcano_tree', 'giant_cactus',
+    'giant_crystal', 'giant_coral',
+  ]);
+  function getEffectivePropType(p, tileT) {
+    if (tileT === T_SNOW) {
+      if (p.type === 'pine') return 'snow_pine';
+      if (p.type === 'giant_pine') return 'giant_snow_pine';
+    }
+    return p.type;
+  }
+  function getPropScale(effType, tx, ty) {
+    const h = hash2D(tx, ty, 67);
+    if (GIANT_FLORA_TYPES.has(effType)) return 0.94 + h * 0.34; // 0.94x..1.28x -> towering 10m..17m monuments!
+    if (STD_TREE_TYPES.has(effType)) return 0.90 + h * 0.42;    // 0.90x..1.32x -> lush natural height variety!
+    return 0.88 + h * 0.26;
+  }
+
   function getPropGrowthScale(p) {
     if (p.hp > 0) return 1;
     const rem = p.respawn || 0;
@@ -1172,7 +1197,7 @@ export function startVerdantia3D(ui) {
     for (const p of list) {
       const tx = Math.floor(p.x / TILE), ty = Math.floor(p.y / TILE);
       const tileT = world.getTile(tx, ty);
-      const effType = (p.type === 'pine' && tileT === T_SNOW) ? 'snow_pine' : p.type;
+      const effType = getEffectivePropType(p, tileT);
       if (instDefs[effType]) {
         if (!byType.has(effType)) byType.set(effType, []);
         byType.get(effType).push(p);
@@ -1205,7 +1230,7 @@ export function startVerdantia3D(ui) {
         const px3 = toX3(p.x), pz3 = toZ3(p.y);
         const baseY = getTerrainHeight(p.x, p.y) - 0.05;
         const rotY = hash2D(tx, ty, 31) * Math.PI * 2;
-        const sc = 0.88 + hash2D(tx, ty, 67) * 0.26;
+        const sc = getPropScale(type, tx, ty);
         const effSc = sc * getPropGrowthScale(p);
         propInstanceMap.set(p._idx, { ims, idx: i, parts, px: px3, baseY, pz: pz3, rotY, sc });
         chunkPropIds.push(p._idx);
@@ -1369,10 +1394,14 @@ export function startVerdantia3D(ui) {
   };
 
   // Register solid world props (trees, bushes, rocks, ores, landmarks, gate pillars)
+  // Giant tree radii match their TRUNK BASE only so players can walk freely underneath towering canopies!
   const PROP_COLL_R = {
-    oak: 16, pine: 18, snow_pine: 18, palm: 13, frangipani: 14, sakura_tree: 16,
-    berry: 17, cactus: 12, rock: 20, ore: 20, lavaRock: 21,
-    crystal_spire: 22, coral_tree: 18,
+    oak: 17, pine: 19, snow_pine: 19, palm: 14, frangipani: 15, sakura_tree: 17,
+    great_oak: 28, giant_pine: 27, giant_snow_pine: 27, great_sakura: 27,
+    giant_palm: 22, giant_bamboo: 24, giant_shroom: 24, ancient_volcano_tree: 27,
+    giant_cactus: 20, giant_crystal: 28, giant_coral: 24,
+    berry: 17, cactus: 13, rock: 20, ore: 20, lavaRock: 21,
+    crystal_spire: 23, coral_tree: 19,
     pura_meru: 54, bale_bengong: 38, barong_statue: 20,
     bali_umbrella: 10, bali_lamp: 13, toro_lamp: 13,
     ruin: 20, rune_stone: 20, sea_pillar: 20,
@@ -1409,8 +1438,8 @@ export function startVerdantia3D(ui) {
       continue;
     }
     const tileT = world.getTile(tx, ty);
-    const effType = (p.type === 'pine' && tileT === T_SNOW) ? 'snow_pine' : p.type;
-    const sc = instDefs[effType] ? (0.88 + hash2D(tx, ty, 67) * 0.26) : 1;
+    const effType = getEffectivePropType(p, tileT);
+    const sc = instDefs[effType] ? getPropScale(effType, tx, ty) : 1;
     const baseR = PROP_COLL_R[effType] ?? Math.max(10, p.r * 0.9);
     addStaticCollider({ kind: 'c', x: p.x, y: p.y, r: baseR * sc, prop: p });
   }
@@ -2457,9 +2486,13 @@ export function startVerdantia3D(ui) {
     return best;
   }
 
-  const WOOD_PROPS = new Set(['pine', 'oak', 'palm', 'frangipani', 'sakura_tree', 'banana_tree', 'bamboo_cluster', 'fallen_log', 'tree_stump', 'driftwood', 'charred_tree']);
-  const BERRY_PROPS = new Set(['berry', 'wild_bush', 'frozen_bush', 'pink_bush', 'glow_shroom', 'toxic_bulb']);
-  const ORE_PROPS = new Set(['ore', 'crystal_spire', 'ice_crystal', 'prism_cluster', 'obsidian_spike']);
+  const WOOD_PROPS = new Set([
+    'pine', 'oak', 'palm', 'frangipani', 'sakura_tree', 'willow_tree',
+    'banana_tree', 'bamboo_cluster', 'fallen_log', 'tree_stump', 'driftwood', 'charred_tree',
+    'great_oak', 'giant_pine', 'giant_snow_pine', 'great_sakura', 'giant_palm', 'giant_bamboo', 'ancient_volcano_tree',
+  ]);
+  const BERRY_PROPS = new Set(['berry', 'wild_bush', 'frozen_bush', 'pink_bush', 'glow_shroom', 'toxic_bulb', 'giant_shroom']);
+  const ORE_PROPS = new Set(['ore', 'crystal_spire', 'ice_crystal', 'prism_cluster', 'obsidian_spike', 'giant_crystal']);
 
   function markPropChopped(p, respawnSec = 25, grantLocal = false) {
     if (!p) return;
@@ -2471,18 +2504,23 @@ export function startVerdantia3D(ui) {
     respawningProps.add(p);
     updatePropInstanceMatrix(p, 0);
     if (!grantLocal) return;
+    const isGiant = GIANT_FLORA_TYPES.has(p.type);
     if (WOOD_PROPS.has(p.type)) {
-      gs.wood = (gs.wood || 0) + 2; gs.coins += 4; gs.xp += 6;
-      spawnFloatText(p.x, p.y, '+2 🪵 Kayu', '#fcd34d');
+      const wGain = isGiant ? 5 : 2, cGain = isGiant ? 12 : 4, xGain = isGiant ? 16 : 6;
+      gs.wood = (gs.wood || 0) + wGain; gs.coins += cGain; gs.xp += xGain;
+      spawnFloatText(p.x, p.y, `+${wGain} 🪵 Kayu${isGiant ? ' Agung!' : ''}`, '#fcd34d');
     } else if (BERRY_PROPS.has(p.type)) {
-      gs.berries = (gs.berries || 0) + 2; gs.coins += 3;
-      spawnFloatText(p.x, p.y, '+2 🍒 Berry', '#fda4af');
+      const bGain = isGiant ? 4 : 2, cGain = isGiant ? 10 : 3;
+      gs.berries = (gs.berries || 0) + bGain; gs.coins += cGain;
+      spawnFloatText(p.x, p.y, `+${bGain} 🍒 Berry`, '#fda4af');
     } else if (ORE_PROPS.has(p.type)) {
-      gs.ore = (gs.ore || 0) + 2; gs.coins += 8; gs.xp += 8;
-      spawnFloatText(p.x, p.y, '+2 ⛏️ Bijih', '#93c5fd');
-    } else if (p.type === 'cactus' || p.type === 'agave') {
-      gs.berries = (gs.berries || 0) + 1; gs.coins += 5;
-      spawnFloatText(p.x, p.y, '+1 🍒 +5 🪙', '#4ade80');
+      const oGain = isGiant ? 5 : 2, cGain = isGiant ? 18 : 8, xGain = isGiant ? 20 : 8;
+      gs.ore = (gs.ore || 0) + oGain; gs.coins += cGain; gs.xp += xGain;
+      spawnFloatText(p.x, p.y, `+${oGain} ⛏️ Bijih${isGiant ? ' Kristal!' : ''}`, '#93c5fd');
+    } else if (p.type === 'cactus' || p.type === 'agave' || p.type === 'giant_cactus') {
+      const bGain = isGiant ? 3 : 1, cGain = isGiant ? 12 : 5;
+      gs.berries = (gs.berries || 0) + bGain; gs.coins += cGain;
+      spawnFloatText(p.x, p.y, `+${bGain} 🍒 +${cGain} 🪙`, '#4ade80');
     } else {
       gs.ore = (gs.ore || 0) + 1; gs.coins += 6;
       spawnFloatText(p.x, p.y, '+1 ⛏️ +6 🪙', '#cbd5e1');
@@ -2525,7 +2563,7 @@ export function startVerdantia3D(ui) {
             hitProp = true;
             const col = ORE_PROPS.has(p.type) || p.type === 'lavaRock' ? '#93c5fd'
               : BERRY_PROPS.has(p.type) ? '#fb7185'
-              : (p.type === 'cactus' || p.type === 'agave') ? '#4ade80' : '#d97706';
+              : (p.type === 'cactus' || p.type === 'agave' || p.type === 'giant_cactus') ? '#4ade80' : '#d97706';
             spawnFxBurst(p.x, p.y, col, p.hp <= 0 ? 10 : 5);
             const isMineral = ORE_PROPS.has(p.type) || p.type === 'rock' || p.type === 'lavaRock';
             audio.playSfx(isMineral ? (Math.random() < 0.5 ? 'mine' : 'mine2') : (Math.random() < 0.5 ? 'chop' : 'chop2'), 0.5, 0.1);

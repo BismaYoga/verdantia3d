@@ -332,10 +332,20 @@ function mergeBakedGeos(items, withVertexColors, withUvs) {
     normArr.set(norm, off3);
     if (colArr) {
       const r = p.col ? p.col.r : 1, g = p.col ? p.col.g : 1, b = p.col ? p.col.b : 1;
-      for (let i = 0; i < p.count; i++) {
-        colArr[off3 + i * 3] = r;
-        colArr[off3 + i * 3 + 1] = g;
-        colArr[off3 + i * 3 + 2] = b;
+      const gCol = p.g.attributes.color;
+      if (gCol) {
+        const ga = gCol.array;
+        for (let i = 0; i < p.count; i++) {
+          colArr[off3 + i * 3] = r * ga[i * 3];
+          colArr[off3 + i * 3 + 1] = g * ga[i * 3 + 1];
+          colArr[off3 + i * 3 + 2] = b * ga[i * 3 + 2];
+        }
+      } else {
+        for (let i = 0; i < p.count; i++) {
+          colArr[off3 + i * 3] = r;
+          colArr[off3 + i * 3 + 1] = g;
+          colArr[off3 + i * 3 + 2] = b;
+        }
       }
     }
     if (uvArr) {
@@ -376,13 +386,14 @@ function optimizePropParts(parts) {
     }
     let b = buckets.get(bKey);
     if (!b) { b = { mat: targetMat, isVcol, items: [] }; buckets.set(bKey, b); }
-    b.items.push({ geo: p.geo, x: p.x, y: p.y, z: p.z, rx: p.rx, ry: p.ry, rz: p.rz, col: m.color });
+    b.items.push({ geo: p.geo, x: p.x, y: p.y, z: p.z, rx: p.rx, ry: p.ry, rz: p.rz, sx: p.sx, sy: p.sy, sz: p.sz, col: m.color });
   }
   const out = [];
   for (const b of buckets.values()) {
-    if (b.items.length === 1 && !b.isVcol) {
-      const it = b.items[0];
-      out.push({ geo: it.geo, mat: b.mat, x: it.x, y: it.y, z: it.z, rx: it.rx, ry: it.ry, rz: it.rz });
+    const it0 = b.items[0];
+    const hasScale = it0 && (it0.sx != null || it0.sy != null || it0.sz != null);
+    if (b.items.length === 1 && !b.isVcol && !hasScale) {
+      out.push({ geo: it0.geo, mat: b.mat, x: it0.x, y: it0.y, z: it0.z, rx: it0.rx, ry: it0.ry, rz: it0.rz });
     } else {
       const mergedGeo = mergeBakedGeos(b.items, b.isVcol, !!b.mat.map);
       out.push({ geo: mergedGeo, mat: b.mat, x: 0, y: 0, z: 0 });
@@ -1869,137 +1880,692 @@ export function createLandmarkModel(p) {
 }
 
 /* =========================================================
-   UPGRADED INSTANCED TREES, PLANTS & SUPPORTING FLORA (Sheet 4)
+   SCULPTED INSTANCED TREES, GRAND ANCIENT FLORA & PLANTS (v37)
    ========================================================= */
-function makeCurvedTrunkGeo(key, curvePts, rBottom, rTop) {
-  return getGeo(key, () => {
-    const curve = new THREE.CatmullRomCurve3(curvePts.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
-    const g = new THREE.TubeGeometry(curve, 10, rBottom, 7, false);
-    // Taper radius along Y
-    const pos = g.attributes.position;
-    let maxY = 0.001;
-    for (let i = 0; i < pos.count; i++) if (pos.getY(i) > maxY) maxY = pos.getY(i);
-    for (let i = 0; i < pos.count; i++) {
-      const t = clamp01(pos.getY(i) / maxY);
-      const center = curve.getPoint(t);
-      const scale = 1 - t * (1 - rTop / rBottom);
-      pos.setXYZ(i, center.x + (pos.getX(i) - center.x) * scale, pos.getY(i), center.z + (pos.getZ(i) - center.z) * scale);
-    }
-    g.computeVertexNormals();
-    return g;
-  });
-}
 function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
 
-function makeFlaredTrunkGeo(key, h, rBase, rTop) {
+function makeCurvedTrunkGeo(key, curvePts, rBottom, rTop, segs = 12, radSegs = 8, flare = 1.0) {
   return getGeo(key, () => {
-    const pts = [
-      new THREE.Vector2(rBase * 1.48, 0),
-      new THREE.Vector2(rBase * 1.05, h * 0.16),
-      new THREE.Vector2(rBase * 0.85, h * 0.52),
-      new THREE.Vector2(rTop, h),
-    ];
-    return new THREE.LatheGeometry(pts, 8);
-  });
-}
-
-function makePalmFrondGeo() {
-  return getGeo('in_pfrond_blade', () => {
-    const sh = new THREE.Shape();
-    sh.moveTo(0, 0);
-    sh.quadraticCurveTo(0.32, 0.72, 0.18, 1.55);
-    sh.lineTo(0, 1.98);
-    sh.lineTo(-0.18, 1.55);
-    sh.quadraticCurveTo(-0.32, 0.72, 0, 0);
-    const g = new THREE.ExtrudeGeometry(sh, { depth: 0.03, bevelEnabled: false });
-    g.rotateX(Math.PI * 0.56); // droop outward gracefully
-    // Bend downward along length
+    const curve = new THREE.CatmullRomCurve3(curvePts.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
+    const g = new THREE.TubeGeometry(curve, segs, rBottom, radSegs, false);
     const pos = g.attributes.position;
+    let minY = Infinity, maxY = -Infinity;
     for (let i = 0; i < pos.count; i++) {
-      const z = pos.getZ(i);
-      pos.setY(i, pos.getY(i) - z * z * 0.18);
+      const y = pos.getY(i);
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
+    const spanY = Math.max(0.001, maxY - minY);
+    for (let i = 0; i < pos.count; i++) {
+      const t = clamp01((pos.getY(i) - minY) / spanY);
+      const center = curve.getPoint(t);
+      const dx = pos.getX(i) - center.x, dz = pos.getZ(i) - center.z;
+      let scale = 1 - t * (1 - rTop / rBottom);
+      if (flare > 1.01 && t < 0.28) {
+        const ft = 1 - t / 0.28;
+        const ang = Math.atan2(dz, dx);
+        // Subtle 5-lobe organic root fluting near ground!
+        const flute = 1 + 0.14 * Math.cos(ang * 5) * ft * ft;
+        scale *= (1 + (flare - 1) * ft * ft) * flute;
+      }
+      pos.setXYZ(i, center.x + dx * scale, pos.getY(i), center.z + dz * scale);
     }
     g.computeVertexNormals();
     return g;
   });
+}
+
+function makeFlaredTrunkGeo(key, h, rBase, rTop, sinkY = 0.28) {
+  return getGeo(key, () => {
+    const pts = [
+      new THREE.Vector2(rBase * 1.62, -sinkY),
+      new THREE.Vector2(rBase * 1.46, 0),
+      new THREE.Vector2(rBase * 1.04, h * 0.18),
+      new THREE.Vector2(rBase * 0.86, h * 0.56),
+      new THREE.Vector2(rTop, h),
+    ];
+    return new THREE.LatheGeometry(pts, 9);
+  });
+}
+
+// Sculpted organic painterly foliage cloud with multi-harmonic billowing lobes,
+// flattened natural canopy underside & baked sunlight-to-shadow vertical vertex AO!
+function makeSculptedCanopyGeo(key, rx, ry, rz, seed = 1, aoLow = 0.64, aoHigh = 1.14, detail = 1) {
+  return getGeo(key, () => {
+    const g = new THREE.IcosahedronGeometry(1, detail);
+    const pos = g.attributes.position;
+    const cols = new Float32Array(pos.count * 3);
+    const s1 = seed * 1.37, s2 = seed * 2.91, s3 = seed * 4.73;
+    for (let i = 0; i < pos.count; i++) {
+      const vx = pos.getX(i), vy = pos.getY(i), vz = pos.getZ(i);
+      const billow =
+        1.0 +
+        0.15 * Math.sin(vx * 3.1 + s1) * Math.cos(vz * 2.9 - s2) +
+        0.11 * Math.cos(vy * 3.6 + vx * 2.4 + s2) +
+        0.07 * Math.sin((vx - vz) * 4.8 + s3);
+      // Flatten underside slightly like real wind-shaped tree crowns
+      const yFlat = vy < 0 ? vy * 0.72 : vy;
+      const nx = vx * rx * billow;
+      const ny = yFlat * ry * billow;
+      const nz = vz * rz * billow;
+      pos.setXYZ(i, nx, ny, nz);
+      // Warm sunlit top -> cool shaded inner underside AO!
+      const hNorm = clamp01((vy + 0.85) / 1.85);
+      const shade = aoLow + (aoHigh - aoLow) * Math.pow(hNorm, 0.85);
+      const warmTint = 0.96 + hNorm * 0.08;
+      cols[i * 3] = shade * warmTint;
+      cols[i * 3 + 1] = shade * (0.98 + hNorm * 0.05);
+      cols[i * 3 + 2] = shade * (1.03 - hNorm * 0.06);
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    g.computeVertexNormals();
+    return g;
+  });
+}
+
+// Sculpted jagged drooping conifer bough skirt (replaces smooth cones on pines & snow pines!)
+function makeConiferBoughGeo(key, rBottom, rTop, h, lobes = 7, droop = 0.34, seed = 1, snowMix = 0) {
+  return getGeo(key, () => {
+    const segs = lobes * 3;
+    const rings = 4;
+    const positions = [];
+    const colors = [];
+    const indices = [];
+    const s1 = seed * 2.13;
+
+    // Ring vertices from top (r=0) to drooping outer skirt (r=rings)
+    for (let r = 0; r <= rings; r++) {
+      const vt = r / rings; // 0 = apex, 1 = outer skirt rim
+      const yBase = h * (1 - vt);
+      const radBase = rTop + (rBottom - rTop) * Math.pow(vt, 0.88);
+      for (let s = 0; s <= segs; s++) {
+        const ang = (s / segs) * Math.PI * 2;
+        const lobeWave = Math.cos(ang * lobes + s1); // +1 at bough tips, -1 between boughs
+        const subWave = Math.sin(ang * lobes * 2 - s1 * 1.7) * 0.25;
+        const tipFactor = Math.pow(vt, 1.35);
+        const rad = radBase * (1 + (0.26 * lobeWave + 0.08 * subWave) * tipFactor);
+        const yDrop = -droop * tipFactor * (0.55 + 0.45 * lobeWave);
+        const x = Math.cos(ang) * rad;
+        const z = Math.sin(ang) * rad;
+        const y = yBase + yDrop;
+        positions.push(x, y, z);
+
+        // Vertex AO: sunlit outer top needles vs shaded inner underside; optional frost/snow dusting!
+        const lit = 0.62 + 0.50 * (1 - vt * 0.65) + 0.12 * Math.max(0, lobeWave) * vt;
+        let cr = lit * 0.96, cg = lit * 1.02, cb = lit * 0.95;
+        if (snowMix > 0) {
+          const sn = clamp01(snowMix * (0.45 + 0.55 * (1 - vt * 0.45) + 0.32 * lobeWave));
+          cr = cr * (1 - sn) + 1.28 * sn;
+          cg = cg * (1 - sn) + 1.34 * sn;
+          cb = cb * (1 - sn) + 1.42 * sn;
+        }
+        colors.push(cr, cg, cb);
+      }
+    }
+    const stride = segs + 1;
+    for (let r = 0; r < rings; r++) {
+      for (let s = 0; s < segs; s++) {
+        const a = r * stride + s;
+        const b = a + stride;
+        indices.push(a, b, a + 1, a + 1, b, b + 1);
+      }
+    }
+    // Shaded underside cap connecting skirt rim inward to trunk center (prevents hollow look when looking up!)
+    const underCenterIdx = positions.length / 3;
+    positions.push(0, h * 0.14, 0);
+    colors.push(0.36, 0.40, 0.38);
+    const rimStart = rings * stride;
+    for (let s = 0; s < segs; s++) {
+      indices.push(rimStart + s, underCenterIdx, rimStart + s + 1);
+    }
+
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    g.setIndex(indices);
+    g.computeVertexNormals();
+    return g;
+  });
+}
+
+// Arching V-folded sculpted palm frond blade with sunlit-to-shaded gradient
+function makePalmFrondGeo(key = 'in_pfrond_blade_v2', len = 2.65, width = 0.42, arch = 0.16) {
+  return getGeo(key, () => {
+    const segs = 7;
+    const positions = [];
+    const colors = [];
+    const indices = [];
+    for (let i = 0; i <= segs; i++) {
+      const t = i / segs;
+      const z = t * len;
+      // Gracefully arches upward slightly then sweeps downward
+      const yMid = Math.sin(t * Math.PI * 0.72) * (len * 0.14) - t * t * len * arch;
+      // Tapered leaflet silhouette (broadest around t=0.38, pointed tip)
+      const w = Math.sin(Math.pow(t, 0.72) * Math.PI) * width * (1 - t * 0.18);
+      const droopSide = w * 0.34;
+      const shade = 0.74 + 0.38 * Math.sin(t * Math.PI * 0.85);
+      // Left edge, Center midrib, Right edge
+      positions.push(-w, yMid - droopSide, z);
+      colors.push(shade * 0.90, shade * 0.98, shade * 0.88);
+      positions.push(0, yMid + 0.04, z);
+      colors.push(shade * 1.08, shade * 1.12, shade * 0.92);
+      positions.push(w, yMid - droopSide, z);
+      colors.push(shade * 0.90, shade * 0.98, shade * 0.88);
+    }
+    for (let i = 0; i < segs; i++) {
+      const a = i * 3, b = a + 3;
+      // Left blade half + right blade half
+      indices.push(a, a + 1, b, b, a + 1, b + 1);
+      indices.push(a + 1, a + 2, b + 1, b + 1, a + 2, b + 2);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    g.setIndex(indices);
+    g.computeVertexNormals();
+    return g;
+  });
+}
+
+// Sculpted scalloped bioluminescent mushroom umbrella cap
+function makeMushroomCapGeo(key, radius, height, lobes = 7, seed = 1) {
+  return getGeo(key, () => {
+    const segs = lobes * 3;
+    const rings = 5;
+    const positions = [];
+    const colors = [];
+    const indices = [];
+    for (let r = 0; r <= rings; r++) {
+      const vt = r / rings;
+      const theta = vt * Math.PI * 0.54;
+      const radBase = Math.sin(theta) * radius;
+      const yBase = Math.cos(theta) * height;
+      for (let s = 0; s <= segs; s++) {
+        const ang = (s / segs) * Math.PI * 2;
+        const ruffle = Math.cos(ang * lobes + seed) * 0.14 * Math.pow(vt, 1.8);
+        const rad = radBase * (1 + ruffle);
+        const y = yBase + Math.sin(ang * lobes * 2 + seed) * 0.08 * radius * Math.pow(vt, 2.0);
+        positions.push(Math.cos(ang) * rad, y, Math.sin(ang) * rad);
+        const lit = 0.72 + 0.42 * (1 - vt * 0.55);
+        colors.push(lit, lit * 1.04, lit * 0.94);
+      }
+    }
+    const stride = segs + 1;
+    for (let r = 0; r < rings; r++) {
+      for (let s = 0; s < segs; s++) {
+        const a = r * stride + s, b = a + stride;
+        indices.push(a, b, a + 1, a + 1, b, b + 1);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    g.setIndex(indices);
+    g.computeVertexNormals();
+    return g;
+  });
+}
+
+// Authentic 8-ribbed fluted desert Saguaro cactus column with domed crown
+function makeFlutedCactusGeo(key, radius, height, ribs = 8) {
+  return getGeo(key, () => {
+    const segs = ribs * 2;
+    const rings = 7;
+    const positions = [];
+    const colors = [];
+    const indices = [];
+    for (let r = 0; r <= rings; r++) {
+      const vt = r / rings;
+      let y, rMul;
+      if (vt < 0.85) {
+        y = -0.25 + (vt / 0.85) * (height - radius * 0.7 + 0.25);
+        rMul = 0.92 + 0.10 * Math.sin((vt / 0.85) * Math.PI);
+      } else {
+        const dt = (vt - 0.85) / 0.15;
+        y = height - radius * 0.7 + Math.sin(dt * Math.PI * 0.5) * radius * 0.7;
+        rMul = Math.cos(dt * Math.PI * 0.5) * 0.94;
+      }
+      for (let s = 0; s <= segs; s++) {
+        const ang = (s / segs) * Math.PI * 2;
+        const rib = 1 + 0.14 * Math.cos(ang * ribs) * (1 - Math.max(0, (vt - 0.85) / 0.15));
+        const rad = radius * rMul * rib;
+        positions.push(Math.cos(ang) * rad, y, Math.sin(ang) * rad);
+        const shade = 0.76 + 0.26 * (0.5 + 0.5 * Math.cos(ang * ribs)) * (0.65 + 0.35 * vt);
+        colors.push(shade * 0.94, shade * 1.05, shade * 0.92);
+      }
+    }
+    const stride = segs + 1;
+    for (let r = 0; r < rings; r++) {
+      for (let s = 0; s < segs; s++) {
+        const a = r * stride + s, b = a + stride;
+        indices.push(a, a + 1, b, a + 1, b + 1, b);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    g.setIndex(indices);
+    g.computeVertexNormals();
+    return g;
+  });
+}
+
+// Helper: Generates gnarled ground-gripping buttress root spurs around any majestic tree trunk!
+function buildRootButtresses(prefix, barkMat, count, reach, riseY, rStart, rEnd, angleOff = 0) {
+  const arr = [];
+  for (let i = 0; i < count; i++) {
+    const a = angleOff + (i / count) * Math.PI * 2 + (i % 2 === 0 ? 0.12 : -0.1);
+    const ca = Math.cos(a), sa = Math.sin(a);
+    const rLen = reach * (0.86 + (i % 3) * 0.12);
+    arr.push({
+      geo: makeCurvedTrunkGeo(
+        `${prefix}_rt${i}`,
+        [
+          [ca * rLen, -0.45, sa * rLen],
+          [ca * rLen * 0.62, riseY * 0.28, sa * rLen * 0.62],
+          [ca * rLen * 0.26, riseY * 0.68, sa * rLen * 0.26],
+          [ca * 0.12, riseY, sa * 0.12],
+        ],
+        rEnd, rStart, 6, 6, 1.0
+      ),
+      mat: barkMat,
+      y: 0,
+    });
+  }
+  return arr;
 }
 
 export function getInstancedPropDefs() {
   const barkMat = stdMat('#6b3a1e', { map: getBarkTex('#6b3a1e', '#3e1f0e'), texKey: 'bk_oak', rough: 0.88 });
+  const deepBarkMat = stdMat('#4f2a15', { map: getBarkTex('#4f2a15', '#2a1409'), texKey: 'bk_deep', rough: 0.9 });
   const palmBark = stdMat('#925326', { map: getBarkTex('#925326', '#5c2d12'), texKey: 'bk_plm', rough: 0.86 });
   const sakuraBark = stdMat('#522222', { map: getBarkTex('#522222', '#2d1111'), texKey: 'bk_sak', rough: 0.88 });
-  const frondGeo = makePalmFrondGeo();
+  const obsidianBark = stdMat('#1c1917', { map: getBarkTex('#292524', '#0c0a09'), texKey: 'bk_volc', rough: 0.92 });
+  const frondGeo = makePalmFrondGeo('in_pfrond_std', 2.45, 0.40, 0.18);
+  const grandFrondGeo = makePalmFrondGeo('in_pfrond_grand', 3.75, 0.56, 0.15);
+  const grandFrondUpGeo = makePalmFrondGeo('in_pfrond_grand_up', 2.95, 0.48, 0.05);
+  const bananaFrondGeo = makePalmFrondGeo('in_bfrond_v2', 2.05, 0.54, 0.22);
   const palmLeafMat = stdMat('#1ea84a', { rough: 0.68, side: THREE.DoubleSide });
   const palmLeafDark = stdMat('#15803d', { rough: 0.72, side: THREE.DoubleSide });
+  const palmLeafSun = stdMat('#4ade80', { rough: 0.64, side: THREE.DoubleSide });
   const cocoMat = stdMat('#6b3a1e', { rough: 0.82 });
 
-  // 6 radially-arranged arching palm fronds
+  // === UPGRADED PALM (6.2m graceful curved coastal coconut tree) ===
   const palmParts = [
-    { geo: makeCurvedTrunkGeo('in_pm_tr', [[0, 0, 0], [-0.12, 1.2, 0.06], [-0.42, 2.45, 0.12], [-0.52, 3.45, 0.1]], 0.25, 0.12), mat: palmBark, y: 0 },
-    { geo: getGeo('in_coco', () => new THREE.SphereGeometry(0.16, 7, 6)), mat: cocoMat, x: -0.44, y: 3.3, z: 0.25 },
-    { geo: getGeo('in_coco', () => new THREE.SphereGeometry(0.16, 7, 6)), mat: cocoMat, x: -0.62, y: 3.28, z: 0.02 },
+    { geo: makeCurvedTrunkGeo('in_pm_tr_v2', [[0, -0.35, 0], [-0.12, 1.5, 0.08], [-0.46, 3.35, 0.18], [-0.72, 5.15, 0.14]], 0.30, 0.14, 12, 8, 1.42), mat: palmBark, y: 0 },
+    { geo: getGeo('in_coco_v2', () => new THREE.SphereGeometry(0.19, 7, 6)), mat: cocoMat, x: -0.60, y: 4.92, z: 0.32 },
+    { geo: getGeo('in_coco_v2', () => new THREE.SphereGeometry(0.19, 7, 6)), mat: cocoMat, x: -0.84, y: 4.90, z: 0.04 },
+    { geo: getGeo('in_coco_v2', () => new THREE.SphereGeometry(0.19, 7, 6)), mat: cocoMat, x: -0.62, y: 4.86, z: -0.06 },
   ];
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2;
-    palmParts.push({
-      geo: frondGeo,
-      mat: i % 2 === 0 ? palmLeafMat : palmLeafDark,
-      x: -0.52, y: 3.45, z: 0.1,
-      ry: a,
-    });
+    palmParts.push({ geo: frondGeo, mat: i % 2 === 0 ? palmLeafMat : palmLeafDark, x: -0.72, y: 5.15, z: 0.14, ry: a, rx: 0.06 });
+  }
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2 + 0.52;
+    palmParts.push({ geo: frondGeo, mat: palmLeafSun, x: -0.72, y: 5.26, z: 0.14, ry: a, rx: -0.34, sx: 0.78, sy: 0.78, sz: 0.78 });
   }
 
+  // === NEW COLOSSAL ROYAL TWIN PALM GROVE (`giant_palm`, ~11.2m tall!) ===
+  const giantPalmParts = [
+    // Root mound + twin sweeping S-curved trunks
+    { geo: makeSculptedCanopyGeo('in_gplm_mnd', 1.25, 0.45, 1.15, 11, 0.75, 1.05), mat: stdMat('#a89060', { rough: 0.92 }), y: 0.08 },
+    { geo: makeCurvedTrunkGeo('in_gplm_tr1', [[0, -0.5, 0], [0.22, 2.5, 0.14], [-0.45, 5.8, 0.28], [-1.18, 8.8, 0.22], [-1.52, 10.1, 0.16]], 0.48, 0.19, 15, 9, 1.52), mat: palmBark, y: 0 },
+    { geo: makeCurvedTrunkGeo('in_gplm_tr2', [[0.35, -0.45, -0.25], [0.95, 2.0, -0.42], [1.62, 4.6, -0.58], [2.15, 6.8, -0.65]], 0.36, 0.16, 12, 8, 1.45), mat: palmBark, y: 0 },
+    // Coconuts under primary & secondary crowns
+    { geo: getGeo('in_coco_v2', () => new THREE.SphereGeometry(0.19, 7, 6)), mat: cocoMat, x: -1.34, y: 9.76, z: 0.38, sx: 1.25, sy: 1.25, sz: 1.25 },
+    { geo: getGeo('in_coco_v2', () => new THREE.SphereGeometry(0.19, 7, 6)), mat: cocoMat, x: -1.68, y: 9.74, z: 0.04, sx: 1.25, sy: 1.25, sz: 1.25 },
+    { geo: getGeo('in_coco_v2', () => new THREE.SphereGeometry(0.19, 7, 6)), mat: cocoMat, x: -1.48, y: 9.70, z: -0.10, sx: 1.25, sy: 1.25, sz: 1.25 },
+    { geo: getGeo('in_coco_v2', () => new THREE.SphereGeometry(0.19, 7, 6)), mat: cocoMat, x: 2.04, y: 6.52, z: -0.45, sx: 1.15, sy: 1.15, sz: 1.15 },
+    { geo: getGeo('in_coco_v2', () => new THREE.SphereGeometry(0.19, 7, 6)), mat: cocoMat, x: 2.28, y: 6.50, z: -0.78, sx: 1.15, sy: 1.15, sz: 1.15 },
+  ];
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2;
+    giantPalmParts.push({ geo: grandFrondGeo, mat: i % 2 === 0 ? palmLeafMat : palmLeafDark, x: -1.52, y: 10.05, z: 0.16, ry: a, rx: 0.08 });
+  }
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + 0.4;
+    giantPalmParts.push({ geo: grandFrondUpGeo, mat: palmLeafSun, x: -1.52, y: 10.22, z: 0.16, ry: a, rx: -0.32 });
+  }
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + 0.3;
+    giantPalmParts.push({ geo: frondGeo, mat: i % 2 === 0 ? palmLeafMat : palmLeafDark, x: 2.15, y: 6.80, z: -0.65, ry: a, rx: 0.06, sx: 1.15, sy: 1.15, sz: 1.15 });
+  }
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2 + 0.8;
+    giantPalmParts.push({ geo: frondGeo, mat: palmLeafSun, x: 2.15, y: 6.92, z: -0.65, ry: a, rx: -0.34, sx: 0.88, sy: 0.88, sz: 0.88 });
+  }
+
+  // === NEW COLOSSAL ANCIENT OAK (`great_oak`, ~11.8m tall, ~9.5m canopy!) ===
+  const greatOakParts = [
+    ...buildRootButtresses('in_go', deepBarkMat, 5, 1.95, 1.85, 0.36, 0.14, 0.25),
+    { geo: makeCurvedTrunkGeo('in_go_tr', [[0, -0.5, 0], [0.16, 1.8, 0.08], [-0.14, 4.1, -0.1], [0.08, 6.2, 0.05]], 0.84, 0.42, 14, 9, 1.55), mat: deepBarkMat, y: 0 },
+    // 4 sweeping gnarled primary limbs emerging above player head height (y=4.4..6.2m -> walk freely underneath!)
+    { geo: makeCurvedTrunkGeo('in_go_b1', [[-0.08, 4.6, -0.05], [1.45, 5.8, 0.65], [2.95, 6.85, 1.15]], 0.34, 0.14, 8, 7, 1.0), mat: deepBarkMat, y: 0 },
+    { geo: makeCurvedTrunkGeo('in_go_b2', [[-0.1, 4.8, -0.08], [-1.55, 6.0, 0.72], [-3.05, 6.95, 1.22]], 0.32, 0.14, 8, 7, 1.0), mat: deepBarkMat, y: 0 },
+    { geo: makeCurvedTrunkGeo('in_go_b3', [[0.04, 5.1, 0.04], [0.75, 6.4, -1.55], [1.35, 7.35, -2.95]], 0.30, 0.13, 8, 7, 1.0), mat: deepBarkMat, y: 0 },
+    { geo: makeCurvedTrunkGeo('in_go_b4', [[-0.04, 5.2, -0.02], [-1.15, 6.5, -1.42], [-2.25, 7.55, -2.55]], 0.28, 0.12, 8, 7, 1.0), mat: deepBarkMat, y: 0 },
+    { geo: makeCurvedTrunkGeo('in_go_b5', [[0.06, 5.9, 0.05], [0.18, 7.6, 0.28], [0.12, 9.1, 0.15]], 0.26, 0.12, 7, 6, 1.0), mat: deepBarkMat, y: 0 },
+    // 11 layered multi-tone sculpted painterly foliage clouds!
+    { geo: makeSculptedCanopyGeo('in_go_c1', 2.85, 1.85, 2.65, 1), mat: stdMat('#15803d', { rough: 0.78 }), x: 2.95, y: 7.45, z: 1.15 },
+    { geo: makeSculptedCanopyGeo('in_go_c2', 2.75, 1.82, 2.55, 2), mat: stdMat('#166534', { rough: 0.80 }), x: -3.05, y: 7.55, z: 1.25 },
+    { geo: makeSculptedCanopyGeo('in_go_c3', 2.65, 1.78, 2.55, 3), mat: stdMat('#15803d', { rough: 0.78 }), x: 1.45, y: 7.95, z: -2.90 },
+    { geo: makeSculptedCanopyGeo('in_go_c4', 2.55, 1.75, 2.45, 4), mat: stdMat('#14532d', { rough: 0.80 }), x: -2.35, y: 8.15, z: -2.55 },
+    { geo: makeSculptedCanopyGeo('in_go_c5', 3.05, 2.05, 2.95, 5), mat: stdMat('#1e9c46', { rough: 0.76 }), x: 0.15, y: 8.85, z: 0.25 },
+    { geo: makeSculptedCanopyGeo('in_go_c6', 2.35, 1.65, 2.25, 6), mat: stdMat('#22c55e', { rough: 0.74 }), x: 2.05, y: 8.95, z: -0.75 },
+    { geo: makeSculptedCanopyGeo('in_go_c7', 2.25, 1.62, 2.15, 7), mat: stdMat('#22c55e', { rough: 0.74 }), x: -1.95, y: 9.15, z: 0.55 },
+    { geo: makeSculptedCanopyGeo('in_go_c8', 2.15, 1.55, 2.05, 8), mat: stdMat('#4ade80', { rough: 0.72 }), x: 0.25, y: 10.35, z: -0.35 },
+    { geo: makeSculptedCanopyGeo('in_go_c9', 1.65, 1.25, 1.65, 9), mat: stdMat('#86efac', { rough: 0.70 }), x: -0.65, y: 10.75, z: 0.65 },
+    { geo: makeSculptedCanopyGeo('in_go_c10', 1.75, 1.25, 1.75, 10), mat: stdMat('#1e9c46', { rough: 0.76 }), x: 0.35, y: 7.35, z: 2.95 },
+    // Hanging forest vines descending gracefully from the high boughs!
+    { geo: getGeo('in_go_vn1', () => new THREE.CylinderGeometry(0.055, 0.015, 2.85, 5)), mat: stdMat('#22c55e', { rough: 0.75 }), x: 3.65, y: 5.15, z: 1.65 },
+    { geo: getGeo('in_go_vn2', () => new THREE.CylinderGeometry(0.05, 0.015, 2.45, 5)), mat: stdMat('#4ade80', { rough: 0.75 }), x: -3.55, y: 5.45, z: 1.55 },
+    { geo: getGeo('in_go_vn1', () => new THREE.CylinderGeometry(0.055, 0.015, 2.85, 5)), mat: stdMat('#16a34a', { rough: 0.75 }), x: 1.95, y: 5.65, z: -3.45 },
+    { geo: getGeo('in_go_vn2', () => new THREE.CylinderGeometry(0.05, 0.015, 2.45, 5)), mat: stdMat('#22c55e', { rough: 0.75 }), x: -2.65, y: 5.85, z: -2.95 },
+    { geo: getGeo('in_go_vn2', () => new THREE.CylinderGeometry(0.05, 0.015, 2.45, 5)), mat: stdMat('#4ade80', { rough: 0.75 }), x: 0.55, y: 5.35, z: 3.35 },
+    // Mossy bracket fungi shelves growing on the ancient bark
+    { geo: getGeo('in_go_sh', () => new THREE.CylinderGeometry(0.32, 0.16, 0.1, 7)), mat: stdMat('#d97706', { rough: 0.8 }), x: 0.56, y: 1.65, z: 0.42 },
+    { geo: getGeo('in_go_sh', () => new THREE.CylinderGeometry(0.32, 0.16, 0.1, 7)), mat: stdMat('#b45309', { rough: 0.8 }), x: -0.48, y: 2.35, z: -0.38, sx: 0.82, sy: 0.82, sz: 0.82 },
+  ];
+
+  // === NEW COLOSSAL REDWOOD / SEQUOIA PINE (`giant_pine` & `giant_snow_pine`, ~13.8m tall!) ===
+  const buildGiantPine = (isSnow) => {
+    const pre = isSnow ? 'in_gsp' : 'in_gp';
+    const tierCols = isSnow
+      ? ['#163b47', '#1e4e5f', '#286475', '#3b7a8c', '#5b9fb0', '#bae6fd', '#f0f9ff']
+      : ['#0f3d21', '#14532d', '#166534', '#15803d', '#1e9c46', '#22c55e', '#4ade80'];
+    const snowVals = isSnow ? [0.18, 0.28, 0.42, 0.58, 0.74, 0.88, 0.96] : [0, 0, 0, 0, 0, 0, 0];
+    const parts = [
+      ...buildRootButtresses(pre, deepBarkMat, 4, 1.82, 1.75, 0.34, 0.14, 0.4),
+      { geo: makeCurvedTrunkGeo(`${pre}_tr`, [[0, -0.5, 0], [0.06, 3.8, -0.04], [-0.04, 8.0, 0.05], [0, 12.1, 0]], 0.78, 0.16, 14, 9, 1.48), mat: deepBarkMat, y: 0 },
+      // Weathered lower deadwood stubs below main foliage skirt
+      { geo: makeCurvedTrunkGeo(`${pre}_st1`, [[0.2, 2.4, 0.1], [0.85, 2.25, 0.45], [1.28, 2.08, 0.62]], 0.13, 0.04, 5, 5, 1.0), mat: deepBarkMat, y: 0 },
+      { geo: makeCurvedTrunkGeo(`${pre}_st2`, [[-0.2, 3.1, -0.1], [-0.88, 2.95, -0.35], [-1.32, 2.82, -0.48]], 0.12, 0.04, 5, 5, 1.0), mat: deepBarkMat, y: 0 },
+    ];
+    const tiers = [
+      { y: 3.1,  rB: 3.65, rT: 0.95, h: 2.55, lobes: 9, droop: 0.58 },
+      { y: 4.85, rB: 3.22, rT: 0.82, h: 2.35, lobes: 8, droop: 0.52 },
+      { y: 6.50, rB: 2.74, rT: 0.70, h: 2.15, lobes: 8, droop: 0.46 },
+      { y: 8.05, rB: 2.24, rT: 0.58, h: 1.98, lobes: 7, droop: 0.40 },
+      { y: 9.52, rB: 1.74, rT: 0.44, h: 1.82, lobes: 7, droop: 0.32 },
+      { y: 10.9, rB: 1.22, rT: 0.28, h: 1.68, lobes: 6, droop: 0.24 },
+      { y: 12.15, rB: 0.72, rT: 0.04, h: 1.75, lobes: 6, droop: 0.15 },
+    ];
+    for (let i = 0; i < tiers.length; i++) {
+      const t = tiers[i];
+      parts.push({
+        geo: makeConiferBoughGeo(`${pre}_t${i}`, t.rB, t.rT, t.h, t.lobes, t.droop, i * 1.9 + 1.1, snowVals[i]),
+        mat: stdMat(tierCols[i], { rough: isSnow ? 0.68 : 0.80 }),
+        y: t.y,
+        ry: i * 0.68,
+      });
+    }
+    if (isSnow) {
+      // Sparkling pale-cyan icicle crystals hanging from lowest boughs
+      const iceM = stdMat('#bae6fd', { emissive: '#38bdf8', emInt: 0.45, rough: 0.12 });
+      const icGeo = getGeo('in_gsp_ic', () => new THREE.ConeGeometry(0.10, 0.72, 5));
+      for (const [ix, iz] of [[2.6, 0.8], [-2.5, 1.1], [0.9, -2.7], [-1.6, -2.2]]) {
+        parts.push({ geo: icGeo, mat: iceM, x: ix, y: 2.75, z: iz, rx: Math.PI });
+      }
+    }
+    return parts;
+  };
+
+  // === NEW COLOSSAL SACRED SAKURA TREE (`great_sakura`, ~11.2m tall!) ===
+  const greatSakuraParts = [
+    ...buildRootButtresses('in_gsak', sakuraBark, 5, 1.95, 1.65, 0.34, 0.13, 0.15),
+    { geo: makeCurvedTrunkGeo('in_gsak_tr', [[0, -0.5, 0], [-0.36, 1.85, 0.14], [0.22, 3.95, -0.12], [0.58, 5.75, 0.12]], 0.78, 0.38, 14, 9, 1.54), mat: sakuraBark, y: 0 },
+    // 4 wide sweeping bonsai limbs forming a dramatic pink cathedral arch
+    { geo: makeCurvedTrunkGeo('in_gsak_b1', [[0.28, 4.35, -0.05], [1.95, 5.45, 0.85], [3.65, 6.25, 1.45]], 0.32, 0.13, 8, 7, 1.0), mat: sakuraBark, y: 0 },
+    { geo: makeCurvedTrunkGeo('in_gsak_b2', [[0.18, 4.65, -0.10], [-1.65, 5.75, 0.95], [-3.45, 6.55, 1.55]], 0.30, 0.12, 8, 7, 1.0), mat: sakuraBark, y: 0 },
+    { geo: makeCurvedTrunkGeo('in_gsak_b3', [[0.42, 4.95, 0.04], [1.35, 6.25, -1.75], [2.25, 7.15, -3.15]], 0.28, 0.12, 8, 7, 1.0), mat: sakuraBark, y: 0 },
+    { geo: makeCurvedTrunkGeo('in_gsak_b4', [[0.32, 5.15, 0.02], [-1.25, 6.45, -1.65], [-2.55, 7.35, -2.75]], 0.26, 0.11, 8, 7, 1.0), mat: sakuraBark, y: 0 },
+    // 11 billowy multi-tone sakura blossom clouds
+    { geo: makeSculptedCanopyGeo('in_gsak_c1', 2.95, 1.65, 2.75, 21, 0.76, 1.12), mat: stdMat('#f472b6', { rough: 0.70 }), x: 3.65, y: 6.75, z: 1.45 },
+    { geo: makeSculptedCanopyGeo('in_gsak_c2', 2.85, 1.60, 2.65, 22, 0.76, 1.12), mat: stdMat('#f9a8d4', { rough: 0.70 }), x: -3.35, y: 7.05, z: 1.55 },
+    { geo: makeSculptedCanopyGeo('in_gsak_c3', 2.65, 1.55, 2.55, 23, 0.76, 1.12), mat: stdMat('#f9a8d4', { rough: 0.70 }), x: 2.25, y: 7.65, z: -3.05 },
+    { geo: makeSculptedCanopyGeo('in_gsak_c4', 2.55, 1.55, 2.45, 24, 0.76, 1.12), mat: stdMat('#f472b6', { rough: 0.72 }), x: -2.45, y: 7.85, z: -2.65 },
+    { geo: makeSculptedCanopyGeo('in_gsak_c5', 3.25, 1.85, 3.05, 25, 0.78, 1.14), mat: stdMat('#fbcfe8', { rough: 0.68 }), x: 0.45, y: 8.45, z: 0.25 },
+    { geo: makeSculptedCanopyGeo('in_gsak_c6', 2.45, 1.45, 2.35, 26, 0.78, 1.14), mat: stdMat('#fce7f3', { rough: 0.66 }), x: 2.25, y: 8.65, z: -0.65 },
+    { geo: makeSculptedCanopyGeo('in_gsak_c7', 2.35, 1.45, 2.25, 27, 0.78, 1.14), mat: stdMat('#fbcfe8', { rough: 0.68 }), x: -1.85, y: 8.85, z: 0.55 },
+    { geo: makeSculptedCanopyGeo('in_gsak_c8', 2.25, 1.40, 2.15, 28, 0.80, 1.15), mat: stdMat('#fff1f2', { rough: 0.64 }), x: 0.35, y: 9.85, z: -0.25 },
+    { geo: makeSculptedCanopyGeo('in_gsak_c9', 1.85, 1.15, 1.75, 29, 0.78, 1.12), mat: stdMat('#f9a8d4', { rough: 0.70 }), x: 0.55, y: 6.85, z: 3.15 },
+    // Cascading pink blossom garlands hanging beneath the spreading boughs
+    { geo: getGeo('in_gsak_g1', () => new THREE.CylinderGeometry(0.11, 0.02, 2.55, 6)), mat: stdMat('#f9a8d4', { rough: 0.72 }), x: 4.25, y: 4.85, z: 1.85 },
+    { geo: getGeo('in_gsak_g2', () => new THREE.CylinderGeometry(0.10, 0.02, 2.25, 6)), mat: stdMat('#fbcfe8', { rough: 0.70 }), x: -3.85, y: 5.25, z: 1.95 },
+    { geo: getGeo('in_gsak_g1', () => new THREE.CylinderGeometry(0.11, 0.02, 2.55, 6)), mat: stdMat('#f472b6', { rough: 0.72 }), x: 2.75, y: 5.55, z: -3.55 },
+    { geo: getGeo('in_gsak_g2', () => new THREE.CylinderGeometry(0.10, 0.02, 2.25, 6)), mat: stdMat('#fbcfe8', { rough: 0.70 }), x: -2.85, y: 5.65, z: -3.15 },
+    { geo: getGeo('in_gsak_g2', () => new THREE.CylinderGeometry(0.10, 0.02, 2.25, 6)), mat: stdMat('#f9a8d4', { rough: 0.72 }), x: 0.65, y: 5.05, z: 3.55 },
+    // 3 warm glowing shrine paper lanterns hanging gracefully under the sakura limbs!
+    { geo: getGeo('in_gsak_lt', () => new THREE.CapsuleGeometry(0.18, 0.24, 5, 8)), mat: stdMat('#fef08a', { emissive: '#f59e0b', emInt: 1.35 }), x: 2.45, y: 5.18, z: 1.02 },
+    { geo: getGeo('in_gsak_lt', () => new THREE.CapsuleGeometry(0.18, 0.24, 5, 8)), mat: stdMat('#fef08a', { emissive: '#f59e0b', emInt: 1.35 }), x: -2.18, y: 5.45, z: 1.12 },
+    { geo: getGeo('in_gsak_lt', () => new THREE.CapsuleGeometry(0.18, 0.24, 5, 8)), mat: stdMat('#fef08a', { emissive: '#f59e0b', emInt: 1.35 }), x: 1.55, y: 5.88, z: -2.08 },
+  ];
+
+  // === NEW COLOSSAL BAMBOO CATHEDRAL (`giant_bamboo`, ~12.0m tall!) ===
+  const giantBambooParts = [];
+  const gbCulms = [
+    { x0: 0.0,  z0: 0.0,  leanX: 0.28,  leanZ: 0.14,  h: 11.8, r: 0.18, col: '#65a30d' },
+    { x0: 0.62, z0: 0.34, leanX: 0.92,  leanZ: 0.55,  h: 10.6, r: 0.16, col: '#84cc16' },
+    { x0: -0.58,z0: 0.42, leanX: -0.88, leanZ: 0.65,  h: 10.2, r: 0.15, col: '#4d7c0f' },
+    { x0: 0.42, z0: -0.62,leanX: 0.78,  leanZ: -0.96, h: 9.6,  r: 0.15, col: '#65a30d' },
+    { x0: -0.52,z0: -0.54,leanX: -0.82, leanZ: -0.86, h: 8.9,  r: 0.14, col: '#84cc16' },
+    { x0: 0.12, z0: 0.78, leanX: 0.26,  leanZ: 1.18,  h: 8.1,  r: 0.13, col: '#4d7c0f' },
+    { x0: -0.82,z0: -0.05,leanX: -1.18, leanZ: -0.14, h: 7.4,  r: 0.12, col: '#65a30d' },
+  ];
+  const nodeRingGeo = getGeo('in_gb_nd', () => new THREE.TorusGeometry(0.18, 0.032, 4, 7));
+  const nodeMat = stdMat('#365314', { rough: 0.7 });
+  for (let i = 0; i < gbCulms.length; i++) {
+    const c = gbCulms[i];
+    giantBambooParts.push({
+      geo: makeCurvedTrunkGeo(`in_gb_c${i}`, [
+        [c.x0, -0.35, c.z0],
+        [c.x0 + c.leanX * 0.25, c.h * 0.35, c.z0 + c.leanZ * 0.25],
+        [c.x0 + c.leanX * 0.68, c.h * 0.72, c.z0 + c.leanZ * 0.68],
+        [c.x0 + c.leanX, c.h, c.z0 + c.leanZ],
+      ], c.r, c.r * 0.56, 10, 7, 1.0),
+      mat: stdMat(c.col, { rough: 0.52 }),
+      y: 0,
+    });
+    // Bamboo node rings along lower/mid stalk
+    for (let k = 1; k <= 4; k++) {
+      const ft = k * 0.20;
+      const nx = c.x0 + c.leanX * ft * ft;
+      const nz = c.z0 + c.leanZ * ft * ft;
+      const scR = (c.r / 0.18) * (1 - ft * 0.35);
+      giantBambooParts.push({ geo: nodeRingGeo, mat: nodeMat, x: nx, y: c.h * ft, z: nz, rx: Math.PI / 2, sx: scR, sy: scR, sz: scR });
+    }
+    // Layered feathery emerald bamboo leaf sprays crowning upper third!
+    giantBambooParts.push({
+      geo: makeSculptedCanopyGeo(`in_gb_lf${i}`, 1.48, 0.78, 1.38, 40 + i, 0.70, 1.14),
+      mat: stdMat(i % 2 === 0 ? '#22c55e' : '#4ade80', { rough: 0.68 }),
+      x: c.x0 + c.leanX * 0.94, y: c.h * 0.96, z: c.z0 + c.leanZ * 0.94,
+    });
+  }
+  giantBambooParts.push({
+    geo: makeSculptedCanopyGeo('in_gb_lftop', 2.15, 1.05, 2.05, 49, 0.74, 1.16),
+    mat: stdMat('#86efac', { rough: 0.66 }),
+    x: 0.18, y: 11.45, z: 0.12,
+  });
+
+  // === NEW COLOSSAL BIOLUMINESCENT SWAMP MUSHROOM (`giant_shroom`, ~9.6m tall!) ===
+  const shroomCapMat = stdMat('#84cc16', { emissive: '#5a9410', emInt: 0.72, rough: 0.36 });
+  const shroomSpotMat = stdMat('#ecfccb', { emissive: '#bef264', emInt: 1.40 });
+  const giantShroomParts = [
+    ...buildRootButtresses('in_gsh', stdMat('#3f6212', { rough: 0.8 }), 4, 1.65, 1.35, 0.30, 0.12, 0.3),
+    { geo: makeCurvedTrunkGeo('in_gsh_st1', [[0, -0.45, 0], [-0.25, 2.1, 0.16], [0.22, 4.6, -0.14], [0.42, 6.95, 0.08]], 0.68, 0.42, 11, 8, 1.46), mat: stdMat('#4d7c0f', { rough: 0.74 }), y: 0 },
+    { geo: makeMushroomCapGeo('in_gsh_cp1', 3.15, 2.15, 8, 5), mat: shroomCapMat, x: 0.42, y: 6.55, z: 0.08 },
+    // Underside glowing spore gill ring
+    { geo: getGeo('in_gsh_gl1', () => new THREE.CylinderGeometry(2.65, 0.55, 0.42, 12)), mat: shroomSpotMat, x: 0.42, y: 6.42, z: 0.08 },
+    // Bioluminescent cap spots
+    { geo: getGeo('in_gsh_sp', () => new THREE.SphereGeometry(0.32, 6, 5)), mat: shroomSpotMat, x: 1.65, y: 7.75, z: 1.15 },
+    { geo: getGeo('in_gsh_sp', () => new THREE.SphereGeometry(0.32, 6, 5)), mat: shroomSpotMat, x: -1.15, y: 7.85, z: 0.95, sx: 0.85, sy: 0.85, sz: 0.85 },
+    { geo: getGeo('in_gsh_sp', () => new THREE.SphereGeometry(0.32, 6, 5)), mat: shroomSpotMat, x: 0.52, y: 8.45, z: -1.25, sx: 1.1, sy: 1.1, sz: 1.1 },
+    { geo: getGeo('in_gsh_sp', () => new THREE.SphereGeometry(0.32, 6, 5)), mat: shroomSpotMat, x: -0.75, y: 8.15, z: -1.35, sx: 0.78, sy: 0.78, sz: 0.78 },
+    // Companion medium mushroom & small mushroom
+    { geo: makeCurvedTrunkGeo('in_gsh_st2', [[1.15, -0.35, 0.85], [1.65, 1.85, 1.15], [2.15, 3.65, 1.38]], 0.34, 0.22, 8, 7, 1.35), mat: stdMat('#3f6212', { rough: 0.78 }), y: 0 },
+    { geo: makeMushroomCapGeo('in_gsh_cp2', 1.58, 1.15, 7, 8), mat: shroomCapMat, x: 2.15, y: 3.45, z: 1.38 },
+    { geo: makeCurvedTrunkGeo('in_gsh_st3', [[-1.05, -0.35, -0.78], [-1.48, 1.25, -1.05], [-1.85, 2.38, -1.22]], 0.24, 0.16, 7, 6, 1.3), mat: stdMat('#3f6212', { rough: 0.78 }), y: 0 },
+    { geo: makeMushroomCapGeo('in_gsh_cp3', 1.05, 0.78, 6, 12), mat: shroomCapMat, x: -1.85, y: 2.25, z: -1.22 },
+    // Hanging glowing spore tendrils
+    { geo: getGeo('in_gsh_td', () => new THREE.CylinderGeometry(0.04, 0.015, 2.05, 5)), mat: shroomSpotMat, x: 2.45, y: 5.55, z: 0.75 },
+    { geo: getGeo('in_gsh_td', () => new THREE.CylinderGeometry(0.04, 0.015, 2.05, 5)), mat: shroomSpotMat, x: -1.55, y: 5.45, z: 1.25 },
+    { geo: getGeo('in_gsh_td', () => new THREE.CylinderGeometry(0.04, 0.015, 2.05, 5)), mat: shroomSpotMat, x: 0.65, y: 5.45, z: -2.05 },
+  ];
+
+  // === NEW COLOSSAL ANCIENT VOLCANIC MAGMA TREE (`ancient_volcano_tree`, ~10.8m tall!) ===
+  const magmaEmberMat = stdMat('#f97316', { emissive: '#ea580c', emInt: 1.50 });
+  const magmaGoldMat = stdMat('#fde047', { emissive: '#f59e0b', emInt: 1.48 });
+  const ancientVolcParts = [
+    ...buildRootButtresses('in_avt', obsidianBark, 4, 1.95, 1.95, 0.36, 0.14, 0.5),
+    { geo: makeCurvedTrunkGeo('in_avt_tr', [[0, -0.5, 0], [-0.32, 2.2, 0.18], [0.24, 4.6, -0.15], [-0.12, 6.8, 0.08]], 0.80, 0.34, 12, 8, 1.52), mat: obsidianBark, y: 0 },
+    // 5 jagged gnarled obsidian limbs reaching skyward
+    { geo: makeCurvedTrunkGeo('in_avt_b1', [[0.14, 4.4, -0.08], [1.65, 6.2, 0.78], [2.95, 8.65, 1.45]], 0.28, 0.07, 7, 6, 1.0), mat: obsidianBark, y: 0 },
+    { geo: makeCurvedTrunkGeo('in_avt_b2', [[-0.08, 4.8, -0.05], [-1.75, 6.6, 0.85], [-3.15, 9.15, 1.35]], 0.26, 0.07, 7, 6, 1.0), mat: obsidianBark, y: 0 },
+    { geo: makeCurvedTrunkGeo('in_avt_b3', [[0.06, 5.4, 0.04], [0.95, 7.6, -1.55], [1.75, 9.85, -2.65]], 0.24, 0.06, 7, 6, 1.0), mat: obsidianBark, y: 0 },
+    { geo: makeCurvedTrunkGeo('in_avt_b4', [[-0.08, 5.8, 0.02], [-1.25, 7.8, -1.45], [-2.15, 9.65, -2.35]], 0.22, 0.06, 7, 6, 1.0), mat: obsidianBark, y: 0 },
+    { geo: makeCurvedTrunkGeo('in_avt_b5', [[-0.12, 6.5, 0.08], [0.18, 8.6, 0.24], [-0.08, 10.65, 0.12]], 0.22, 0.05, 7, 6, 1.0), mat: obsidianBark, y: 0 },
+    // Glowing molten magma veins & ember cores inside bark hollows & branch tips!
+    { geo: getGeo('in_avt_mv1', () => new THREE.CapsuleGeometry(0.16, 2.4, 4, 6)), mat: magmaEmberMat, x: 0.42, y: 2.65, z: 0.34, rz: -0.14 },
+    { geo: getGeo('in_avt_mv2', () => new THREE.CapsuleGeometry(0.13, 1.9, 4, 6)), mat: magmaGoldMat, x: -0.34, y: 4.35, z: -0.28, rz: 0.18 },
+    { geo: makeSculptedCanopyGeo('in_avt_em1', 1.15, 0.72, 1.05, 61, 0.85, 1.2), mat: magmaEmberMat, x: 2.95, y: 8.65, z: 1.45 },
+    { geo: makeSculptedCanopyGeo('in_avt_em2', 1.10, 0.68, 1.00, 62, 0.85, 1.2), mat: magmaEmberMat, x: -3.15, y: 9.15, z: 1.35 },
+    { geo: makeSculptedCanopyGeo('in_avt_em3', 0.95, 0.62, 0.92, 63, 0.85, 1.2), mat: magmaGoldMat, x: -0.08, y: 10.45, z: 0.12 },
+    { geo: makeSculptedCanopyGeo('in_avt_em4', 0.90, 0.58, 0.88, 64, 0.85, 1.2), mat: magmaEmberMat, x: 1.75, y: 9.75, z: -2.65 },
+  ];
+
+  // === NEW COLOSSAL DESERT SAGUARO MONARCH (`giant_cactus`, ~8.4m tall!) ===
+  const giantCactusParts = [
+    { geo: makeFlutedCactusGeo('in_gc_mn', 0.54, 7.95, 8), mat: stdMat('#15803d', { rough: 0.78 }), y: 0 },
+    // 4 curving vertical candelabra arms
+    { geo: makeCurvedTrunkGeo('in_gc_a1', [[0.35, 3.05, 0], [1.35, 3.35, 0.12], [1.62, 4.65, 0.16], [1.62, 6.25, 0.16]], 0.34, 0.30, 10, 8, 1.0), mat: stdMat('#16a34a', { rough: 0.78 }), y: 0 },
+    { geo: makeCurvedTrunkGeo('in_gc_a2', [[-0.35, 2.45, 0.12], [-1.38, 2.75, 0.25], [-1.68, 4.15, 0.28], [-1.68, 5.55, 0.28]], 0.33, 0.29, 10, 8, 1.0), mat: stdMat('#16a34a', { rough: 0.78 }), y: 0 },
+    { geo: makeCurvedTrunkGeo('in_gc_a3', [[0.08, 3.95, -0.35], [0.18, 4.25, -1.28], [0.22, 5.45, -1.52], [0.22, 6.65, -1.52]], 0.30, 0.26, 9, 8, 1.0), mat: stdMat('#15803d', { rough: 0.78 }), y: 0 },
+    { geo: makeCurvedTrunkGeo('in_gc_a4', [[-0.12, 4.65, 0.32], [-0.22, 4.92, 1.15], [-0.24, 5.85, 1.32], [-0.24, 6.75, 1.32]], 0.28, 0.24, 9, 8, 1.0), mat: stdMat('#22c55e', { rough: 0.78 }), y: 0 },
+    // Rounded arm caps + vibrant desert crown blossoms
+    { geo: getGeo('in_gc_cap', () => new THREE.SphereGeometry(0.28, 8, 6)), mat: stdMat('#16a34a', { rough: 0.78 }), x: 1.62, y: 6.25, z: 0.16 },
+    { geo: getGeo('in_gc_cap', () => new THREE.SphereGeometry(0.28, 8, 6)), mat: stdMat('#16a34a', { rough: 0.78 }), x: -1.68, y: 5.55, z: 0.28 },
+    { geo: getGeo('in_gc_cap', () => new THREE.SphereGeometry(0.28, 8, 6)), mat: stdMat('#15803d', { rough: 0.78 }), x: 0.22, y: 6.65, z: -1.52, sx: 0.9, sy: 0.9, sz: 0.9 },
+    { geo: getGeo('in_gc_fl', () => new THREE.SphereGeometry(0.24, 7, 6)), mat: stdMat('#f472b6', { emissive: '#ec4899', emInt: 0.65 }), y: 8.05 },
+    { geo: getGeo('in_gc_fl', () => new THREE.SphereGeometry(0.24, 7, 6)), mat: stdMat('#facc15', { emissive: '#eab308', emInt: 0.55 }), x: 1.62, y: 6.52, z: 0.16, sx: 0.85, sy: 0.85, sz: 0.85 },
+    { geo: getGeo('in_gc_fl', () => new THREE.SphereGeometry(0.24, 7, 6)), mat: stdMat('#f472b6', { emissive: '#ec4899', emInt: 0.65 }), x: -1.68, y: 5.82, z: 0.28, sx: 0.85, sy: 0.85, sz: 0.85 },
+  ];
+
+  // === NEW COLOSSAL CRYSTAL MONOLITH TREE (`giant_crystal`, ~11.8m tall!) ===
+  const crysCyanMat = stdMat('#38bdf8', { emissive: '#0284c7', emInt: 0.88, rough: 0.12, metal: 0.28 });
+  const crysVioletMat = stdMat('#a78bfa', { emissive: '#7c3aed', emInt: 0.86, rough: 0.14 });
+  const giantCrystalParts = [
+    { geo: makeSculptedCanopyGeo('in_gcr_bs', 2.05, 0.95, 1.95, 71, 0.55, 0.95), mat: stdMat('#1e293b', { flat: true, rough: 0.85 }), y: 0.45 },
+    { geo: getGeo('in_gcr_1', () => new THREE.ConeGeometry(1.18, 11.4, 6)), mat: crysCyanMat, y: 5.85, rz: 0.05 },
+    { geo: getGeo('in_gcr_2', () => new THREE.ConeGeometry(0.84, 7.6, 6)), mat: crysCyanMat, x: 1.48, y: 3.95, z: 0.65, rz: -0.36, rx: 0.14 },
+    { geo: getGeo('in_gcr_3', () => new THREE.ConeGeometry(0.78, 6.9, 6)), mat: crysVioletMat, x: -1.42, y: 3.65, z: -0.58, rz: 0.40, rx: -0.16 },
+    { geo: getGeo('in_gcr_4', () => new THREE.ConeGeometry(0.68, 5.8, 6)), mat: crysCyanMat, x: -0.45, y: 3.15, z: 1.42, rx: 0.38, rz: 0.15 },
+    { geo: getGeo('in_gcr_5', () => new THREE.ConeGeometry(0.64, 5.4, 6)), mat: crysVioletMat, x: 0.65, y: 2.95, z: -1.38, rx: -0.42, rz: -0.14 },
+    // Elevated crystal resonance shards near upper spire
+    { geo: getGeo('in_gcr_6', () => new THREE.OctahedronGeometry(0.62, 0)), mat: crysCyanMat, x: 1.25, y: 8.65, z: 0.45 },
+    { geo: getGeo('in_gcr_6', () => new THREE.OctahedronGeometry(0.62, 0)), mat: crysVioletMat, x: -1.15, y: 9.25, z: -0.55, sx: 0.85, sy: 0.85, sz: 0.85 },
+  ];
+
+  // === NEW COLOSSAL REEF CATHEDRAL CORAL TREE (`giant_coral`, ~9.8m tall!) ===
+  const coralTrunkMat = stdMat('#f43f5e', { emissive: '#be123c', emInt: 0.30, rough: 0.52 });
+  const coralPlateMat = stdMat('#fb7185', { emissive: '#e11d48', emInt: 0.42, rough: 0.46 });
+  const coralAnemMat = stdMat('#2dd4bf', { emissive: '#0d9488', emInt: 0.72 });
+  const giantCoralParts = [
+    { geo: makeSculptedCanopyGeo('in_gco_bs', 1.85, 0.78, 1.75, 81, 0.65, 1.0), mat: stdMat('#334155', { flat: true, rough: 0.85 }), y: 0.35 },
+    { geo: makeCurvedTrunkGeo('in_gco_tr', [[0, -0.4, 0], [0.22, 2.2, 0.14], [-0.18, 4.6, -0.12], [0.12, 6.8, 0.08]], 0.58, 0.26, 11, 8, 1.48), mat: coralTrunkMat, y: 0 },
+    { geo: makeCurvedTrunkGeo('in_gco_b1', [[0.06, 3.6, 0.05], [1.45, 5.2, 0.85], [2.65, 6.85, 1.35]], 0.28, 0.13, 7, 6, 1.0), mat: coralTrunkMat, y: 0 },
+    { geo: makeCurvedTrunkGeo('in_gco_b2', [[-0.08, 3.9, -0.05], [-1.55, 5.5, 0.78], [-2.75, 7.15, 1.25]], 0.26, 0.12, 7, 6, 1.0), mat: coralTrunkMat, y: 0 },
+    { geo: makeCurvedTrunkGeo('in_gco_b3', [[0.04, 4.4, -0.06], [0.95, 6.1, -1.45], [1.75, 7.85, -2.45]], 0.24, 0.11, 7, 6, 1.0), mat: coralTrunkMat, y: 0 },
+    { geo: makeCurvedTrunkGeo('in_gco_b4', [[-0.06, 4.8, 0.04], [-1.15, 6.5, -1.35], [-1.95, 8.15, -2.15]], 0.22, 0.10, 7, 6, 1.0), mat: coralTrunkMat, y: 0 },
+    // Luminous sculpted reef coral table plates crowning every bough!
+    { geo: makeSculptedCanopyGeo('in_gco_p1', 2.25, 0.55, 2.15, 82, 0.78, 1.16), mat: coralPlateMat, x: 2.65, y: 7.05, z: 1.35 },
+    { geo: makeSculptedCanopyGeo('in_gco_p2', 2.15, 0.52, 2.05, 83, 0.78, 1.16), mat: coralPlateMat, x: -2.75, y: 7.35, z: 1.25 },
+    { geo: makeSculptedCanopyGeo('in_gco_p3', 1.95, 0.48, 1.85, 84, 0.78, 1.16), mat: coralPlateMat, x: 1.75, y: 8.05, z: -2.45 },
+    { geo: makeSculptedCanopyGeo('in_gco_p4', 1.85, 0.48, 1.75, 85, 0.78, 1.16), mat: coralPlateMat, x: -1.95, y: 8.35, z: -2.15 },
+    { geo: makeSculptedCanopyGeo('in_gco_p5', 2.45, 0.62, 2.35, 86, 0.80, 1.18), mat: coralPlateMat, x: 0.12, y: 9.25, z: 0.08 },
+    // Glowing turquoise anemones nestled around coral roots
+    { geo: makeSculptedCanopyGeo('in_gco_an1', 0.88, 0.56, 0.85, 87, 0.8, 1.15), mat: coralAnemMat, x: 1.15, y: 0.82, z: 1.05 },
+    { geo: makeSculptedCanopyGeo('in_gco_an2', 0.74, 0.48, 0.72, 88, 0.8, 1.15), mat: coralAnemMat, x: -1.18, y: 0.74, z: -0.92 },
+  ];
+
   const rawDefs = {
+    // === UPGRADED STANDARD TREES (4.5m–6.8m sculpted craft!) ===
     oak: [
-      { geo: makeFlaredTrunkGeo('in_oak_tr2', 1.85, 0.34, 0.2), mat: barkMat, y: 0 },
-      { geo: getGeo('in_oc_a', () => new THREE.DodecahedronGeometry(1.18, 1)), mat: stdMat('#1e9c46', { flat: true, rough: 0.78 }), y: 2.48 },
-      { geo: getGeo('in_oc_b', () => new THREE.DodecahedronGeometry(0.84, 1)), mat: stdMat('#22c55e', { flat: true, rough: 0.76 }), x: 0.72, y: 2.18, z: 0.34 },
-      { geo: getGeo('in_oc_c', () => new THREE.DodecahedronGeometry(0.8, 1)), mat: stdMat('#16a34a', { flat: true, rough: 0.78 }), x: -0.66, y: 2.14, z: -0.32 },
-      { geo: getGeo('in_oc_d', () => new THREE.DodecahedronGeometry(0.68, 1)), mat: stdMat('#4ade80', { flat: true, rough: 0.72 }), x: 0.1, y: 3.05, z: -0.15 },
+      { geo: makeCurvedTrunkGeo('in_oak_tr_v2', [[0, -0.35, 0], [0.08, 1.15, 0.04], [-0.06, 2.35, -0.05], [0.04, 3.15, 0.02]], 0.44, 0.22, 10, 8, 1.50), mat: barkMat, y: 0 },
+      { geo: makeCurvedTrunkGeo('in_oak_b1_v2', [[0.0, 2.15, 0.0], [0.68, 2.75, 0.34], [1.22, 3.25, 0.56]], 0.18, 0.08, 6, 6, 1.0), mat: barkMat, y: 0 },
+      { geo: makeCurvedTrunkGeo('in_oak_b2_v2', [[-0.02, 2.28, -0.02], [-0.66, 2.86, -0.32], [-1.18, 3.32, -0.52]], 0.17, 0.08, 6, 6, 1.0), mat: barkMat, y: 0 },
+      { geo: makeSculptedCanopyGeo('in_oc_a_v2', 1.82, 1.28, 1.72, 101), mat: stdMat('#1e9c46', { rough: 0.76 }), x: 0.06, y: 3.92, z: 0.04 },
+      { geo: makeSculptedCanopyGeo('in_oc_b_v2', 1.38, 1.02, 1.32, 102), mat: stdMat('#22c55e', { rough: 0.74 }), x: 1.22, y: 3.55, z: 0.56 },
+      { geo: makeSculptedCanopyGeo('in_oc_c_v2', 1.34, 0.98, 1.28, 103), mat: stdMat('#15803d', { rough: 0.78 }), x: -1.16, y: 3.48, z: -0.52 },
+      { geo: makeSculptedCanopyGeo('in_oc_d_v2', 1.22, 0.92, 1.18, 104), mat: stdMat('#16a34a', { rough: 0.76 }), x: -0.25, y: 3.68, z: 1.15 },
+      { geo: makeSculptedCanopyGeo('in_oc_e_v2', 1.18, 0.88, 1.14, 105), mat: stdMat('#4ade80', { rough: 0.72 }), x: 0.14, y: 4.78, z: -0.18 },
     ],
     berry: [
-      { geo: getGeo('in_bc1', () => new THREE.DodecahedronGeometry(0.66, 1)), mat: stdMat('#15803d', { flat: true, rough: 0.8 }), y: 0.52 },
-      { geo: getGeo('in_bc2', () => new THREE.DodecahedronGeometry(0.48, 1)), mat: stdMat('#22c55e', { flat: true, rough: 0.78 }), x: 0.38, y: 0.44, z: 0.22 },
-      { geo: getGeo('in_br', () => new THREE.SphereGeometry(0.11, 6, 5)), mat: stdMat('#ef4444', { emissive: '#991b1b', emInt: 0.3 }), x: 0.32, y: 0.86, z: 0.36 },
-      { geo: getGeo('in_br', () => new THREE.SphereGeometry(0.11, 6, 5)), mat: stdMat('#ef4444', { emissive: '#991b1b', emInt: 0.3 }), x: -0.34, y: 0.74, z: 0.38 },
-      { geo: getGeo('in_br', () => new THREE.SphereGeometry(0.11, 6, 5)), mat: stdMat('#ef4444', { emissive: '#991b1b', emInt: 0.3 }), x: 0.08, y: 0.98, z: -0.24 },
+      { geo: makeSculptedCanopyGeo('in_bc1_v2', 0.82, 0.65, 0.78, 111), mat: stdMat('#15803d', { rough: 0.8 }), y: 0.54 },
+      { geo: makeSculptedCanopyGeo('in_bc2_v2', 0.58, 0.48, 0.56, 112), mat: stdMat('#22c55e', { rough: 0.78 }), x: 0.44, y: 0.46, z: 0.24 },
+      { geo: getGeo('in_br', () => new THREE.SphereGeometry(0.11, 6, 5)), mat: stdMat('#ef4444', { emissive: '#991b1b', emInt: 0.3 }), x: 0.38, y: 0.92, z: 0.42 },
+      { geo: getGeo('in_br', () => new THREE.SphereGeometry(0.11, 6, 5)), mat: stdMat('#ef4444', { emissive: '#991b1b', emInt: 0.3 }), x: -0.38, y: 0.80, z: 0.44 },
+      { geo: getGeo('in_br', () => new THREE.SphereGeometry(0.11, 6, 5)), mat: stdMat('#ef4444', { emissive: '#991b1b', emInt: 0.3 }), x: 0.08, y: 1.06, z: -0.28 },
     ],
     pine: [
-      { geo: makeFlaredTrunkGeo('in_pn_tr2', 1.25, 0.26, 0.14), mat: barkMat, y: 0 },
-      { geo: getGeo('in_p1b', () => new THREE.ConeGeometry(1.32, 1.38, 8)), mat: stdMat('#14532d', { flat: true, rough: 0.82 }), y: 1.48 },
-      { geo: getGeo('in_p2b', () => new THREE.ConeGeometry(1.06, 1.28, 8)), mat: stdMat('#166534', { flat: true, rough: 0.8 }), y: 2.34 },
-      { geo: getGeo('in_p3b', () => new THREE.ConeGeometry(0.76, 1.15, 8)), mat: stdMat('#15803d', { flat: true, rough: 0.78 }), y: 3.12 },
-      { geo: getGeo('in_p4b', () => new THREE.ConeGeometry(0.46, 0.9, 7)), mat: stdMat('#22c55e', { flat: true, rough: 0.74 }), y: 3.76 },
+      { geo: makeFlaredTrunkGeo('in_pn_tr_v2', 4.95, 0.38, 0.12, 0.35), mat: deepBarkMat, y: 0 },
+      { geo: makeConiferBoughGeo('in_pn_t1', 2.12, 0.56, 1.75, 7, 0.38, 1.1, 0), mat: stdMat('#14532d', { rough: 0.82 }), y: 1.48, ry: 0.0 },
+      { geo: makeConiferBoughGeo('in_pn_t2', 1.76, 0.46, 1.62, 7, 0.34, 2.3, 0), mat: stdMat('#166534', { rough: 0.80 }), y: 2.55, ry: 0.65 },
+      { geo: makeConiferBoughGeo('in_pn_t3', 1.38, 0.34, 1.48, 6, 0.28, 3.5, 0), mat: stdMat('#15803d', { rough: 0.78 }), y: 3.58, ry: 1.25 },
+      { geo: makeConiferBoughGeo('in_pn_t4', 0.98, 0.20, 1.35, 6, 0.20, 4.7, 0), mat: stdMat('#1e9c46', { rough: 0.76 }), y: 4.52, ry: 1.95 },
+      { geo: makeConiferBoughGeo('in_pn_t5', 0.58, 0.03, 1.22, 5, 0.12, 5.9, 0), mat: stdMat('#22c55e', { rough: 0.74 }), y: 5.38, ry: 2.55 },
     ],
     snow_pine: [
-      { geo: makeFlaredTrunkGeo('in_pn_tr2', 1.25, 0.26, 0.14), mat: barkMat, y: 0 },
-      { geo: getGeo('in_p1b', () => new THREE.ConeGeometry(1.32, 1.38, 8)), mat: stdMat('#1e4e5f', { flat: true, rough: 0.8 }), y: 1.48 },
-      { geo: getGeo('in_p2b', () => new THREE.ConeGeometry(1.06, 1.28, 8)), mat: stdMat('#3b7a8c', { flat: true, rough: 0.76 }), y: 2.34 },
-      { geo: getGeo('in_p3b', () => new THREE.ConeGeometry(0.76, 1.15, 8)), mat: stdMat('#bae6fd', { flat: true, rough: 0.65 }), y: 3.12 },
-      { geo: getGeo('in_p4b', () => new THREE.ConeGeometry(0.46, 0.9, 7)), mat: stdMat('#f0f9ff', { flat: true, rough: 0.6 }), y: 3.76 },
+      { geo: makeFlaredTrunkGeo('in_pn_tr_v2', 4.95, 0.38, 0.12, 0.35), mat: deepBarkMat, y: 0 },
+      { geo: makeConiferBoughGeo('in_spn_t1', 2.12, 0.56, 1.75, 7, 0.38, 1.1, 0.25), mat: stdMat('#1e4e5f', { rough: 0.78 }), y: 1.48, ry: 0.0 },
+      { geo: makeConiferBoughGeo('in_spn_t2', 1.76, 0.46, 1.62, 7, 0.34, 2.3, 0.42), mat: stdMat('#2c6475', { rough: 0.74 }), y: 2.55, ry: 0.65 },
+      { geo: makeConiferBoughGeo('in_spn_t3', 1.38, 0.34, 1.48, 6, 0.28, 3.5, 0.64), mat: stdMat('#5b9fb0', { rough: 0.68 }), y: 3.58, ry: 1.25 },
+      { geo: makeConiferBoughGeo('in_spn_t4', 0.98, 0.20, 1.35, 6, 0.20, 4.7, 0.84), mat: stdMat('#bae6fd', { rough: 0.62 }), y: 4.52, ry: 1.95 },
+      { geo: makeConiferBoughGeo('in_spn_t5', 0.58, 0.03, 1.22, 5, 0.12, 5.9, 0.95), mat: stdMat('#f0f9ff', { rough: 0.58 }), y: 5.38, ry: 2.55 },
     ],
     palm: palmParts,
     frangipani: [
-      { geo: makeCurvedTrunkGeo('in_fr_tr2', [[0, 0, 0], [0.08, 0.72, 0], [0.22, 1.45, 0.08]], 0.22, 0.11), mat: barkMat, y: 0 },
-      { geo: getGeo('in_fc1', () => new THREE.DodecahedronGeometry(0.95, 1)), mat: stdMat('#1ea84a', { flat: true, rough: 0.74 }), x: 0.18, y: 1.82, z: 0.08 },
-      { geo: getGeo('in_fc2', () => new THREE.DodecahedronGeometry(0.68, 1)), mat: stdMat('#22c55e', { flat: true, rough: 0.74 }), x: -0.42, y: 1.68, z: -0.2 },
-      { geo: getGeo('in_ff1', () => new THREE.SphereGeometry(0.18, 6, 5)), mat: stdMat('#fef08a', { emissive: '#fef08a', emInt: 0.35 }), x: 0.56, y: 2.25, z: 0.42 },
-      { geo: getGeo('in_ff1', () => new THREE.SphereGeometry(0.18, 6, 5)), mat: stdMat('#ffffff', { emissive: '#fef08a', emInt: 0.2 }), x: -0.48, y: 2.1, z: 0.25 },
-      { geo: getGeo('in_ff1', () => new THREE.SphereGeometry(0.18, 6, 5)), mat: stdMat('#fef08a', { emissive: '#fef08a', emInt: 0.35 }), x: 0.08, y: 2.48, z: -0.35 },
+      { geo: makeCurvedTrunkGeo('in_fr_tr_v2', [[0, -0.3, 0], [0.14, 1.15, 0.04], [0.36, 2.25, 0.12]], 0.30, 0.14, 10, 7, 1.45), mat: barkMat, y: 0 },
+      { geo: makeCurvedTrunkGeo('in_fr_b1_v2', [[0.22, 1.65, 0.08], [-0.45, 2.25, -0.22], [-0.88, 2.75, -0.42]], 0.14, 0.07, 6, 6, 1.0), mat: barkMat, y: 0 },
+      { geo: makeSculptedCanopyGeo('in_fc1_v2', 1.45, 0.95, 1.38, 121), mat: stdMat('#1ea84a', { rough: 0.74 }), x: 0.38, y: 2.85, z: 0.14 },
+      { geo: makeSculptedCanopyGeo('in_fc2_v2', 1.12, 0.82, 1.08, 122), mat: stdMat('#22c55e', { rough: 0.74 }), x: -0.82, y: 2.95, z: -0.38 },
+      { geo: makeSculptedCanopyGeo('in_fc3_v2', 1.02, 0.76, 0.98, 123), mat: stdMat('#4ade80', { rough: 0.72 }), x: -0.08, y: 3.55, z: 0.48 },
+      { geo: getGeo('in_ff1', () => new THREE.SphereGeometry(0.18, 6, 5)), mat: stdMat('#fef08a', { emissive: '#fef08a', emInt: 0.45 }), x: 0.98, y: 3.35, z: 0.62, sx: 1.2, sy: 1.2, sz: 1.2 },
+      { geo: getGeo('in_ff1', () => new THREE.SphereGeometry(0.18, 6, 5)), mat: stdMat('#ffffff', { emissive: '#fef08a', emInt: 0.35 }), x: -0.92, y: 3.45, z: 0.05, sx: 1.2, sy: 1.2, sz: 1.2 },
+      { geo: getGeo('in_ff1', () => new THREE.SphereGeometry(0.18, 6, 5)), mat: stdMat('#fef08a', { emissive: '#fef08a', emInt: 0.45 }), x: 0.14, y: 4.02, z: -0.25, sx: 1.2, sy: 1.2, sz: 1.2 },
+      { geo: getGeo('in_ff1', () => new THREE.SphereGeometry(0.18, 6, 5)), mat: stdMat('#ffffff', { emissive: '#fef08a', emInt: 0.35 }), x: -0.22, y: 3.92, z: 0.85, sx: 1.1, sy: 1.1, sz: 1.1 },
     ],
     sakura_tree: [
-      { geo: makeCurvedTrunkGeo('in_sak_tr2', [[0, 0, 0], [-0.14, 0.85, 0.06], [0.08, 1.85, 0.02]], 0.3, 0.16), mat: sakuraBark, y: 0 },
-      { geo: getGeo('in_sc1b', () => new THREE.DodecahedronGeometry(1.25, 1)), mat: stdMat('#f9a8d4', { flat: true, rough: 0.72, emissive: '#f472b6', emInt: 0.12 }), y: 2.52 },
-      { geo: getGeo('in_sc2b', () => new THREE.DodecahedronGeometry(0.84, 1)), mat: stdMat('#fbcfe8', { flat: true, rough: 0.7 }), x: 0.78, y: 2.2, z: 0.32 },
-      { geo: getGeo('in_sc3b', () => new THREE.DodecahedronGeometry(0.78, 1)), mat: stdMat('#f472b6', { flat: true, rough: 0.72 }), x: -0.72, y: 2.15, z: -0.3 },
-      { geo: getGeo('in_sc4b', () => new THREE.DodecahedronGeometry(0.68, 1)), mat: stdMat('#fce7f3', { flat: true, rough: 0.68 }), x: 0.05, y: 3.12, z: -0.15 },
+      { geo: makeCurvedTrunkGeo('in_sak_tr_v2', [[0, -0.35, 0], [-0.24, 1.25, 0.08], [0.14, 2.55, -0.06], [0.24, 3.25, 0.04]], 0.42, 0.20, 10, 8, 1.50), mat: sakuraBark, y: 0 },
+      { geo: makeCurvedTrunkGeo('in_sak_b1_v2', [[0.10, 2.25, -0.02], [0.88, 2.85, 0.38], [1.48, 3.35, 0.62]], 0.17, 0.07, 6, 6, 1.0), mat: sakuraBark, y: 0 },
+      { geo: makeCurvedTrunkGeo('in_sak_b2_v2', [[0.04, 2.38, -0.04], [-0.78, 2.95, -0.35], [-1.38, 3.42, -0.58]], 0.16, 0.07, 6, 6, 1.0), mat: sakuraBark, y: 0 },
+      { geo: makeSculptedCanopyGeo('in_sc1_v2', 1.92, 1.18, 1.82, 131, 0.76, 1.14), mat: stdMat('#f9a8d4', { rough: 0.70 }), x: 0.22, y: 4.02, z: 0.06 },
+      { geo: makeSculptedCanopyGeo('in_sc2_v2', 1.48, 0.98, 1.42, 132, 0.76, 1.14), mat: stdMat('#fbcfe8', { rough: 0.68 }), x: 1.48, y: 3.62, z: 0.62 },
+      { geo: makeSculptedCanopyGeo('in_sc3_v2', 1.42, 0.94, 1.36, 133, 0.74, 1.12), mat: stdMat('#f472b6', { rough: 0.70 }), x: -1.36, y: 3.58, z: -0.56 },
+      { geo: makeSculptedCanopyGeo('in_sc4_v2', 1.24, 0.84, 1.18, 134, 0.78, 1.15), mat: stdMat('#fce7f3', { rough: 0.66 }), x: 0.12, y: 4.82, z: -0.18 },
+      { geo: makeSculptedCanopyGeo('in_sc5_v2', 1.15, 0.78, 1.12, 135, 0.76, 1.12), mat: stdMat('#f9a8d4', { rough: 0.70 }), x: -0.18, y: 3.72, z: 1.22 },
+      { geo: getGeo('in_sc_gd', () => new THREE.CylinderGeometry(0.07, 0.015, 1.35, 5)), mat: stdMat('#fbcfe8', { rough: 0.70 }), x: 1.75, y: 2.55, z: 0.85 },
+      { geo: getGeo('in_sc_gd', () => new THREE.CylinderGeometry(0.07, 0.015, 1.35, 5)), mat: stdMat('#f9a8d4', { rough: 0.70 }), x: -1.55, y: 2.52, z: -0.78 },
     ],
     cactus: [
-      { geo: getGeo('in_cb2', () => new THREE.CapsuleGeometry(0.24, 1.35, 5, 8)), mat: stdMat('#15803d', { rough: 0.82 }), y: 0.86 },
-      { geo: getGeo('in_ca2', () => new THREE.CapsuleGeometry(0.14, 0.52, 4, 7)), mat: stdMat('#16a34a', { rough: 0.82 }), x: 0.38, y: 1.06, rz: -0.58 },
-      { geo: getGeo('in_ca2', () => new THREE.CapsuleGeometry(0.14, 0.52, 4, 7)), mat: stdMat('#16a34a', { rough: 0.82 }), x: -0.36, y: 0.88, rz: 0.58 },
-      { geo: getGeo('in_cfl', () => new THREE.SphereGeometry(0.12, 6, 5)), mat: stdMat('#f472b6', { emissive: '#ec4899', emInt: 0.35 }), y: 1.78 },
+      { geo: makeFlutedCactusGeo('in_cb_v2', 0.34, 3.25, 8), mat: stdMat('#15803d', { rough: 0.80 }), y: 0 },
+      { geo: makeCurvedTrunkGeo('in_ca1_v2', [[0.22, 1.32, 0], [0.76, 1.48, 0.05], [0.92, 2.25, 0.06]], 0.21, 0.18, 7, 7, 1.0), mat: stdMat('#16a34a', { rough: 0.80 }), y: 0 },
+      { geo: makeCurvedTrunkGeo('in_ca2_v2', [[-0.22, 1.08, -0.04], [-0.74, 1.24, -0.08], [-0.88, 1.98, -0.08]], 0.20, 0.17, 7, 7, 1.0), mat: stdMat('#16a34a', { rough: 0.80 }), y: 0 },
+      { geo: getGeo('in_cfl', () => new THREE.SphereGeometry(0.15, 6, 5)), mat: stdMat('#f472b6', { emissive: '#ec4899', emInt: 0.45 }), y: 3.34 },
+      { geo: getGeo('in_cfl', () => new THREE.SphereGeometry(0.15, 6, 5)), mat: stdMat('#facc15', { emissive: '#eab308', emInt: 0.42 }), x: 0.92, y: 2.34, z: 0.06, sx: 0.82, sy: 0.82, sz: 0.82 },
     ],
+    // === NEW COLOSSAL / ANCIENT HERO-SCALE BIOME FLORA (9.5m – 16.5m TALL!) ===
+    great_oak: greatOakParts,
+    giant_pine: buildGiantPine(false),
+    giant_snow_pine: buildGiantPine(true),
+    great_sakura: greatSakuraParts,
+    giant_palm: giantPalmParts,
+    giant_bamboo: giantBambooParts,
+    giant_shroom: giantShroomParts,
+    ancient_volcano_tree: ancientVolcParts,
+    giant_cactus: giantCactusParts,
+    giant_crystal: giantCrystalParts,
+    giant_coral: giantCoralParts,
     flower: [
       { geo: getGeo('in_flst', () => new THREE.CylinderGeometry(0.03, 0.04, 0.32, 5)), mat: stdMat('#16a34a'), y: 0.16 },
       { geo: getGeo('in_flb', () => new THREE.DodecahedronGeometry(0.18, 0)), mat: stdMat('#fde047', { emissive: '#fde047', emInt: 0.3 }), y: 0.34 },
@@ -2020,22 +2586,26 @@ export function getInstancedPropDefs() {
       { geo: getGeo('in_lr3', () => new THREE.OctahedronGeometry(0.22, 0)), mat: stdMat('#fde047', { emissive: '#f59e0b', emInt: 1.4 }), x: -0.26, y: 0.64, z: -0.18 },
     ],
     crystal_spire: [
-      // Sheet 4 multi-crystal glowing cluster on stone plinth
-      { geo: getGeo('in_csb', () => new THREE.DodecahedronGeometry(0.85, 0)), mat: stdMat('#334155', { flat: true, rough: 0.85 }), y: 0.3 },
-      { geo: getGeo('in_cs1b', () => new THREE.ConeGeometry(0.56, 3.2, 6)), mat: stdMat('#38bdf8', { emissive: '#0284c7', emInt: 0.82, rough: 0.14, metal: 0.25 }), y: 1.72, rz: 0.06 },
-      { geo: getGeo('in_cs2b', () => new THREE.ConeGeometry(0.36, 2.05, 6)), mat: stdMat('#7dd3fc', { emissive: '#0ea5e9', emInt: 0.75, rough: 0.16 }), x: 0.56, y: 1.1, z: 0.24, rz: -0.38 },
-      { geo: getGeo('in_cs3b', () => new THREE.ConeGeometry(0.32, 1.85, 6)), mat: stdMat('#818cf8', { emissive: '#6366f1', emInt: 0.72, rough: 0.18 }), x: -0.52, y: 1.0, z: -0.22, rz: 0.42 },
+      // Upgraded tall multi-crystal glowing cluster on stone plinth (~5.2m)
+      { geo: makeSculptedCanopyGeo('in_csb_v2', 1.15, 0.52, 1.08, 141, 0.6, 0.95), mat: stdMat('#334155', { flat: true, rough: 0.85 }), y: 0.32 },
+      { geo: getGeo('in_cs1_v2', () => new THREE.ConeGeometry(0.72, 4.95, 6)), mat: stdMat('#38bdf8', { emissive: '#0284c7', emInt: 0.85, rough: 0.14, metal: 0.25 }), y: 2.55, rz: 0.06 },
+      { geo: getGeo('in_cs2_v2', () => new THREE.ConeGeometry(0.48, 3.25, 6)), mat: stdMat('#7dd3fc', { emissive: '#0ea5e9', emInt: 0.78, rough: 0.16 }), x: 0.78, y: 1.65, z: 0.34, rz: -0.38 },
+      { geo: getGeo('in_cs3_v2', () => new THREE.ConeGeometry(0.42, 2.85, 6)), mat: stdMat('#818cf8', { emissive: '#6366f1', emInt: 0.75, rough: 0.18 }), x: -0.74, y: 1.48, z: -0.32, rz: 0.42 },
+      { geo: getGeo('in_cs4_v2', () => new THREE.ConeGeometry(0.36, 2.35, 6)), mat: stdMat('#22d3ee', { emissive: '#06b6d4', emInt: 0.8, rough: 0.14 }), x: -0.18, y: 1.25, z: 0.72, rx: 0.36 },
     ],
     coral_tree: [
-      // Sheet 4 branching pink coral reef + aqua anemone
-      { geo: getGeo('in_crb', () => new THREE.DodecahedronGeometry(0.62, 0)), mat: stdMat('#475569', { flat: true }), y: 0.24 },
-      { geo: getGeo('in_cr1b', () => new THREE.CapsuleGeometry(0.14, 1.35, 4, 6)), mat: stdMat('#fb7185', { rough: 0.55, emissive: '#e11d48', emInt: 0.28 }), y: 0.92, rz: 0.1 },
-      { geo: getGeo('in_cr2b', () => new THREE.CapsuleGeometry(0.1, 0.95, 4, 6)), mat: stdMat('#f43f5e', { rough: 0.55, emissive: '#be123c', emInt: 0.25 }), x: 0.42, y: 1.15, rz: -0.62 },
-      { geo: getGeo('in_cr3b', () => new THREE.CapsuleGeometry(0.1, 0.85, 4, 6)), mat: stdMat('#fda4af', { rough: 0.55, emissive: '#fb7185', emInt: 0.25 }), x: -0.38, y: 1.02, z: 0.22, rz: 0.58 },
-      { geo: getGeo('in_cr4b', () => new THREE.DodecahedronGeometry(0.34, 0)), mat: stdMat('#2dd4bf', { emissive: '#0d9488', emInt: 0.35 }), x: 0.35, y: 0.42, z: 0.35 },
+      // Upgraded lush branching luminous reef coral (~4.4m)
+      { geo: makeSculptedCanopyGeo('in_crb_v2', 0.88, 0.42, 0.84, 151, 0.65, 1.0), mat: stdMat('#475569', { flat: true }), y: 0.26 },
+      { geo: makeCurvedTrunkGeo('in_cr1_v2', [[0, -0.2, 0], [0.14, 1.25, 0.08], [-0.1, 2.55, -0.06], [0.06, 3.65, 0.04]], 0.28, 0.13, 9, 7, 1.4), mat: coralTrunkMat, y: 0 },
+      { geo: makeCurvedTrunkGeo('in_cr2_v2', [[0.06, 1.75, 0.04], [0.68, 2.45, 0.32], [1.22, 3.15, 0.52]], 0.16, 0.08, 6, 6, 1.0), mat: coralTrunkMat, y: 0 },
+      { geo: makeCurvedTrunkGeo('in_cr3_v2', [[-0.04, 1.95, -0.02], [-0.66, 2.65, -0.28], [-1.18, 3.25, -0.45]], 0.15, 0.07, 6, 6, 1.0), mat: coralTrunkMat, y: 0 },
+      { geo: makeSculptedCanopyGeo('in_crp1_v2', 1.18, 0.34, 1.12, 152, 0.78, 1.15), mat: stdMat('#fb7185', { emissive: '#e11d48', emInt: 0.38, rough: 0.48 }), x: 0.08, y: 3.85, z: 0.04 },
+      { geo: makeSculptedCanopyGeo('in_crp2_v2', 0.92, 0.28, 0.88, 153, 0.78, 1.15), mat: stdMat('#fda4af', { emissive: '#f43f5e', emInt: 0.35, rough: 0.48 }), x: 1.22, y: 3.25, z: 0.52 },
+      { geo: makeSculptedCanopyGeo('in_crp3_v2', 0.86, 0.28, 0.82, 154, 0.78, 1.15), mat: stdMat('#f472b6', { emissive: '#db2777', emInt: 0.35, rough: 0.48 }), x: -1.18, y: 3.35, z: -0.45 },
+      { geo: makeSculptedCanopyGeo('in_cr4_v2', 0.48, 0.32, 0.46, 155, 0.8, 1.15), mat: stdMat('#2dd4bf', { emissive: '#0d9488', emInt: 0.55 }), x: 0.52, y: 0.52, z: 0.48 },
     ],
 
-    // === NEW RICH BIOME-SPECIFIC PLANTS & ENVIRONMENTAL OBJECTS (v6) ===
+    // === NEW RICH BIOME-SPECIFIC PLANTS & ENVIRONMENTAL OBJECTS (v6 + v37) ===
     // 1. Meadow & Village
     hay_bale: [
       { geo: getGeo('in_hay', () => { const g = new THREE.CylinderGeometry(0.56, 0.56, 1.1, 10); g.rotateZ(Math.PI / 2); return g; }), mat: stdMat('#eab308', { rough: 0.92 }), y: 0.54 },
@@ -2043,10 +2613,10 @@ export function getInstancedPropDefs() {
       { geo: getGeo('in_hbd', () => { const g = new THREE.TorusGeometry(0.57, 0.04, 5, 14); g.rotateY(Math.PI / 2); return g; }), mat: stdMat('#92400e', { rough: 0.9 }), x: 0.26, y: 0.54 },
     ],
     wild_bush: [
-      { geo: getGeo('in_wb1', () => new THREE.DodecahedronGeometry(0.68, 1)), mat: stdMat('#16a34a', { flat: true, rough: 0.8 }), y: 0.5 },
-      { geo: getGeo('in_wb2', () => new THREE.DodecahedronGeometry(0.48, 1)), mat: stdMat('#22c55e', { flat: true, rough: 0.78 }), x: 0.44, y: 0.42, z: 0.2 },
-      { geo: getGeo('in_wbf', () => new THREE.SphereGeometry(0.1, 6, 5)), mat: stdMat('#fef08a', { emissive: '#facc15', emInt: 0.3 }), x: 0.28, y: 0.94, z: 0.26 },
-      { geo: getGeo('in_wbf', () => new THREE.SphereGeometry(0.1, 6, 5)), mat: stdMat('#f472b6', { emissive: '#ec4899', emInt: 0.25 }), x: -0.32, y: 0.84, z: -0.18 },
+      { geo: makeSculptedCanopyGeo('in_wb1_v2', 0.82, 0.64, 0.78, 161), mat: stdMat('#16a34a', { rough: 0.8 }), y: 0.54 },
+      { geo: makeSculptedCanopyGeo('in_wb2_v2', 0.58, 0.48, 0.56, 162), mat: stdMat('#22c55e', { rough: 0.78 }), x: 0.48, y: 0.44, z: 0.22 },
+      { geo: getGeo('in_wbf', () => new THREE.SphereGeometry(0.1, 6, 5)), mat: stdMat('#fef08a', { emissive: '#facc15', emInt: 0.3 }), x: 0.32, y: 0.98, z: 0.28 },
+      { geo: getGeo('in_wbf', () => new THREE.SphereGeometry(0.1, 6, 5)), mat: stdMat('#f472b6', { emissive: '#ec4899', emInt: 0.25 }), x: -0.36, y: 0.88, z: -0.22 },
     ],
     sunflower: [
       { geo: getGeo('in_sfst', () => new THREE.CylinderGeometry(0.045, 0.06, 1.35, 6)), mat: stdMat('#15803d'), y: 0.68 },
@@ -2066,9 +2636,9 @@ export function getInstancedPropDefs() {
       { geo: getGeo('in_rmcp2', () => new THREE.SphereGeometry(0.22, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.58)), mat: stdMat('#ef4444'), x: 0.36, y: 0.25, z: 0.18 },
     ],
     tree_stump: [
-      { geo: makeFlaredTrunkGeo('in_tst', 0.58, 0.38, 0.32), mat: barkMat, y: 0 },
-      { geo: getGeo('in_tstp', () => new THREE.CylinderGeometry(0.31, 0.31, 0.05, 8)), mat: stdMat('#d6b278', { rough: 0.85 }), y: 0.58 },
-      { geo: getGeo('in_tspr', () => new THREE.ConeGeometry(0.14, 0.32, 5)), mat: stdMat('#4ade80'), x: 0.22, y: 0.72, z: 0.1, rz: -0.3 },
+      { geo: makeFlaredTrunkGeo('in_tst', 0.68, 0.42, 0.35), mat: barkMat, y: 0 },
+      { geo: getGeo('in_tstp', () => new THREE.CylinderGeometry(0.34, 0.34, 0.05, 8)), mat: stdMat('#d6b278', { rough: 0.85 }), y: 0.68 },
+      { geo: getGeo('in_tspr', () => new THREE.ConeGeometry(0.14, 0.36, 5)), mat: stdMat('#4ade80'), x: 0.24, y: 0.84, z: 0.1, rz: -0.3 },
     ],
     fern_bush: [
       { geo: getGeo('in_fnb', () => new THREE.ConeGeometry(0.75, 0.62, 6)), mat: stdMat('#15803d', { flat: true, rough: 0.76 }), y: 0.31 },
@@ -2110,34 +2680,40 @@ export function getInstancedPropDefs() {
     ],
     // 5. Volcano
     obsidian_spike: [
-      { geo: getGeo('in_obs1', () => new THREE.ConeGeometry(0.42, 2.35, 5)), mat: stdMat('#1e1b4b', { metal: 0.55, rough: 0.22, emissive: '#4c1d95', emInt: 0.25 }), y: 1.15, rz: 0.12 },
-      { geo: getGeo('in_obs2', () => new THREE.ConeGeometry(0.28, 1.55, 5)), mat: stdMat('#312e81', { metal: 0.55, rough: 0.22 }), x: 0.45, y: 0.72, z: 0.2, rz: -0.38 },
+      { geo: getGeo('in_obs1', () => new THREE.ConeGeometry(0.55, 3.15, 5)), mat: stdMat('#1e1b4b', { metal: 0.55, rough: 0.22, emissive: '#4c1d95', emInt: 0.25 }), y: 1.52, rz: 0.12 },
+      { geo: getGeo('in_obs2', () => new THREE.ConeGeometry(0.36, 2.05, 5)), mat: stdMat('#312e81', { metal: 0.55, rough: 0.22 }), x: 0.58, y: 0.96, z: 0.24, rz: -0.38 },
     ],
     magma_vent: [
       { geo: getGeo('in_mgv', () => new THREE.CylinderGeometry(0.45, 0.92, 0.68, 8)), mat: stdMat('#292524', { flat: true, rough: 0.9 }), y: 0.34 },
       { geo: getGeo('in_mgl', () => new THREE.CylinderGeometry(0.36, 0.36, 0.12, 8)), mat: stdMat('#f97316', { emissive: '#ea580c', emInt: 1.6 }), y: 0.66 },
     ],
     charred_tree: [
-      { geo: makeFlaredTrunkGeo('in_cht', 2.0, 0.3, 0.14), mat: stdMat('#1c1917', { rough: 0.92 }), y: 0 },
-      { geo: getGeo('in_chb', () => new THREE.CylinderGeometry(0.06, 0.11, 1.0, 5)), mat: stdMat('#292524'), x: 0.38, y: 1.75, rz: -0.75 },
-      { geo: getGeo('in_che', () => new THREE.OctahedronGeometry(0.15, 0)), mat: stdMat('#f97316', { emissive: '#f97316', emInt: 1.5 }), x: 0.12, y: 1.1, z: 0.2 },
+      // Upgraded tall gnarled volcanic deadwood tree (~5.2m) with glowing magma embers
+      { geo: makeCurvedTrunkGeo('in_cht_v2', [[0, -0.35, 0], [-0.16, 1.55, 0.08], [0.18, 3.25, -0.12], [-0.06, 4.75, 0.06]], 0.42, 0.14, 10, 7, 1.48), mat: obsidianBark, y: 0 },
+      { geo: makeCurvedTrunkGeo('in_chb1_v2', [[0.06, 2.55, -0.04], [0.78, 3.35, 0.34], [1.35, 4.35, 0.58]], 0.16, 0.05, 6, 5, 1.0), mat: obsidianBark, y: 0 },
+      { geo: makeCurvedTrunkGeo('in_chb2_v2', [[-0.04, 2.85, 0.04], [-0.74, 3.65, -0.32], [-1.25, 4.65, -0.52]], 0.14, 0.05, 6, 5, 1.0), mat: obsidianBark, y: 0 },
+      { geo: getGeo('in_che_v2', () => new THREE.OctahedronGeometry(0.22, 0)), mat: stdMat('#f97316', { emissive: '#f97316', emInt: 1.55 }), x: 0.18, y: 1.95, z: 0.24 },
+      { geo: getGeo('in_che_v2', () => new THREE.OctahedronGeometry(0.22, 0)), mat: stdMat('#fde047', { emissive: '#f59e0b', emInt: 1.55 }), x: 1.32, y: 4.32, z: 0.56, sx: 0.85, sy: 0.85, sz: 0.85 },
     ],
     // 6. Tundra
     ice_crystal: [
-      { geo: getGeo('in_ic1', () => new THREE.ConeGeometry(0.44, 2.2, 6)), mat: stdMat('#bae6fd', { trans: true, op: 0.86, rough: 0.1, metal: 0.2, emissive: '#38bdf8', emInt: 0.4 }), y: 1.08, rz: 0.08 },
-      { geo: getGeo('in_ic2', () => new THREE.ConeGeometry(0.28, 1.45, 6)), mat: stdMat('#e0f2fe', { trans: true, op: 0.86, rough: 0.1, emissive: '#7dd3fc', emInt: 0.35 }), x: 0.42, y: 0.7, z: 0.16, rz: -0.36 },
-      { geo: getGeo('in_ic2', () => new THREE.ConeGeometry(0.28, 1.45, 6)), mat: stdMat('#7dd3fc', { trans: true, op: 0.86, rough: 0.12 }), x: -0.38, y: 0.62, z: -0.18, rz: 0.42 },
+      { geo: getGeo('in_ic1_v2', () => new THREE.ConeGeometry(0.56, 3.05, 6)), mat: stdMat('#bae6fd', { trans: true, op: 0.86, rough: 0.1, metal: 0.2, emissive: '#38bdf8', emInt: 0.42 }), y: 1.48, rz: 0.08 },
+      { geo: getGeo('in_ic2_v2', () => new THREE.ConeGeometry(0.36, 1.95, 6)), mat: stdMat('#e0f2fe', { trans: true, op: 0.86, rough: 0.1, emissive: '#7dd3fc', emInt: 0.38 }), x: 0.54, y: 0.94, z: 0.22, rz: -0.36 },
+      { geo: getGeo('in_ic2_v2', () => new THREE.ConeGeometry(0.36, 1.95, 6)), mat: stdMat('#7dd3fc', { trans: true, op: 0.86, rough: 0.12 }), x: -0.48, y: 0.84, z: -0.22, rz: 0.42 },
     ],
     frozen_bush: [
-      { geo: getGeo('in_fzb1', () => new THREE.DodecahedronGeometry(0.62, 1)), mat: stdMat('#93c5fd', { flat: true, rough: 0.72 }), y: 0.46 },
-      { geo: getGeo('in_fzb2', () => new THREE.DodecahedronGeometry(0.46, 1)), mat: stdMat('#f0f9ff', { flat: true, rough: 0.68 }), x: 0.24, y: 0.68, z: 0.14 },
+      { geo: makeSculptedCanopyGeo('in_fzb1_v2', 0.74, 0.58, 0.72, 171), mat: stdMat('#93c5fd', { rough: 0.72 }), y: 0.50 },
+      { geo: makeSculptedCanopyGeo('in_fzb2_v2', 0.56, 0.46, 0.54, 172), mat: stdMat('#f0f9ff', { rough: 0.68 }), x: 0.26, y: 0.74, z: 0.16 },
     ],
     // 7. Swamp
     glow_shroom: [
-      { geo: getGeo('in_gsst', () => new THREE.CylinderGeometry(0.12, 0.18, 0.88, 7)), mat: stdMat('#3f6212', { rough: 0.78 }), y: 0.44 },
-      { geo: getGeo('in_gscp', () => new THREE.SphereGeometry(0.56, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.56)), mat: stdMat('#84cc16', { emissive: '#65a30d', emInt: 0.95, rough: 0.35 }), y: 0.82 },
-      { geo: getGeo('in_gsst2', () => new THREE.CylinderGeometry(0.08, 0.11, 0.48, 6)), mat: stdMat('#3f6212'), x: 0.48, y: 0.24, z: 0.22 },
-      { geo: getGeo('in_gscp2', () => new THREE.SphereGeometry(0.32, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.56)), mat: stdMat('#a3e635', { emissive: '#84cc16', emInt: 1.0 }), x: 0.48, y: 0.44, z: 0.22 },
+      // Upgraded tall luminous sculpted swamp mushroom cluster (~3.2m)
+      { geo: makeCurvedTrunkGeo('in_gsst_v2', [[0, -0.2, 0], [-0.08, 0.95, 0.05], [0.06, 2.05, -0.04]], 0.28, 0.18, 8, 7, 1.38), mat: stdMat('#3f6212', { rough: 0.78 }), y: 0 },
+      { geo: makeMushroomCapGeo('in_gscp_v2', 1.15, 0.78, 7, 181), mat: stdMat('#84cc16', { emissive: '#65a30d', emInt: 0.88, rough: 0.36 }), x: 0.06, y: 1.92, z: -0.04 },
+      { geo: makeCurvedTrunkGeo('in_gsst2_v2', [[0.65, -0.2, 0.32], [0.85, 0.65, 0.42], [0.98, 1.25, 0.48]], 0.15, 0.10, 6, 6, 1.3), mat: stdMat('#3f6212', { rough: 0.78 }), y: 0 },
+      { geo: makeMushroomCapGeo('in_gscp2_v2', 0.62, 0.44, 6, 182), mat: stdMat('#a3e635', { emissive: '#84cc16', emInt: 0.95, rough: 0.36 }), x: 0.98, y: 1.18, z: 0.48 },
+      { geo: getGeo('in_gssp_v2', () => new THREE.SphereGeometry(0.14, 6, 5)), mat: stdMat('#ecfccb', { emissive: '#bef264', emInt: 1.4 }), x: 0.45, y: 2.38, z: 0.38 },
+      { geo: getGeo('in_gssp_v2', () => new THREE.SphereGeometry(0.14, 6, 5)), mat: stdMat('#ecfccb', { emissive: '#bef264', emInt: 1.4 }), x: -0.35, y: 2.42, z: -0.32, sx: 0.85, sy: 0.85, sz: 0.85 },
     ],
     toxic_bulb: [
       { geo: getGeo('in_txb', () => new THREE.SphereGeometry(0.42, 9, 7)), mat: stdMat('#4d7c0f', { rough: 0.45, emissive: '#84cc16', emInt: 0.55 }), y: 0.42 },
@@ -2150,19 +2726,24 @@ export function getInstancedPropDefs() {
     ],
     // 9. Pulau Bali & Sakura Bamboo
     bamboo_cluster: [
-      { geo: getGeo('in_bam1', () => new THREE.CylinderGeometry(0.1, 0.12, 3.6, 6)), mat: stdMat('#65a30d', { rough: 0.55 }), y: 1.8 },
-      { geo: getGeo('in_bam2', () => new THREE.CylinderGeometry(0.085, 0.1, 3.1, 6)), mat: stdMat('#84cc16', { rough: 0.55 }), x: 0.34, y: 1.55, z: 0.16, rz: -0.06 },
-      { geo: getGeo('in_bam3', () => new THREE.CylinderGeometry(0.08, 0.095, 2.75, 6)), mat: stdMat('#4d7c0f', { rough: 0.55 }), x: -0.28, y: 1.38, z: -0.18, rz: 0.08 },
-      { geo: getGeo('in_baml', () => new THREE.DodecahedronGeometry(0.72, 0)), mat: stdMat('#4ade80', { flat: true, rough: 0.72 }), x: 0.1, y: 3.45, z: 0.05 },
+      // Upgraded tall curved segmented bamboo grove (~6.4m) with lush feathery leaf sprays!
+      { geo: makeCurvedTrunkGeo('in_bam1_v2', [[0, -0.3, 0], [0.12, 2.2, 0.06], [0.28, 4.4, 0.14], [0.42, 6.2, 0.18]], 0.14, 0.08, 9, 7, 1.0), mat: stdMat('#65a30d', { rough: 0.54 }), y: 0 },
+      { geo: makeCurvedTrunkGeo('in_bam2_v2', [[0.42, -0.3, 0.22], [0.58, 1.9, 0.34], [0.78, 3.9, 0.48], [0.96, 5.4, 0.58]], 0.12, 0.07, 8, 6, 1.0), mat: stdMat('#84cc16', { rough: 0.54 }), y: 0 },
+      { geo: makeCurvedTrunkGeo('in_bam3_v2', [[-0.38, -0.3, -0.24], [-0.52, 1.7, -0.34], [-0.72, 3.5, -0.46], [-0.88, 4.85, -0.56]], 0.11, 0.06, 8, 6, 1.0), mat: stdMat('#4d7c0f', { rough: 0.56 }), y: 0 },
+      { geo: makeCurvedTrunkGeo('in_bam4_v2', [[0.14, -0.3, -0.42], [0.22, 1.5, -0.58], [0.34, 3.1, -0.76], [0.44, 4.35, -0.92]], 0.10, 0.06, 7, 6, 1.0), mat: stdMat('#65a30d', { rough: 0.54 }), y: 0 },
+      { geo: makeSculptedCanopyGeo('in_baml1_v2', 1.32, 0.72, 1.24, 191, 0.72, 1.14), mat: stdMat('#4ade80', { rough: 0.70 }), x: 0.42, y: 6.05, z: 0.18 },
+      { geo: makeSculptedCanopyGeo('in_baml2_v2', 1.08, 0.62, 1.02, 192, 0.70, 1.12), mat: stdMat('#22c55e', { rough: 0.72 }), x: 0.94, y: 5.25, z: 0.56 },
+      { geo: makeSculptedCanopyGeo('in_baml3_v2', 0.98, 0.58, 0.94, 193, 0.70, 1.12), mat: stdMat('#4ade80', { rough: 0.70 }), x: -0.84, y: 4.72, z: -0.54 },
     ],
     banana_tree: [
-      { geo: makeFlaredTrunkGeo('in_bnt', 1.95, 0.24, 0.16), mat: stdMat('#4d7c0f', { rough: 0.75 }), y: 0 },
-      { geo: frondGeo, mat: stdMat('#22c55e', { rough: 0.62, side: THREE.DoubleSide }), y: 1.95, ry: 0 },
-      { geo: frondGeo, mat: stdMat('#16a34a', { rough: 0.65, side: THREE.DoubleSide }), y: 1.95, ry: 1.25 },
-      { geo: frondGeo, mat: stdMat('#22c55e', { rough: 0.62, side: THREE.DoubleSide }), y: 1.95, ry: 2.5 },
-      { geo: frondGeo, mat: stdMat('#16a34a', { rough: 0.65, side: THREE.DoubleSide }), y: 1.95, ry: 3.75 },
-      { geo: frondGeo, mat: stdMat('#22c55e', { rough: 0.62, side: THREE.DoubleSide }), y: 1.95, ry: 5.0 },
-      { geo: getGeo('in_bnb', () => new THREE.ConeGeometry(0.22, 0.55, 6)), mat: stdMat('#facc15', { rough: 0.5 }), x: 0.25, y: 1.65, z: 0.18, rx: Math.PI },
+      { geo: makeFlaredTrunkGeo('in_bnt_v2', 2.85, 0.30, 0.18, 0.3), mat: stdMat('#4d7c0f', { rough: 0.75 }), y: 0 },
+      { geo: bananaFrondGeo, mat: stdMat('#22c55e', { rough: 0.62, side: THREE.DoubleSide }), y: 2.82, ry: 0, rx: 0.04 },
+      { geo: bananaFrondGeo, mat: stdMat('#16a34a', { rough: 0.65, side: THREE.DoubleSide }), y: 2.82, ry: 1.05, rx: 0.08 },
+      { geo: bananaFrondGeo, mat: stdMat('#22c55e', { rough: 0.62, side: THREE.DoubleSide }), y: 2.82, ry: 2.10, rx: 0.04 },
+      { geo: bananaFrondGeo, mat: stdMat('#16a34a', { rough: 0.65, side: THREE.DoubleSide }), y: 2.82, ry: 3.15, rx: 0.08 },
+      { geo: bananaFrondGeo, mat: stdMat('#22c55e', { rough: 0.62, side: THREE.DoubleSide }), y: 2.82, ry: 4.20, rx: 0.04 },
+      { geo: bananaFrondGeo, mat: stdMat('#4ade80', { rough: 0.60, side: THREE.DoubleSide }), y: 2.94, ry: 5.25, rx: -0.26, sx: 0.82, sy: 0.82, sz: 0.82 },
+      { geo: getGeo('in_bnb', () => new THREE.ConeGeometry(0.24, 0.68, 6)), mat: stdMat('#facc15', { rough: 0.5 }), x: 0.30, y: 2.42, z: 0.22, rx: Math.PI },
     ],
     canang_shrine: [
       // Traditional Balinese mini offering pedestal (Pelinggih) with colorful Canang Sari flowers
@@ -2178,13 +2759,13 @@ export function getInstancedPropDefs() {
       { geo: getGeo('in_zr3', () => new THREE.DodecahedronGeometry(0.24, 0)), mat: stdMat('#cbd5e1', { flat: true, rough: 0.8 }), y: 1.36 },
     ],
     pink_bush: [
-      { geo: getGeo('in_pkb1', () => new THREE.DodecahedronGeometry(0.64, 1)), mat: stdMat('#f472b6', { flat: true, rough: 0.75 }), y: 0.48 },
-      { geo: getGeo('in_pkb2', () => new THREE.DodecahedronGeometry(0.46, 1)), mat: stdMat('#fbcfe8', { flat: true, rough: 0.72 }), x: 0.4, y: 0.42, z: 0.2 },
+      { geo: makeSculptedCanopyGeo('in_pkb1_v2', 0.78, 0.60, 0.74, 201, 0.76, 1.12), mat: stdMat('#f472b6', { rough: 0.74 }), y: 0.52 },
+      { geo: makeSculptedCanopyGeo('in_pkb2_v2', 0.56, 0.46, 0.54, 202, 0.78, 1.14), mat: stdMat('#fbcfe8', { rough: 0.70 }), x: 0.44, y: 0.44, z: 0.22 },
     ],
     // 11. Crystal Canyon
     prism_cluster: [
-      { geo: getGeo('in_prc1', () => new THREE.OctahedronGeometry(0.55, 0)), mat: stdMat('#22d3ee', { emissive: '#06b6d4', emInt: 0.95, rough: 0.12, metal: 0.3 }), y: 1.1 },
-      { geo: getGeo('in_prc2', () => new THREE.OctahedronGeometry(0.32, 0)), mat: stdMat('#a855f7', { emissive: '#9333ea', emInt: 0.9, rough: 0.14 }), x: 0.56, y: 0.72, z: 0.2 },
+      { geo: getGeo('in_prc1', () => new THREE.OctahedronGeometry(0.68, 0)), mat: stdMat('#22d3ee', { emissive: '#06b6d4', emInt: 0.95, rough: 0.12, metal: 0.3 }), y: 1.35 },
+      { geo: getGeo('in_prc2', () => new THREE.OctahedronGeometry(0.42, 0)), mat: stdMat('#a855f7', { emissive: '#9333ea', emInt: 0.9, rough: 0.14 }), x: 0.68, y: 0.88, z: 0.24 },
     ],
     crystal_flower: [
       { geo: getGeo('in_crf', () => new THREE.OctahedronGeometry(0.28, 0)), mat: stdMat('#7dd3fc', { emissive: '#38bdf8', emInt: 1.1, rough: 0.1 }), y: 0.34 },
@@ -2192,8 +2773,10 @@ export function getInstancedPropDefs() {
     ],
     // 12. Undersea Kingdom
     sea_kelp: [
-      { geo: makeCurvedTrunkGeo('in_klp1', [[0, 0, 0], [0.16, 0.9, 0.08], [-0.12, 1.8, -0.06], [0.18, 2.7, 0.05]], 0.11, 0.05), mat: stdMat('#10b981', { emissive: '#059669', emInt: 0.35, rough: 0.5 }), y: 0 },
-      { geo: makeCurvedTrunkGeo('in_klp2', [[0.28, 0, 0.15], [0.14, 0.75, 0.2], [0.36, 1.5, 0.1], [0.22, 2.2, 0.18]], 0.09, 0.04), mat: stdMat('#34d399', { emissive: '#10b981', emInt: 0.35, rough: 0.5 }), y: 0 },
+      // Tall gracefully undulating undersea kelp ribbons (~4.8m!)
+      { geo: makeCurvedTrunkGeo('in_klp1_v2', [[0, -0.2, 0], [0.24, 1.45, 0.12], [-0.20, 3.05, -0.10], [0.28, 4.65, 0.08]], 0.16, 0.06, 11, 6, 1.0), mat: stdMat('#10b981', { emissive: '#059669', emInt: 0.42, rough: 0.48 }), y: 0 },
+      { geo: makeCurvedTrunkGeo('in_klp2_v2', [[0.38, -0.2, 0.20], [0.18, 1.25, 0.28], [0.52, 2.55, 0.12], [0.30, 3.85, 0.24]], 0.13, 0.05, 10, 6, 1.0), mat: stdMat('#34d399', { emissive: '#10b981', emInt: 0.42, rough: 0.48 }), y: 0 },
+      { geo: makeCurvedTrunkGeo('in_klp3_v2', [[-0.32, -0.2, -0.18], [-0.14, 1.05, -0.26], [-0.46, 2.25, -0.10], [-0.24, 3.35, -0.22]], 0.12, 0.04, 9, 6, 1.0), mat: stdMat('#059669', { emissive: '#047857', emInt: 0.38, rough: 0.5 }), y: 0 },
     ],
     giant_clam: [
       { geo: getGeo('in_clm1', () => new THREE.CylinderGeometry(0.74, 0.62, 0.24, 10)), mat: stdMat('#c084fc', { rough: 0.48 }), y: 0.14 },
@@ -2208,8 +2791,8 @@ export function getInstancedPropDefs() {
     ],
     // 13. Galaxy Realm
     star_crystal: [
-      { geo: getGeo('in_stc1', () => new THREE.OctahedronGeometry(0.56, 0)), mat: stdMat('#e879f9', { emissive: '#c084fc', emInt: 1.15, rough: 0.15 }), y: 1.35 },
-      { geo: getGeo('in_stcr', () => new THREE.TorusGeometry(0.88, 0.06, 6, 18)), mat: basicMat('#38bdf8', { trans: true, op: 0.82 }), y: 1.35, rx: 1.2 },
+      { geo: getGeo('in_stc1', () => new THREE.OctahedronGeometry(0.72, 0)), mat: stdMat('#e879f9', { emissive: '#c084fc', emInt: 1.15, rough: 0.15 }), y: 1.85 },
+      { geo: getGeo('in_stcr', () => new THREE.TorusGeometry(1.12, 0.07, 6, 18)), mat: basicMat('#38bdf8', { trans: true, op: 0.82 }), y: 1.85, rx: 1.2 },
     ],
     // 14. Dragon Palace
     dragon_banner: [
@@ -2226,16 +2809,24 @@ export function getInstancedPropDefs() {
       { geo: getGeo('in_ebf1', () => new THREE.ConeGeometry(0.58, 0.62, 6)), mat: stdMat('#b91c1c', { flat: true, emissive: '#ea580c', emInt: 0.55 }), y: 0.31 },
       { geo: getGeo('in_ebf2', () => new THREE.ConeGeometry(0.34, 0.76, 5)), mat: stdMat('#f97316', { flat: true, emissive: '#fb923c', emInt: 0.85 }), y: 0.46 },
     ],
-    // 15. Riverbank & Highland Assets (v32)
+    // 15. Riverbank & Highland Assets (v32 + v37 Grand Sweeping Willow!)
     willow_tree: [
-      { geo: makeCurvedTrunkGeo('in_wltr', [[0, 0, 0], [0.15, 1.1, 0.08], [0.42, 2.25, 0.14], [0.65, 3.15, 0.2]], 0.32, 0.14), mat: barkMat, y: 0 },
-      { geo: getGeo('in_wlc1', () => new THREE.DodecahedronGeometry(1.42, 1)), mat: stdMat('#22c55e', { flat: true, rough: 0.74 }), x: 0.58, y: 3.45, z: 0.18 },
-      { geo: getGeo('in_wlc2', () => new THREE.DodecahedronGeometry(1.05, 1)), mat: stdMat('#4ade80', { flat: true, rough: 0.72 }), x: -0.22, y: 3.18, z: -0.2 },
-      // Drooping willow curtain vines hanging toward the water!
-      { geo: getGeo('in_wlv', () => new THREE.CylinderGeometry(0.06, 0.02, 1.95, 5)), mat: stdMat('#4ade80', { rough: 0.75 }), x: 1.45, y: 2.05, z: 0.45 },
-      { geo: getGeo('in_wlv', () => new THREE.CylinderGeometry(0.06, 0.02, 1.95, 5)), mat: stdMat('#22c55e', { rough: 0.75 }), x: 1.12, y: 1.92, z: -0.58 },
-      { geo: getGeo('in_wlv', () => new THREE.CylinderGeometry(0.06, 0.02, 1.95, 5)), mat: stdMat('#4ade80', { rough: 0.75 }), x: -0.68, y: 1.88, z: 0.42 },
-      { geo: getGeo('in_wlv', () => new THREE.CylinderGeometry(0.06, 0.02, 1.95, 5)), mat: stdMat('#22c55e', { rough: 0.75 }), x: 0.25, y: 1.82, z: 1.12 },
+      ...buildRootButtresses('in_wl', barkMat, 4, 1.35, 1.15, 0.24, 0.10, 0.2),
+      { geo: makeCurvedTrunkGeo('in_wltr_v2', [[0, -0.4, 0], [0.22, 1.65, 0.10], [0.68, 3.45, 0.20], [1.05, 4.95, 0.28]], 0.52, 0.22, 12, 8, 1.50), mat: barkMat, y: 0 },
+      { geo: makeCurvedTrunkGeo('in_wlb1_v2', [[0.58, 3.35, 0.18], [1.55, 4.35, 0.65], [2.45, 4.95, 0.95]], 0.20, 0.09, 7, 6, 1.0), mat: barkMat, y: 0 },
+      { geo: makeCurvedTrunkGeo('in_wlb2_v2', [[0.48, 3.55, 0.16], [-0.45, 4.45, -0.35], [-1.35, 5.05, -0.68]], 0.19, 0.08, 7, 6, 1.0), mat: barkMat, y: 0 },
+      { geo: makeSculptedCanopyGeo('in_wlc1_v2', 2.25, 1.35, 2.15, 211), mat: stdMat('#22c55e', { rough: 0.74 }), x: 1.05, y: 5.55, z: 0.28 },
+      { geo: makeSculptedCanopyGeo('in_wlc2_v2', 1.78, 1.12, 1.72, 212), mat: stdMat('#4ade80', { rough: 0.72 }), x: 2.35, y: 5.15, z: 0.95 },
+      { geo: makeSculptedCanopyGeo('in_wlc3_v2', 1.68, 1.08, 1.62, 213), mat: stdMat('#16a34a', { rough: 0.76 }), x: -1.18, y: 5.25, z: -0.58 },
+      { geo: makeSculptedCanopyGeo('in_wlc4_v2', 1.55, 1.02, 1.48, 214), mat: stdMat('#86efac', { rough: 0.70 }), x: 0.65, y: 6.35, z: -0.15 },
+      // Graceful cascading willow curtain vines hanging toward the water!
+      { geo: getGeo('in_wlv_v2', () => new THREE.CylinderGeometry(0.075, 0.018, 3.35, 5)), mat: stdMat('#4ade80', { rough: 0.74 }), x: 2.95, y: 3.15, z: 1.25 },
+      { geo: getGeo('in_wlv_v2', () => new THREE.CylinderGeometry(0.075, 0.018, 3.35, 5)), mat: stdMat('#22c55e', { rough: 0.74 }), x: 2.25, y: 3.05, z: -0.78 },
+      { geo: getGeo('in_wlv_v2', () => new THREE.CylinderGeometry(0.075, 0.018, 3.35, 5)), mat: stdMat('#4ade80', { rough: 0.74 }), x: -1.65, y: 3.15, z: -0.85 },
+      { geo: getGeo('in_wlv_v2', () => new THREE.CylinderGeometry(0.075, 0.018, 3.35, 5)), mat: stdMat('#22c55e', { rough: 0.74 }), x: 0.65, y: 3.05, z: 2.05 },
+      { geo: getGeo('in_wlv_v2', () => new THREE.CylinderGeometry(0.075, 0.018, 3.35, 5)), mat: stdMat('#86efac', { rough: 0.72 }), x: 1.45, y: 3.12, z: 1.85 },
+      { geo: getGeo('in_wlv_v2', () => new THREE.CylinderGeometry(0.075, 0.018, 3.35, 5)), mat: stdMat('#22c55e', { rough: 0.74 }), x: -0.85, y: 3.08, z: 1.15 },
+      { geo: getGeo('in_wlv_v2', () => new THREE.CylinderGeometry(0.075, 0.018, 3.35, 5)), mat: stdMat('#4ade80', { rough: 0.74 }), x: 0.45, y: 3.18, z: -1.65 },
     ],
     river_boulder: [
       { geo: getGeo('in_rb1', () => new THREE.DodecahedronGeometry(0.76, 1)), mat: stdMat('#64748b', { flat: true, rough: 0.78 }), y: 0.36 },
@@ -2243,9 +2834,9 @@ export function getInstancedPropDefs() {
       { geo: getGeo('in_rbm', () => new THREE.SphereGeometry(0.56, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.48)), mat: stdMat('#4d7c0f', { flat: true, rough: 0.85 }), y: 0.62 },
     ],
     cliff_crag: [
-      { geo: getGeo('in_cc1', () => new THREE.ConeGeometry(0.95, 2.45, 5)), mat: stdMat('#64748b', { flat: true, rough: 0.88 }), y: 1.15, rz: 0.14 },
-      { geo: getGeo('in_cc2', () => new THREE.ConeGeometry(0.68, 1.72, 5)), mat: stdMat('#475569', { flat: true, rough: 0.9 }), x: 0.68, y: 0.78, z: 0.26, rz: -0.28 },
-      { geo: getGeo('in_cc3', () => new THREE.DodecahedronGeometry(0.65, 0)), mat: stdMat('#78716c', { flat: true, rough: 0.88 }), x: -0.52, y: 0.42, z: -0.22 },
+      { geo: getGeo('in_cc1', () => new THREE.ConeGeometry(1.18, 3.15, 5)), mat: stdMat('#64748b', { flat: true, rough: 0.88 }), y: 1.48, rz: 0.14 },
+      { geo: getGeo('in_cc2', () => new THREE.ConeGeometry(0.84, 2.25, 5)), mat: stdMat('#475569', { flat: true, rough: 0.9 }), x: 0.85, y: 1.02, z: 0.32, rz: -0.28 },
+      { geo: getGeo('in_cc3', () => new THREE.DodecahedronGeometry(0.82, 0)), mat: stdMat('#78716c', { flat: true, rough: 0.88 }), x: -0.65, y: 0.52, z: -0.28 },
     ],
   };
   const optimized = {};

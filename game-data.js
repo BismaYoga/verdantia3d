@@ -1623,6 +1623,32 @@ export function generateWorldData() {
     for (const n of npcs) markCircle(n.x, n.y, 2.2 * TILE);
     for (const ba of bossAltars) markCircle(ba.x, ba.y, 3.6 * TILE);
 
+    // Giant-Tree spatial spacing mask (ensures towering 10-16m ancient trees stay cleanly off roads/houses & frame scenic glades!)
+    const giantBlocked = new Uint8Array(MAP_W * MAP_H);
+    const tryClaimGiantSpot = (tx, ty, minSep = 10) => {
+      if (giantBlocked[ty * MAP_W + tx]) return false;
+      for (let dy = -3; dy <= 3; dy++) {
+        for (let dx = -3; dx <= 3; dx++) {
+          const nx = tx + dx, ny = ty + dy;
+          if (nx < 3 || ny < 3 || nx >= MAP_W - 3 || ny >= MAP_H - 3) return false;
+          const nidx = ny * MAP_W + nx;
+          if (reservedTile[nidx]) return false;
+          const nt = tiles[nidx];
+          if (nt === T_ROAD || nt === T_PLAZA || nt === T_BRIDGE || nt === T_WATER || nt === T_TROPICAL_WATER || nt === T_LAVA || nt === T_SHALLOW) return false;
+        }
+      }
+      const r2 = minSep * minSep;
+      const x0 = Math.max(0, tx - minSep), x1 = Math.min(MAP_W - 1, tx + minSep);
+      const y0 = Math.max(0, ty - minSep), y1 = Math.min(MAP_H - 1, ty + minSep);
+      for (let ny = y0; ny <= y1; ny++) {
+        const dy2 = (ny - ty) * (ny - ty);
+        for (let nx = x0; nx <= x1; nx++) {
+          if ((nx - tx) * (nx - tx) + dy2 <= r2) giantBlocked[ny * MAP_W + nx] = 1;
+        }
+      }
+      return true;
+    };
+
     for (let ty = 4; ty < MAP_H - 4; ty++) for (let tx = 4; tx < MAP_W - 4; tx++) {
       if (reservedTile[ty * MAP_W + tx]) continue;
       const t = getTile(tx, ty);
@@ -1630,18 +1656,22 @@ export function generateWorldData() {
       const wx = (tx + 0.25 + rng() * 0.5) * TILE, wy = (ty + 0.25 + rng() * 0.5) * TILE;
       const r = rng();
       if (t === T_FOREST) {
-        if (r < 0.21) props.push({ type: rng() < 0.5 ? 'pine' : 'oak', x: wx, y: wy, r: 19, hp: 3, maxHp: 3, shake: 0, respawn: 0 });
-        else if (r < 0.26) props.push({ type: 'berry', x: wx, y: wy, r: 15, hp: 2, maxHp: 2, shake: 0, respawn: 0 });
-        else if (r < 0.285) props.push({ type: 'rock', x: wx, y: wy, r: 16, hp: 3, maxHp: 3, shake: 0, respawn: 0 });
-        else if (r < 0.305) props.push({ type: 'fallen_log', x: wx, y: wy, r: 18, hp: 3, maxHp: 3, shake: 0, respawn: 0 });
-        else if (r < 0.325) props.push({ type: 'tree_stump', x: wx, y: wy, r: 13, hp: 3, maxHp: 3, shake: 0, respawn: 0 });
-        else if (r < 0.365) props.push({ type: 'red_mushroom', x: wx, y: wy, r: 0, hp: 99, maxHp: 99, respawn: 0 });
-        else if (r < 0.415) props.push({ type: 'fern_bush', x: wx, y: wy, r: 0, hp: 99, maxHp: 99, respawn: 0 });
+        if (r < 0.032 && tryClaimGiantSpot(tx, ty, 9)) {
+          props.push({ type: rng() < 0.54 ? 'giant_pine' : 'great_oak', x: wx, y: wy, r: 28, hp: 6, maxHp: 6, shake: 0, respawn: 0 });
+        } else if (r < 0.205) props.push({ type: rng() < 0.5 ? 'pine' : 'oak', x: wx, y: wy, r: 19, hp: 3, maxHp: 3, shake: 0, respawn: 0 });
+        else if (r < 0.255) props.push({ type: 'berry', x: wx, y: wy, r: 15, hp: 2, maxHp: 2, shake: 0, respawn: 0 });
+        else if (r < 0.282) props.push({ type: 'rock', x: wx, y: wy, r: 16, hp: 3, maxHp: 3, shake: 0, respawn: 0 });
+        else if (r < 0.302) props.push({ type: 'fallen_log', x: wx, y: wy, r: 18, hp: 3, maxHp: 3, shake: 0, respawn: 0 });
+        else if (r < 0.322) props.push({ type: 'tree_stump', x: wx, y: wy, r: 13, hp: 3, maxHp: 3, shake: 0, respawn: 0 });
+        else if (r < 0.362) props.push({ type: 'red_mushroom', x: wx, y: wy, r: 0, hp: 99, maxHp: 99, respawn: 0 });
+        else if (r < 0.412) props.push({ type: 'fern_bush', x: wx, y: wy, r: 0, hp: 99, maxHp: 99, respawn: 0 });
       } else if (t === T_GRASS) {
         const dvG = dist(tx, ty, VILLAGE_CX, VILLAGE_CY);
         const inCoreV = dvG < VILLAGE_CORE_SAFE_R;
         const inOuterV = dvG >= VILLAGE_CORE_SAFE_R && dvG < VILLAGE_R;
-        if (!inCoreV && r < (inOuterV ? 0.055 : 0.08)) props.push({ type: 'oak', x: wx, y: wy, r: 18, hp: 3, maxHp: 3, shake: 0, respawn: 0 });
+        if (!inCoreV && r < (inOuterV ? 0.018 : 0.024) && tryClaimGiantSpot(tx, ty, inOuterV ? 12 : 10)) {
+          props.push({ type: 'great_oak', x: wx, y: wy, r: 28, hp: 6, maxHp: 6, shake: 0, respawn: 0 });
+        } else if (!inCoreV && r < (inOuterV ? 0.055 : 0.08)) props.push({ type: 'oak', x: wx, y: wy, r: 18, hp: 3, maxHp: 3, shake: 0, respawn: 0 });
         else if (inCoreV && r < 0.022 && dvG > 10) props.push({ type: 'oak', x: wx, y: wy, r: 18, hp: 3, maxHp: 3, shake: 0, respawn: 0 });
         else if (r < (inCoreV ? 0.04 : (inOuterV ? 0.09 : 0.125))) props.push({ type: 'berry', x: wx, y: wy, r: 14, hp: 2, maxHp: 2, shake: 0, respawn: 0 });
         else if (!inCoreV && r < (inOuterV ? 0.125 : 0.165)) props.push({ type: 'wild_bush', x: wx, y: wy, r: 15, hp: 2, maxHp: 2, shake: 0, respawn: 0 });
@@ -1652,7 +1682,8 @@ export function generateWorldData() {
         if (r < 0.075) props.push({ type: 'cattail', x: wx, y: wy, r: 0, hp: 99, maxHp: 99, respawn: 0 });
         else if (r < 0.14) props.push({ type: 'lotus_flower', x: wx, y: wy, r: 0, hp: 99, maxHp: 99, respawn: 0 });
       } else if (t === T_SAND) {
-        if (r < 0.05) props.push({ type: 'cactus', x: wx, y: wy, r: 14, hp: 2, maxHp: 2, shake: 0, respawn: 0 });
+        if (r < 0.015 && tryClaimGiantSpot(tx, ty, 11)) props.push({ type: 'giant_cactus', x: wx, y: wy, r: 22, hp: 5, maxHp: 5, shake: 0, respawn: 0 });
+        else if (r < 0.05) props.push({ type: 'cactus', x: wx, y: wy, r: 14, hp: 2, maxHp: 2, shake: 0, respawn: 0 });
         else if (r < 0.068) props.push({ type: 'ruin', x: wx, y: wy, r: 22, hp: 999, maxHp: 999, shake: 0, respawn: 0 });
         else if (r < 0.092) props.push({ type: 'ore', x: wx, y: wy, r: 17, hp: 4, maxHp: 4, shake: 0, respawn: 0 });
         else if (r < 0.125) props.push({ type: 'agave', x: wx, y: wy, r: 12, hp: 2, maxHp: 2, shake: 0, respawn: 0 });
@@ -1660,34 +1691,42 @@ export function generateWorldData() {
         else if (r < 0.17) props.push({ type: 'dead_bush', x: wx, y: wy, r: 0, hp: 99, maxHp: 99, respawn: 0 });
         else if (r < 0.188) props.push({ type: 'driftwood', x: wx, y: wy, r: 12, hp: 3, maxHp: 3, respawn: 0 });
       } else if (t === T_BASALT || t === T_STONE) {
-        if (r < 0.075) props.push({ type: 'ore', x: wx, y: wy, r: 18, hp: 4, maxHp: 4, shake: 0, respawn: 0 });
+        if (r < 0.018 && tryClaimGiantSpot(tx, ty, 11)) props.push({ type: 'ancient_volcano_tree', x: wx, y: wy, r: 26, hp: 6, maxHp: 6, shake: 0, respawn: 0 });
+        else if (r < 0.075) props.push({ type: 'ore', x: wx, y: wy, r: 18, hp: 4, maxHp: 4, shake: 0, respawn: 0 });
         else if (r < 0.11) props.push({ type: 'lavaRock', x: wx, y: wy, r: 20, hp: 5, maxHp: 5, shake: 0, respawn: 0 });
         else if (r < 0.14) props.push({ type: 'obsidian_spike', x: wx, y: wy, r: 16, hp: 5, maxHp: 5, shake: 0, respawn: 0 });
         else if (r < 0.165) props.push({ type: 'magma_vent', x: wx, y: wy, r: 18, hp: 999, maxHp: 999, respawn: 0 });
         else if (r < 0.188) props.push({ type: 'charred_tree', x: wx, y: wy, r: 14, hp: 3, maxHp: 3, respawn: 0 });
       } else if (t === T_SNOW) {
-        if (r < 0.11) props.push({ type: 'pine', x: wx, y: wy, r: 19, hp: 3, maxHp: 3, shake: 0, respawn: 0 });
+        if (r < 0.028 && tryClaimGiantSpot(tx, ty, 10)) props.push({ type: 'giant_pine', x: wx, y: wy, r: 28, hp: 6, maxHp: 6, shake: 0, respawn: 0 });
+        else if (r < 0.11) props.push({ type: 'pine', x: wx, y: wy, r: 19, hp: 3, maxHp: 3, shake: 0, respawn: 0 });
         else if (r < 0.155) props.push({ type: 'ore', x: wx, y: wy, r: 17, hp: 4, maxHp: 4, shake: 0, respawn: 0 });
         else if (r < 0.195) props.push({ type: 'ice_crystal', x: wx, y: wy, r: 16, hp: 4, maxHp: 4, shake: 0, respawn: 0 });
         else if (r < 0.235) props.push({ type: 'frozen_bush', x: wx, y: wy, r: 14, hp: 2, maxHp: 2, respawn: 0 });
       } else if (t === T_SWAMP) {
-        if (r < 0.085) props.push({ type: 'oak', x: wx, y: wy, r: 19, hp: 3, maxHp: 3, shake: 0, respawn: 0 });
+        if (r < 0.028 && tryClaimGiantSpot(tx, ty, 9)) {
+          props.push({ type: rng() < 0.62 ? 'giant_shroom' : 'great_oak', x: wx, y: wy, r: 26, hp: 6, maxHp: 6, shake: 0, respawn: 0 });
+        } else if (r < 0.085) props.push({ type: 'oak', x: wx, y: wy, r: 19, hp: 3, maxHp: 3, shake: 0, respawn: 0 });
         else if (r < 0.13) props.push({ type: 'berry', x: wx, y: wy, r: 14, hp: 2, maxHp: 2, shake: 0, respawn: 0 });
         else if (r < 0.18) props.push({ type: 'glow_shroom', x: wx, y: wy, r: 14, hp: 3, maxHp: 3, respawn: 0 });
         else if (r < 0.215) props.push({ type: 'toxic_bulb', x: wx, y: wy, r: 12, hp: 2, maxHp: 2, respawn: 0 });
         else if (r < 0.232) props.push({ type: 'willow_stump', x: wx, y: wy, r: 18, hp: 999, maxHp: 999, respawn: 0 });
       } else if (t === T_ASTRAL) {
-        if (r < 0.08) props.push({ type: 'ore', x: wx, y: wy, r: 18, hp: 4, maxHp: 4, shake: 0, respawn: 0 });
+        if (r < 0.018 && tryClaimGiantSpot(tx, ty, 11)) props.push({ type: 'giant_crystal', x: wx, y: wy, r: 26, hp: 6, maxHp: 6, shake: 0, respawn: 0 });
+        else if (r < 0.08) props.push({ type: 'ore', x: wx, y: wy, r: 18, hp: 4, maxHp: 4, shake: 0, respawn: 0 });
         else if (r < 0.115) props.push({ type: 'ruin', x: wx, y: wy, r: 22, hp: 999, maxHp: 999, shake: 0, respawn: 0 });
         else if (r < 0.165) props.push({ type: 'star_flower', x: wx, y: wy, r: 0, hp: 99, maxHp: 99, respawn: 0 });
         else if (r < 0.19) props.push({ type: 'prism_cluster', x: wx, y: wy, r: 15, hp: 4, maxHp: 4, respawn: 0 });
       } else if (t === T_WHITE_SAND) {
-        if (r < 0.085) props.push({ type: 'palm', x: wx, y: wy, r: 18, hp: 4, maxHp: 4, shake: 0, respawn: 0 });
+        if (r < 0.024 && tryClaimGiantSpot(tx, ty, 10)) props.push({ type: 'giant_palm', x: wx, y: wy, r: 24, hp: 6, maxHp: 6, shake: 0, respawn: 0 });
+        else if (r < 0.085) props.push({ type: 'palm', x: wx, y: wy, r: 18, hp: 4, maxHp: 4, shake: 0, respawn: 0 });
         else if (r < 0.11) props.push({ type: 'bali_umbrella', x: wx, y: wy, r: 14, hp: 999, maxHp: 999, col: rng() < 0.5 ? '#ef4444' : '#facc15', respawn: 0 });
         else if (r < 0.135) props.push({ type: 'driftwood', x: wx, y: wy, r: 12, hp: 3, maxHp: 3, respawn: 0 });
         else if (r < 0.16) props.push({ type: 'agave', x: wx, y: wy, r: 11, hp: 2, maxHp: 2, respawn: 0 });
       } else if (t === T_TROPICAL) {
-        if (r < 0.075) props.push({ type: 'palm', x: wx, y: wy, r: 18, hp: 4, maxHp: 4, shake: 0, respawn: 0 });
+        if (r < 0.026 && tryClaimGiantSpot(tx, ty, 10)) {
+          props.push({ type: rng() < 0.56 ? 'giant_palm' : 'giant_bamboo', x: wx, y: wy, r: 24, hp: 6, maxHp: 6, shake: 0, respawn: 0 });
+        } else if (r < 0.075) props.push({ type: 'palm', x: wx, y: wy, r: 18, hp: 4, maxHp: 4, shake: 0, respawn: 0 });
         else if (r < 0.115) props.push({ type: 'frangipani', x: wx, y: wy, r: 16, hp: 3, maxHp: 3, shake: 0, respawn: 0 });
         else if (r < 0.15) props.push({ type: 'banana_tree', x: wx, y: wy, r: 14, hp: 3, maxHp: 3, shake: 0, respawn: 0 });
         else if (r < 0.185) props.push({ type: 'bamboo_cluster', x: wx, y: wy, r: 15, hp: 3, maxHp: 3, shake: 0, respawn: 0 });
@@ -1698,19 +1737,23 @@ export function generateWorldData() {
         if (r < 0.035) props.push({ type: 'bali_umbrella', x: wx, y: wy, r: 14, hp: 999, maxHp: 999, col: '#facc15', respawn: 0 });
         else if (r < 0.055) props.push({ type: 'canang_shrine', x: wx, y: wy, r: 15, hp: 999, maxHp: 999, respawn: 0 });
       } else if (t === T_SAKURA) {
-        if (r < 0.11) props.push({ type: 'sakura_tree', x: wx, y: wy, r: 20, hp: 4, maxHp: 4, shake: 0, respawn: 0 });
+        if (r < 0.030 && tryClaimGiantSpot(tx, ty, 10)) {
+          props.push({ type: rng() < 0.68 ? 'great_sakura' : 'giant_bamboo', x: wx, y: wy, r: 28, hp: 6, maxHp: 6, shake: 0, respawn: 0 });
+        } else if (r < 0.11) props.push({ type: 'sakura_tree', x: wx, y: wy, r: 20, hp: 4, maxHp: 4, shake: 0, respawn: 0 });
         else if (r < 0.135) props.push({ type: 'toro_lamp', x: wx, y: wy, r: 12, hp: 999, maxHp: 999, shake: 0, respawn: 0 });
         else if (r < 0.165) props.push({ type: 'bamboo_cluster', x: wx, y: wy, r: 15, hp: 3, maxHp: 3, respawn: 0 });
         else if (r < 0.19) props.push({ type: 'zen_rock', x: wx, y: wy, r: 16, hp: 999, maxHp: 999, respawn: 0 });
         else if (r < 0.22) props.push({ type: 'pink_bush', x: wx, y: wy, r: 14, hp: 2, maxHp: 2, respawn: 0 });
         else if (r < 0.255) props.push({ type: 'flower', x: wx, y: wy, r: 0, hp: 99, maxHp: 99, col: '#f9a8d4', respawn: 0 });
       } else if (t === T_CRYSTAL) {
-        if (r < 0.075) props.push({ type: 'crystal_spire', x: wx, y: wy, r: 20, hp: 5, maxHp: 5, shake: 0, respawn: 0 });
+        if (r < 0.022 && tryClaimGiantSpot(tx, ty, 11)) props.push({ type: 'giant_crystal', x: wx, y: wy, r: 26, hp: 6, maxHp: 6, shake: 0, respawn: 0 });
+        else if (r < 0.075) props.push({ type: 'crystal_spire', x: wx, y: wy, r: 20, hp: 5, maxHp: 5, shake: 0, respawn: 0 });
         else if (r < 0.10) props.push({ type: 'rune_stone', x: wx, y: wy, r: 18, hp: 999, maxHp: 999, shake: 0, respawn: 0 });
         else if (r < 0.135) props.push({ type: 'prism_cluster', x: wx, y: wy, r: 16, hp: 4, maxHp: 4, respawn: 0 });
         else if (r < 0.175) props.push({ type: 'crystal_flower', x: wx, y: wy, r: 0, hp: 99, maxHp: 99, respawn: 0 });
       } else if (t === T_UNDERSEA) {
-        if (r < 0.065) props.push({ type: 'coral_tree', x: wx, y: wy, r: 16, hp: 999, maxHp: 999, col: rng() < 0.5 ? '#fb7185' : '#2dd4bf', respawn: 0 });
+        if (r < 0.020 && tryClaimGiantSpot(tx, ty, 11)) props.push({ type: 'giant_coral', x: wx, y: wy, r: 24, hp: 999, maxHp: 999, respawn: 0 });
+        else if (r < 0.065) props.push({ type: 'coral_tree', x: wx, y: wy, r: 16, hp: 999, maxHp: 999, col: rng() < 0.5 ? '#fb7185' : '#2dd4bf', respawn: 0 });
         else if (r < 0.09) props.push({ type: 'sea_pillar', x: wx, y: wy, r: 18, hp: 999, maxHp: 999, respawn: 0 });
         else if (r < 0.145) props.push({ type: 'sea_kelp', x: wx, y: wy, r: 0, hp: 99, maxHp: 99, respawn: 0 });
         else if (r < 0.175) props.push({ type: 'giant_clam', x: wx, y: wy, r: 18, hp: 999, maxHp: 999, respawn: 0 });
@@ -1721,11 +1764,33 @@ export function generateWorldData() {
         else if (r < 0.12) props.push({ type: 'star_crystal', x: wx, y: wy, r: 16, hp: 999, maxHp: 999, respawn: 0 });
         else if (r < 0.16) props.push({ type: 'star_flower', x: wx, y: wy, r: 0, hp: 99, maxHp: 99, respawn: 0 });
       } else if (t === T_DRAGON_FLOOR) {
-        if (r < 0.055) props.push({ type: 'dragon_brazier', x: wx, y: wy, r: 14, hp: 999, maxHp: 999, respawn: 0 });
+        if (r < 0.015 && tryClaimGiantSpot(tx, ty, 12)) props.push({ type: 'ancient_volcano_tree', x: wx, y: wy, r: 26, hp: 999, maxHp: 999, respawn: 0 });
+        else if (r < 0.055) props.push({ type: 'dragon_brazier', x: wx, y: wy, r: 14, hp: 999, maxHp: 999, respawn: 0 });
         else if (r < 0.08) props.push({ type: 'dragon_pillar', x: wx, y: wy, r: 20, hp: 999, maxHp: 999, respawn: 0 });
         else if (r < 0.105) props.push({ type: 'dragon_banner', x: wx, y: wy, r: 11, hp: 999, maxHp: 999, respawn: 0 });
         else if (r < 0.13) props.push({ type: 'jade_urn', x: wx, y: wy, r: 16, hp: 999, maxHp: 999, respawn: 0 });
         else if (r < 0.17) props.push({ type: 'ember_fern', x: wx, y: wy, r: 0, hp: 99, maxHp: 99, respawn: 0 });
+      }
+    }
+
+    // 4 Hand-Curated Guardian Ancient Trees in Core Village Corner Parks (away from roads & houses, instant wow-factor at spawn!)
+    for (const [gx, gy, gType] of [
+      [VILLAGE_CX - 14, VILLAGE_CY - 13, 'great_oak'],
+      [VILLAGE_CX + 14, VILLAGE_CY - 13, 'great_oak'],
+      [VILLAGE_CX - 14, VILLAGE_CY + 14, 'great_sakura'],
+      [VILLAGE_CX + 14, VILLAGE_CY + 14, 'great_oak'],
+    ]) {
+      let bestX = gx, bestY = gy, found = false;
+      for (let rad = 0; rad <= 5 && !found; rad++) {
+        for (let dy = -rad; dy <= rad && !found; dy++) {
+          for (let dx = -rad; dx <= rad && !found; dx++) {
+            const cx = gx + dx, cy = gy + dy;
+            if (tryClaimGiantSpot(cx, cy, 8)) { bestX = cx; bestY = cy; found = true; }
+          }
+        }
+      }
+      if (found) {
+        props.push({ type: gType, x: (bestX + 0.5) * TILE, y: (bestY + 0.5) * TILE, r: 28, hp: 999, maxHp: 999, shake: 0, respawn: 0 });
       }
     }
 
