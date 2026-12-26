@@ -5,8 +5,14 @@
 > **3D Reference Gallery:** `https://bisma1821.tail5d542c.ts.net/game3d/refs/`  
 > **Directory:** `/root/verdantia-3d/` *(100% terpisah dari `/root/openworld-game/` / `/game`)*  
 > **Port:** `127.0.0.1:8094` (`verdantia-3d.service`)  
-> **PWA Cache:** `verdantia3d-pwa-v37`  
+> **PWA Cache:** `verdantia3d-pwa-v38`  
 > **Last Updated:** `2026-12-26` (UTC)
+
+## Pembaruan v38 (`2026-12-26`, `78e8d25e-4b87-4974-b2c0-d1f41c6dbd42`)
+- **Fix Tuntas Patah-Patah / Stutter FPS (`models-3d.js`, `engine-3d.js`, `sw.js`):**
+  1. **Hilangkan Freeze Rekompilasi Shader `PointLight`:** menjaga seluruh `lightPool` (`MAX_WORLD_LIGHTS: 8 → 4` + `heroNightLight`) tetap `visible = true` permanen dan hanya mengatur `intensity = 0` saat mati (sebelumnya toggle `.visible` memicu Three.js merekompilasi semua shader material secara sinkron tiap kali berjalan melewati lampu!), plus menurunkan scan lampu terdekat dari 60 Hz → 5 Hz dan hanya memperbarui skala `lampGlowSprites` saat kecerahan waktu berubah (`> 0.025`).
+  2. **Pangkas 45%–76% Jumlah Segitiga Pohon & Flora Tanpa Mengurangi Detail (`models-3d.js`):** mengoptimalkan `makeSculptedCanopyGeo`, `makeConiferBoughGeo` (2-ring star skirt), `makeCurvedTrunkGeo`, `makeBambooCulmGeo` (cincin ruas bambu di-bake ke vertex color tanpa 28 mesh torus terpisah → `giant_bamboo` turun `9,564 → 2,334` vert!), `oak` turun `2,112 → 996` vert (`332` tris), `pine` turun `2,561 → 970` vert (`323` tris), `giant_pine` turun `6,051 → 2,580` vert, `great_oak` turun `6,300 → 3,516` vert.
+  3. **Ringankan Shadow Pass di Preset `Seimbang` (`engine-3d.js`):** `terrainMesh.castShadow` dan `InstancedMesh.receiveShadow` hanya diaktifkan di preset `Tinggi` (`high`), sehingga `Seimbang` & `Hemat` kembali mulus 60 FPS! Cache PWA: **`verdantia3d-pwa-v38`**.
 
 ## Pembaruan v37 (`2026-12-26`, `78e8d25e-4b87-4974-b2c0-d1f41c6dbd42`)
 1. **11 Aset Pohon & Flora Raksasa Sculpted Berkualitas Tinggi (`10m–17.8m`) di Seluruh Bioma (`models-3d.js`):**

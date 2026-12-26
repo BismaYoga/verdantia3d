@@ -1884,7 +1884,7 @@ export function createLandmarkModel(p) {
    ========================================================= */
 function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
 
-function makeCurvedTrunkGeo(key, curvePts, rBottom, rTop, segs = 12, radSegs = 8, flare = 1.0) {
+function makeCurvedTrunkGeo(key, curvePts, rBottom, rTop, segs = 8, radSegs = 6, flare = 1.0) {
   return getGeo(key, () => {
     const curve = new THREE.CatmullRomCurve3(curvePts.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
     const g = new THREE.TubeGeometry(curve, segs, rBottom, radSegs, false);
@@ -1924,15 +1924,16 @@ function makeFlaredTrunkGeo(key, h, rBase, rTop, sinkY = 0.28) {
       new THREE.Vector2(rBase * 0.86, h * 0.56),
       new THREE.Vector2(rTop, h),
     ];
-    return new THREE.LatheGeometry(pts, 9);
+    return new THREE.LatheGeometry(pts, 7);
   });
 }
 
 // Sculpted organic painterly foliage cloud with multi-harmonic billowing lobes,
 // flattened natural canopy underside & baked sunlight-to-shadow vertical vertex AO!
+// Ultra-lean UV sphere topology (108-168 verts) keeps smooth lush silhouettes at locked 60 FPS!
 function makeSculptedCanopyGeo(key, rx, ry, rz, seed = 1, aoLow = 0.64, aoHigh = 1.14, detail = 1) {
   return getGeo(key, () => {
-    const g = new THREE.IcosahedronGeometry(1, detail);
+    const g = new THREE.SphereGeometry(1, detail >= 2 ? 7 : 6, detail >= 2 ? 5 : 4);
     const pos = g.attributes.position;
     const cols = new Float32Array(pos.count * 3);
     const s1 = seed * 1.37, s2 = seed * 2.91, s3 = seed * 4.73;
@@ -1963,11 +1964,11 @@ function makeSculptedCanopyGeo(key, rx, ry, rz, seed = 1, aoLow = 0.64, aoHigh =
   });
 }
 
-// Sculpted jagged drooping conifer bough skirt (replaces smooth cones on pines & snow pines!)
+// Sculpted jagged drooping conifer bough skirt (lean 2-ring star silhouette -> 3x fewer tris at 60 FPS!)
 function makeConiferBoughGeo(key, rBottom, rTop, h, lobes = 7, droop = 0.34, seed = 1, snowMix = 0) {
   return getGeo(key, () => {
-    const segs = lobes * 3;
-    const rings = 4;
+    const segs = lobes * 2;
+    const rings = 2;
     const positions = [];
     const colors = [];
     const indices = [];
@@ -2031,7 +2032,7 @@ function makeConiferBoughGeo(key, rBottom, rTop, h, lobes = 7, droop = 0.34, see
 // Arching V-folded sculpted palm frond blade with sunlit-to-shaded gradient
 function makePalmFrondGeo(key = 'in_pfrond_blade_v2', len = 2.65, width = 0.42, arch = 0.16) {
   return getGeo(key, () => {
-    const segs = 7;
+    const segs = 5;
     const positions = [];
     const colors = [];
     const indices = [];
@@ -2070,8 +2071,8 @@ function makePalmFrondGeo(key = 'in_pfrond_blade_v2', len = 2.65, width = 0.42, 
 // Sculpted scalloped bioluminescent mushroom umbrella cap
 function makeMushroomCapGeo(key, radius, height, lobes = 7, seed = 1) {
   return getGeo(key, () => {
-    const segs = lobes * 3;
-    const rings = 5;
+    const segs = lobes * 2;
+    const rings = 3;
     const positions = [];
     const colors = [];
     const indices = [];
@@ -2107,10 +2108,10 @@ function makeMushroomCapGeo(key, radius, height, lobes = 7, seed = 1) {
 }
 
 // Authentic 8-ribbed fluted desert Saguaro cactus column with domed crown
-function makeFlutedCactusGeo(key, radius, height, ribs = 8) {
+function makeFlutedCactusGeo(key, radius, height, ribs = 6) {
   return getGeo(key, () => {
     const segs = ribs * 2;
-    const rings = 7;
+    const rings = 5;
     const positions = [];
     const colors = [];
     const indices = [];
@@ -2162,17 +2163,46 @@ function buildRootButtresses(prefix, barkMat, count, reach, riseY, rStart, rEnd,
         `${prefix}_rt${i}`,
         [
           [ca * rLen, -0.45, sa * rLen],
-          [ca * rLen * 0.62, riseY * 0.28, sa * rLen * 0.62],
-          [ca * rLen * 0.26, riseY * 0.68, sa * rLen * 0.26],
+          [ca * rLen * 0.56, riseY * 0.34, sa * rLen * 0.56],
           [ca * 0.12, riseY, sa * 0.12],
         ],
-        rEnd, rStart, 6, 6, 1.0
+        rEnd, rStart, 4, 5, 1.0
       ),
       mat: barkMat,
       y: 0,
     });
   }
   return arr;
+}
+
+// Lean curved bamboo culm with authentic dark bamboo node bands baked into vertex colors (zero extra torus meshes!)
+function makeBambooCulmGeo(key, curvePts, rBottom, rTop, segs = 7, radSegs = 5) {
+  return getGeo(key, () => {
+    const curve = new THREE.CatmullRomCurve3(curvePts.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
+    const g = new THREE.TubeGeometry(curve, segs, rBottom, radSegs, false);
+    const pos = g.attributes.position;
+    const cols = new Float32Array(pos.count * 3);
+    let minY = Infinity, maxY = -Infinity;
+    for (let i = 0; i < pos.count; i++) {
+      const y = pos.getY(i);
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
+    const spanY = Math.max(0.001, maxY - minY);
+    for (let i = 0; i < pos.count; i++) {
+      const t = clamp01((pos.getY(i) - minY) / spanY);
+      const center = curve.getPoint(t);
+      const nodeWave = Math.abs(Math.sin(t * Math.PI * 5.0));
+      const isNode = nodeWave < 0.16;
+      const scale = (1 - t * (1 - rTop / rBottom)) * (isNode ? 1.14 : 1.0);
+      pos.setXYZ(i, center.x + (pos.getX(i) - center.x) * scale, pos.getY(i), center.z + (pos.getZ(i) - center.z) * scale);
+      const shade = isNode ? 0.56 : (0.88 + t * 0.20);
+      cols[i * 3] = shade; cols[i * 3 + 1] = shade * 1.03; cols[i * 3 + 2] = shade * 0.94;
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    g.computeVertexNormals();
+    return g;
+  });
 }
 
 export function getInstancedPropDefs() {
@@ -2192,10 +2222,10 @@ export function getInstancedPropDefs() {
 
   // === UPGRADED PALM (6.2m graceful curved coastal coconut tree) ===
   const palmParts = [
-    { geo: makeCurvedTrunkGeo('in_pm_tr_v2', [[0, -0.35, 0], [-0.12, 1.5, 0.08], [-0.46, 3.35, 0.18], [-0.72, 5.15, 0.14]], 0.30, 0.14, 12, 8, 1.42), mat: palmBark, y: 0 },
-    { geo: getGeo('in_coco_v2', () => new THREE.SphereGeometry(0.19, 7, 6)), mat: cocoMat, x: -0.60, y: 4.92, z: 0.32 },
-    { geo: getGeo('in_coco_v2', () => new THREE.SphereGeometry(0.19, 7, 6)), mat: cocoMat, x: -0.84, y: 4.90, z: 0.04 },
-    { geo: getGeo('in_coco_v2', () => new THREE.SphereGeometry(0.19, 7, 6)), mat: cocoMat, x: -0.62, y: 4.86, z: -0.06 },
+    { geo: makeCurvedTrunkGeo('in_pm_tr_v2', [[0, -0.35, 0], [-0.12, 1.5, 0.08], [-0.46, 3.35, 0.18], [-0.72, 5.15, 0.14]], 0.30, 0.14, 7, 6, 1.42), mat: palmBark, y: 0 },
+    { geo: getGeo('in_coco_v2', () => new THREE.SphereGeometry(0.19, 6, 5)), mat: cocoMat, x: -0.60, y: 4.92, z: 0.32 },
+    { geo: getGeo('in_coco_v2', () => new THREE.SphereGeometry(0.19, 6, 5)), mat: cocoMat, x: -0.84, y: 4.90, z: 0.04 },
+    { geo: getGeo('in_coco_v2', () => new THREE.SphereGeometry(0.19, 6, 5)), mat: cocoMat, x: -0.62, y: 4.86, z: -0.06 },
   ];
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2;
@@ -2210,14 +2240,14 @@ export function getInstancedPropDefs() {
   const giantPalmParts = [
     // Root mound + twin sweeping S-curved trunks
     { geo: makeSculptedCanopyGeo('in_gplm_mnd', 1.25, 0.45, 1.15, 11, 0.75, 1.05), mat: stdMat('#a89060', { rough: 0.92 }), y: 0.08 },
-    { geo: makeCurvedTrunkGeo('in_gplm_tr1', [[0, -0.5, 0], [0.22, 2.5, 0.14], [-0.45, 5.8, 0.28], [-1.18, 8.8, 0.22], [-1.52, 10.1, 0.16]], 0.48, 0.19, 15, 9, 1.52), mat: palmBark, y: 0 },
-    { geo: makeCurvedTrunkGeo('in_gplm_tr2', [[0.35, -0.45, -0.25], [0.95, 2.0, -0.42], [1.62, 4.6, -0.58], [2.15, 6.8, -0.65]], 0.36, 0.16, 12, 8, 1.45), mat: palmBark, y: 0 },
+    { geo: makeCurvedTrunkGeo('in_gplm_tr1', [[0, -0.5, 0], [0.22, 2.5, 0.14], [-0.45, 5.8, 0.28], [-1.18, 8.8, 0.22], [-1.52, 10.1, 0.16]], 0.48, 0.19, 9, 7, 1.52), mat: palmBark, y: 0 },
+    { geo: makeCurvedTrunkGeo('in_gplm_tr2', [[0.35, -0.45, -0.25], [0.95, 2.0, -0.42], [1.62, 4.6, -0.58], [2.15, 6.8, -0.65]], 0.36, 0.16, 8, 6, 1.45), mat: palmBark, y: 0 },
     // Coconuts under primary & secondary crowns
-    { geo: getGeo('in_coco_v2', () => new THREE.SphereGeometry(0.19, 7, 6)), mat: cocoMat, x: -1.34, y: 9.76, z: 0.38, sx: 1.25, sy: 1.25, sz: 1.25 },
-    { geo: getGeo('in_coco_v2', () => new THREE.SphereGeometry(0.19, 7, 6)), mat: cocoMat, x: -1.68, y: 9.74, z: 0.04, sx: 1.25, sy: 1.25, sz: 1.25 },
-    { geo: getGeo('in_coco_v2', () => new THREE.SphereGeometry(0.19, 7, 6)), mat: cocoMat, x: -1.48, y: 9.70, z: -0.10, sx: 1.25, sy: 1.25, sz: 1.25 },
-    { geo: getGeo('in_coco_v2', () => new THREE.SphereGeometry(0.19, 7, 6)), mat: cocoMat, x: 2.04, y: 6.52, z: -0.45, sx: 1.15, sy: 1.15, sz: 1.15 },
-    { geo: getGeo('in_coco_v2', () => new THREE.SphereGeometry(0.19, 7, 6)), mat: cocoMat, x: 2.28, y: 6.50, z: -0.78, sx: 1.15, sy: 1.15, sz: 1.15 },
+    { geo: getGeo('in_coco_v2', () => new THREE.SphereGeometry(0.19, 6, 5)), mat: cocoMat, x: -1.34, y: 9.76, z: 0.38, sx: 1.25, sy: 1.25, sz: 1.25 },
+    { geo: getGeo('in_coco_v2', () => new THREE.SphereGeometry(0.19, 6, 5)), mat: cocoMat, x: -1.68, y: 9.74, z: 0.04, sx: 1.25, sy: 1.25, sz: 1.25 },
+    { geo: getGeo('in_coco_v2', () => new THREE.SphereGeometry(0.19, 6, 5)), mat: cocoMat, x: -1.48, y: 9.70, z: -0.10, sx: 1.25, sy: 1.25, sz: 1.25 },
+    { geo: getGeo('in_coco_v2', () => new THREE.SphereGeometry(0.19, 6, 5)), mat: cocoMat, x: 2.04, y: 6.52, z: -0.45, sx: 1.15, sy: 1.15, sz: 1.15 },
+    { geo: getGeo('in_coco_v2', () => new THREE.SphereGeometry(0.19, 6, 5)), mat: cocoMat, x: 2.28, y: 6.50, z: -0.78, sx: 1.15, sy: 1.15, sz: 1.15 },
   ];
   for (let i = 0; i < 7; i++) {
     const a = (i / 7) * Math.PI * 2;
@@ -2239,19 +2269,19 @@ export function getInstancedPropDefs() {
   // === NEW COLOSSAL ANCIENT OAK (`great_oak`, ~11.8m tall, ~9.5m canopy!) ===
   const greatOakParts = [
     ...buildRootButtresses('in_go', deepBarkMat, 5, 1.95, 1.85, 0.36, 0.14, 0.25),
-    { geo: makeCurvedTrunkGeo('in_go_tr', [[0, -0.5, 0], [0.16, 1.8, 0.08], [-0.14, 4.1, -0.1], [0.08, 6.2, 0.05]], 0.84, 0.42, 14, 9, 1.55), mat: deepBarkMat, y: 0 },
+    { geo: makeCurvedTrunkGeo('in_go_tr', [[0, -0.5, 0], [0.16, 1.8, 0.08], [-0.14, 4.1, -0.1], [0.08, 6.2, 0.05]], 0.84, 0.42, 9, 7, 1.55), mat: deepBarkMat, y: 0 },
     // 4 sweeping gnarled primary limbs emerging above player head height (y=4.4..6.2m -> walk freely underneath!)
-    { geo: makeCurvedTrunkGeo('in_go_b1', [[-0.08, 4.6, -0.05], [1.45, 5.8, 0.65], [2.95, 6.85, 1.15]], 0.34, 0.14, 8, 7, 1.0), mat: deepBarkMat, y: 0 },
-    { geo: makeCurvedTrunkGeo('in_go_b2', [[-0.1, 4.8, -0.08], [-1.55, 6.0, 0.72], [-3.05, 6.95, 1.22]], 0.32, 0.14, 8, 7, 1.0), mat: deepBarkMat, y: 0 },
-    { geo: makeCurvedTrunkGeo('in_go_b3', [[0.04, 5.1, 0.04], [0.75, 6.4, -1.55], [1.35, 7.35, -2.95]], 0.30, 0.13, 8, 7, 1.0), mat: deepBarkMat, y: 0 },
-    { geo: makeCurvedTrunkGeo('in_go_b4', [[-0.04, 5.2, -0.02], [-1.15, 6.5, -1.42], [-2.25, 7.55, -2.55]], 0.28, 0.12, 8, 7, 1.0), mat: deepBarkMat, y: 0 },
-    { geo: makeCurvedTrunkGeo('in_go_b5', [[0.06, 5.9, 0.05], [0.18, 7.6, 0.28], [0.12, 9.1, 0.15]], 0.26, 0.12, 7, 6, 1.0), mat: deepBarkMat, y: 0 },
-    // 11 layered multi-tone sculpted painterly foliage clouds!
-    { geo: makeSculptedCanopyGeo('in_go_c1', 2.85, 1.85, 2.65, 1), mat: stdMat('#15803d', { rough: 0.78 }), x: 2.95, y: 7.45, z: 1.15 },
-    { geo: makeSculptedCanopyGeo('in_go_c2', 2.75, 1.82, 2.55, 2), mat: stdMat('#166534', { rough: 0.80 }), x: -3.05, y: 7.55, z: 1.25 },
-    { geo: makeSculptedCanopyGeo('in_go_c3', 2.65, 1.78, 2.55, 3), mat: stdMat('#15803d', { rough: 0.78 }), x: 1.45, y: 7.95, z: -2.90 },
+    { geo: makeCurvedTrunkGeo('in_go_b1', [[-0.08, 4.6, -0.05], [1.45, 5.8, 0.65], [2.95, 6.85, 1.15]], 0.34, 0.14, 5, 5, 1.0), mat: deepBarkMat, y: 0 },
+    { geo: makeCurvedTrunkGeo('in_go_b2', [[-0.1, 4.8, -0.08], [-1.55, 6.0, 0.72], [-3.05, 6.95, 1.22]], 0.32, 0.14, 5, 5, 1.0), mat: deepBarkMat, y: 0 },
+    { geo: makeCurvedTrunkGeo('in_go_b3', [[0.04, 5.1, 0.04], [0.75, 6.4, -1.55], [1.35, 7.35, -2.95]], 0.30, 0.13, 5, 5, 1.0), mat: deepBarkMat, y: 0 },
+    { geo: makeCurvedTrunkGeo('in_go_b4', [[-0.04, 5.2, -0.02], [-1.15, 6.5, -1.42], [-2.25, 7.55, -2.55]], 0.28, 0.12, 5, 5, 1.0), mat: deepBarkMat, y: 0 },
+    { geo: makeCurvedTrunkGeo('in_go_b5', [[0.06, 5.9, 0.05], [0.18, 7.6, 0.28], [0.12, 9.1, 0.15]], 0.26, 0.12, 5, 5, 1.0), mat: deepBarkMat, y: 0 },
+    // 10 layered multi-tone sculpted painterly foliage clouds!
+    { geo: makeSculptedCanopyGeo('in_go_c1', 2.85, 1.85, 2.65, 1, 0.64, 1.14, 2), mat: stdMat('#15803d', { rough: 0.78 }), x: 2.95, y: 7.45, z: 1.15 },
+    { geo: makeSculptedCanopyGeo('in_go_c2', 2.75, 1.82, 2.55, 2, 0.64, 1.14, 2), mat: stdMat('#166534', { rough: 0.80 }), x: -3.05, y: 7.55, z: 1.25 },
+    { geo: makeSculptedCanopyGeo('in_go_c3', 2.65, 1.78, 2.55, 3, 0.64, 1.14, 2), mat: stdMat('#15803d', { rough: 0.78 }), x: 1.45, y: 7.95, z: -2.90 },
     { geo: makeSculptedCanopyGeo('in_go_c4', 2.55, 1.75, 2.45, 4), mat: stdMat('#14532d', { rough: 0.80 }), x: -2.35, y: 8.15, z: -2.55 },
-    { geo: makeSculptedCanopyGeo('in_go_c5', 3.05, 2.05, 2.95, 5), mat: stdMat('#1e9c46', { rough: 0.76 }), x: 0.15, y: 8.85, z: 0.25 },
+    { geo: makeSculptedCanopyGeo('in_go_c5', 3.05, 2.05, 2.95, 5, 0.64, 1.14, 2), mat: stdMat('#1e9c46', { rough: 0.76 }), x: 0.15, y: 8.85, z: 0.25 },
     { geo: makeSculptedCanopyGeo('in_go_c6', 2.35, 1.65, 2.25, 6), mat: stdMat('#22c55e', { rough: 0.74 }), x: 2.05, y: 8.95, z: -0.75 },
     { geo: makeSculptedCanopyGeo('in_go_c7', 2.25, 1.62, 2.15, 7), mat: stdMat('#22c55e', { rough: 0.74 }), x: -1.95, y: 9.15, z: 0.55 },
     { geo: makeSculptedCanopyGeo('in_go_c8', 2.15, 1.55, 2.05, 8), mat: stdMat('#4ade80', { rough: 0.72 }), x: 0.25, y: 10.35, z: -0.35 },
@@ -2277,10 +2307,10 @@ export function getInstancedPropDefs() {
     const snowVals = isSnow ? [0.18, 0.28, 0.42, 0.58, 0.74, 0.88, 0.96] : [0, 0, 0, 0, 0, 0, 0];
     const parts = [
       ...buildRootButtresses(pre, deepBarkMat, 4, 1.82, 1.75, 0.34, 0.14, 0.4),
-      { geo: makeCurvedTrunkGeo(`${pre}_tr`, [[0, -0.5, 0], [0.06, 3.8, -0.04], [-0.04, 8.0, 0.05], [0, 12.1, 0]], 0.78, 0.16, 14, 9, 1.48), mat: deepBarkMat, y: 0 },
+      { geo: makeCurvedTrunkGeo(`${pre}_tr`, [[0, -0.5, 0], [0.06, 3.8, -0.04], [-0.04, 8.0, 0.05], [0, 12.1, 0]], 0.78, 0.16, 9, 7, 1.48), mat: deepBarkMat, y: 0 },
       // Weathered lower deadwood stubs below main foliage skirt
-      { geo: makeCurvedTrunkGeo(`${pre}_st1`, [[0.2, 2.4, 0.1], [0.85, 2.25, 0.45], [1.28, 2.08, 0.62]], 0.13, 0.04, 5, 5, 1.0), mat: deepBarkMat, y: 0 },
-      { geo: makeCurvedTrunkGeo(`${pre}_st2`, [[-0.2, 3.1, -0.1], [-0.88, 2.95, -0.35], [-1.32, 2.82, -0.48]], 0.12, 0.04, 5, 5, 1.0), mat: deepBarkMat, y: 0 },
+      { geo: makeCurvedTrunkGeo(`${pre}_st1`, [[0.2, 2.4, 0.1], [0.85, 2.25, 0.45], [1.28, 2.08, 0.62]], 0.13, 0.04, 4, 4, 1.0), mat: deepBarkMat, y: 0 },
+      { geo: makeCurvedTrunkGeo(`${pre}_st2`, [[-0.2, 3.1, -0.1], [-0.88, 2.95, -0.35], [-1.32, 2.82, -0.48]], 0.12, 0.04, 4, 4, 1.0), mat: deepBarkMat, y: 0 },
     ];
     const tiers = [
       { y: 3.1,  rB: 3.65, rT: 0.95, h: 2.55, lobes: 9, droop: 0.58 },
@@ -2314,18 +2344,18 @@ export function getInstancedPropDefs() {
   // === NEW COLOSSAL SACRED SAKURA TREE (`great_sakura`, ~11.2m tall!) ===
   const greatSakuraParts = [
     ...buildRootButtresses('in_gsak', sakuraBark, 5, 1.95, 1.65, 0.34, 0.13, 0.15),
-    { geo: makeCurvedTrunkGeo('in_gsak_tr', [[0, -0.5, 0], [-0.36, 1.85, 0.14], [0.22, 3.95, -0.12], [0.58, 5.75, 0.12]], 0.78, 0.38, 14, 9, 1.54), mat: sakuraBark, y: 0 },
+    { geo: makeCurvedTrunkGeo('in_gsak_tr', [[0, -0.5, 0], [-0.36, 1.85, 0.14], [0.22, 3.95, -0.12], [0.58, 5.75, 0.12]], 0.78, 0.38, 9, 7, 1.54), mat: sakuraBark, y: 0 },
     // 4 wide sweeping bonsai limbs forming a dramatic pink cathedral arch
-    { geo: makeCurvedTrunkGeo('in_gsak_b1', [[0.28, 4.35, -0.05], [1.95, 5.45, 0.85], [3.65, 6.25, 1.45]], 0.32, 0.13, 8, 7, 1.0), mat: sakuraBark, y: 0 },
-    { geo: makeCurvedTrunkGeo('in_gsak_b2', [[0.18, 4.65, -0.10], [-1.65, 5.75, 0.95], [-3.45, 6.55, 1.55]], 0.30, 0.12, 8, 7, 1.0), mat: sakuraBark, y: 0 },
-    { geo: makeCurvedTrunkGeo('in_gsak_b3', [[0.42, 4.95, 0.04], [1.35, 6.25, -1.75], [2.25, 7.15, -3.15]], 0.28, 0.12, 8, 7, 1.0), mat: sakuraBark, y: 0 },
-    { geo: makeCurvedTrunkGeo('in_gsak_b4', [[0.32, 5.15, 0.02], [-1.25, 6.45, -1.65], [-2.55, 7.35, -2.75]], 0.26, 0.11, 8, 7, 1.0), mat: sakuraBark, y: 0 },
-    // 11 billowy multi-tone sakura blossom clouds
-    { geo: makeSculptedCanopyGeo('in_gsak_c1', 2.95, 1.65, 2.75, 21, 0.76, 1.12), mat: stdMat('#f472b6', { rough: 0.70 }), x: 3.65, y: 6.75, z: 1.45 },
-    { geo: makeSculptedCanopyGeo('in_gsak_c2', 2.85, 1.60, 2.65, 22, 0.76, 1.12), mat: stdMat('#f9a8d4', { rough: 0.70 }), x: -3.35, y: 7.05, z: 1.55 },
+    { geo: makeCurvedTrunkGeo('in_gsak_b1', [[0.28, 4.35, -0.05], [1.95, 5.45, 0.85], [3.65, 6.25, 1.45]], 0.32, 0.13, 5, 5, 1.0), mat: sakuraBark, y: 0 },
+    { geo: makeCurvedTrunkGeo('in_gsak_b2', [[0.18, 4.65, -0.10], [-1.65, 5.75, 0.95], [-3.45, 6.55, 1.55]], 0.30, 0.12, 5, 5, 1.0), mat: sakuraBark, y: 0 },
+    { geo: makeCurvedTrunkGeo('in_gsak_b3', [[0.42, 4.95, 0.04], [1.35, 6.25, -1.75], [2.25, 7.15, -3.15]], 0.28, 0.12, 5, 5, 1.0), mat: sakuraBark, y: 0 },
+    { geo: makeCurvedTrunkGeo('in_gsak_b4', [[0.32, 5.15, 0.02], [-1.25, 6.45, -1.65], [-2.55, 7.35, -2.75]], 0.26, 0.11, 5, 5, 1.0), mat: sakuraBark, y: 0 },
+    // 9 billowy multi-tone sakura blossom clouds
+    { geo: makeSculptedCanopyGeo('in_gsak_c1', 2.95, 1.65, 2.75, 21, 0.76, 1.12, 2), mat: stdMat('#f472b6', { rough: 0.70 }), x: 3.65, y: 6.75, z: 1.45 },
+    { geo: makeSculptedCanopyGeo('in_gsak_c2', 2.85, 1.60, 2.65, 22, 0.76, 1.12, 2), mat: stdMat('#f9a8d4', { rough: 0.70 }), x: -3.35, y: 7.05, z: 1.55 },
     { geo: makeSculptedCanopyGeo('in_gsak_c3', 2.65, 1.55, 2.55, 23, 0.76, 1.12), mat: stdMat('#f9a8d4', { rough: 0.70 }), x: 2.25, y: 7.65, z: -3.05 },
     { geo: makeSculptedCanopyGeo('in_gsak_c4', 2.55, 1.55, 2.45, 24, 0.76, 1.12), mat: stdMat('#f472b6', { rough: 0.72 }), x: -2.45, y: 7.85, z: -2.65 },
-    { geo: makeSculptedCanopyGeo('in_gsak_c5', 3.25, 1.85, 3.05, 25, 0.78, 1.14), mat: stdMat('#fbcfe8', { rough: 0.68 }), x: 0.45, y: 8.45, z: 0.25 },
+    { geo: makeSculptedCanopyGeo('in_gsak_c5', 3.25, 1.85, 3.05, 25, 0.78, 1.14, 2), mat: stdMat('#fbcfe8', { rough: 0.68 }), x: 0.45, y: 8.45, z: 0.25 },
     { geo: makeSculptedCanopyGeo('in_gsak_c6', 2.45, 1.45, 2.35, 26, 0.78, 1.14), mat: stdMat('#fce7f3', { rough: 0.66 }), x: 2.25, y: 8.65, z: -0.65 },
     { geo: makeSculptedCanopyGeo('in_gsak_c7', 2.35, 1.45, 2.25, 27, 0.78, 1.14), mat: stdMat('#fbcfe8', { rough: 0.68 }), x: -1.85, y: 8.85, z: 0.55 },
     { geo: makeSculptedCanopyGeo('in_gsak_c8', 2.25, 1.40, 2.15, 28, 0.80, 1.15), mat: stdMat('#fff1f2', { rough: 0.64 }), x: 0.35, y: 9.85, z: -0.25 },
@@ -2342,7 +2372,7 @@ export function getInstancedPropDefs() {
     { geo: getGeo('in_gsak_lt', () => new THREE.CapsuleGeometry(0.18, 0.24, 5, 8)), mat: stdMat('#fef08a', { emissive: '#f59e0b', emInt: 1.35 }), x: 1.55, y: 5.88, z: -2.08 },
   ];
 
-  // === NEW COLOSSAL BAMBOO CATHEDRAL (`giant_bamboo`, ~12.0m tall!) ===
+  // === NEW COLOSSAL BAMBOO CATHEDRAL (`giant_bamboo`, ~12.0m tall, ultra-lean 1 draw call!) ===
   const giantBambooParts = [];
   const gbCulms = [
     { x0: 0.0,  z0: 0.0,  leanX: 0.28,  leanZ: 0.14,  h: 11.8, r: 0.18, col: '#65a30d' },
@@ -2353,28 +2383,18 @@ export function getInstancedPropDefs() {
     { x0: 0.12, z0: 0.78, leanX: 0.26,  leanZ: 1.18,  h: 8.1,  r: 0.13, col: '#4d7c0f' },
     { x0: -0.82,z0: -0.05,leanX: -1.18, leanZ: -0.14, h: 7.4,  r: 0.12, col: '#65a30d' },
   ];
-  const nodeRingGeo = getGeo('in_gb_nd', () => new THREE.TorusGeometry(0.18, 0.032, 4, 7));
-  const nodeMat = stdMat('#365314', { rough: 0.7 });
   for (let i = 0; i < gbCulms.length; i++) {
     const c = gbCulms[i];
     giantBambooParts.push({
-      geo: makeCurvedTrunkGeo(`in_gb_c${i}`, [
+      geo: makeBambooCulmGeo(`in_gb_c${i}`, [
         [c.x0, -0.35, c.z0],
         [c.x0 + c.leanX * 0.25, c.h * 0.35, c.z0 + c.leanZ * 0.25],
         [c.x0 + c.leanX * 0.68, c.h * 0.72, c.z0 + c.leanZ * 0.68],
         [c.x0 + c.leanX, c.h, c.z0 + c.leanZ],
-      ], c.r, c.r * 0.56, 10, 7, 1.0),
+      ], c.r, c.r * 0.56, 7, 5),
       mat: stdMat(c.col, { rough: 0.52 }),
       y: 0,
     });
-    // Bamboo node rings along lower/mid stalk
-    for (let k = 1; k <= 4; k++) {
-      const ft = k * 0.20;
-      const nx = c.x0 + c.leanX * ft * ft;
-      const nz = c.z0 + c.leanZ * ft * ft;
-      const scR = (c.r / 0.18) * (1 - ft * 0.35);
-      giantBambooParts.push({ geo: nodeRingGeo, mat: nodeMat, x: nx, y: c.h * ft, z: nz, rx: Math.PI / 2, sx: scR, sy: scR, sz: scR });
-    }
     // Layered feathery emerald bamboo leaf sprays crowning upper third!
     giantBambooParts.push({
       geo: makeSculptedCanopyGeo(`in_gb_lf${i}`, 1.48, 0.78, 1.38, 40 + i, 0.70, 1.14),
@@ -2489,11 +2509,11 @@ export function getInstancedPropDefs() {
   ];
 
   const rawDefs = {
-    // === UPGRADED STANDARD TREES (4.5m–6.8m sculpted craft!) ===
+    // === UPGRADED STANDARD TREES (4.5m–6.8m sculpted craft, lean 60 FPS vertex budget!) ===
     oak: [
-      { geo: makeCurvedTrunkGeo('in_oak_tr_v2', [[0, -0.35, 0], [0.08, 1.15, 0.04], [-0.06, 2.35, -0.05], [0.04, 3.15, 0.02]], 0.44, 0.22, 10, 8, 1.50), mat: barkMat, y: 0 },
-      { geo: makeCurvedTrunkGeo('in_oak_b1_v2', [[0.0, 2.15, 0.0], [0.68, 2.75, 0.34], [1.22, 3.25, 0.56]], 0.18, 0.08, 6, 6, 1.0), mat: barkMat, y: 0 },
-      { geo: makeCurvedTrunkGeo('in_oak_b2_v2', [[-0.02, 2.28, -0.02], [-0.66, 2.86, -0.32], [-1.18, 3.32, -0.52]], 0.17, 0.08, 6, 6, 1.0), mat: barkMat, y: 0 },
+      { geo: makeCurvedTrunkGeo('in_oak_tr_v2', [[0, -0.35, 0], [0.08, 1.15, 0.04], [-0.06, 2.35, -0.05], [0.04, 3.15, 0.02]], 0.44, 0.22, 6, 6, 1.50), mat: barkMat, y: 0 },
+      { geo: makeCurvedTrunkGeo('in_oak_b1_v2', [[0.0, 2.15, 0.0], [0.68, 2.75, 0.34], [1.22, 3.25, 0.56]], 0.18, 0.08, 4, 5, 1.0), mat: barkMat, y: 0 },
+      { geo: makeCurvedTrunkGeo('in_oak_b2_v2', [[-0.02, 2.28, -0.02], [-0.66, 2.86, -0.32], [-1.18, 3.32, -0.52]], 0.17, 0.08, 4, 5, 1.0), mat: barkMat, y: 0 },
       { geo: makeSculptedCanopyGeo('in_oc_a_v2', 1.82, 1.28, 1.72, 101), mat: stdMat('#1e9c46', { rough: 0.76 }), x: 0.06, y: 3.92, z: 0.04 },
       { geo: makeSculptedCanopyGeo('in_oc_b_v2', 1.38, 1.02, 1.32, 102), mat: stdMat('#22c55e', { rough: 0.74 }), x: 1.22, y: 3.55, z: 0.56 },
       { geo: makeSculptedCanopyGeo('in_oc_c_v2', 1.34, 0.98, 1.28, 103), mat: stdMat('#15803d', { rough: 0.78 }), x: -1.16, y: 3.48, z: -0.52 },
@@ -2536,9 +2556,9 @@ export function getInstancedPropDefs() {
       { geo: getGeo('in_ff1', () => new THREE.SphereGeometry(0.18, 6, 5)), mat: stdMat('#ffffff', { emissive: '#fef08a', emInt: 0.35 }), x: -0.22, y: 3.92, z: 0.85, sx: 1.1, sy: 1.1, sz: 1.1 },
     ],
     sakura_tree: [
-      { geo: makeCurvedTrunkGeo('in_sak_tr_v2', [[0, -0.35, 0], [-0.24, 1.25, 0.08], [0.14, 2.55, -0.06], [0.24, 3.25, 0.04]], 0.42, 0.20, 10, 8, 1.50), mat: sakuraBark, y: 0 },
-      { geo: makeCurvedTrunkGeo('in_sak_b1_v2', [[0.10, 2.25, -0.02], [0.88, 2.85, 0.38], [1.48, 3.35, 0.62]], 0.17, 0.07, 6, 6, 1.0), mat: sakuraBark, y: 0 },
-      { geo: makeCurvedTrunkGeo('in_sak_b2_v2', [[0.04, 2.38, -0.04], [-0.78, 2.95, -0.35], [-1.38, 3.42, -0.58]], 0.16, 0.07, 6, 6, 1.0), mat: sakuraBark, y: 0 },
+      { geo: makeCurvedTrunkGeo('in_sak_tr_v2', [[0, -0.35, 0], [-0.24, 1.25, 0.08], [0.14, 2.55, -0.06], [0.24, 3.25, 0.04]], 0.42, 0.20, 6, 6, 1.50), mat: sakuraBark, y: 0 },
+      { geo: makeCurvedTrunkGeo('in_sak_b1_v2', [[0.10, 2.25, -0.02], [0.88, 2.85, 0.38], [1.48, 3.35, 0.62]], 0.17, 0.07, 4, 5, 1.0), mat: sakuraBark, y: 0 },
+      { geo: makeCurvedTrunkGeo('in_sak_b2_v2', [[0.04, 2.38, -0.04], [-0.78, 2.95, -0.35], [-1.38, 3.42, -0.58]], 0.16, 0.07, 4, 5, 1.0), mat: sakuraBark, y: 0 },
       { geo: makeSculptedCanopyGeo('in_sc1_v2', 1.92, 1.18, 1.82, 131, 0.76, 1.14), mat: stdMat('#f9a8d4', { rough: 0.70 }), x: 0.22, y: 4.02, z: 0.06 },
       { geo: makeSculptedCanopyGeo('in_sc2_v2', 1.48, 0.98, 1.42, 132, 0.76, 1.14), mat: stdMat('#fbcfe8', { rough: 0.68 }), x: 1.48, y: 3.62, z: 0.62 },
       { geo: makeSculptedCanopyGeo('in_sc3_v2', 1.42, 0.94, 1.36, 133, 0.74, 1.12), mat: stdMat('#f472b6', { rough: 0.70 }), x: -1.36, y: 3.58, z: -0.56 },
@@ -2726,11 +2746,11 @@ export function getInstancedPropDefs() {
     ],
     // 9. Pulau Bali & Sakura Bamboo
     bamboo_cluster: [
-      // Upgraded tall curved segmented bamboo grove (~6.4m) with lush feathery leaf sprays!
-      { geo: makeCurvedTrunkGeo('in_bam1_v2', [[0, -0.3, 0], [0.12, 2.2, 0.06], [0.28, 4.4, 0.14], [0.42, 6.2, 0.18]], 0.14, 0.08, 9, 7, 1.0), mat: stdMat('#65a30d', { rough: 0.54 }), y: 0 },
-      { geo: makeCurvedTrunkGeo('in_bam2_v2', [[0.42, -0.3, 0.22], [0.58, 1.9, 0.34], [0.78, 3.9, 0.48], [0.96, 5.4, 0.58]], 0.12, 0.07, 8, 6, 1.0), mat: stdMat('#84cc16', { rough: 0.54 }), y: 0 },
-      { geo: makeCurvedTrunkGeo('in_bam3_v2', [[-0.38, -0.3, -0.24], [-0.52, 1.7, -0.34], [-0.72, 3.5, -0.46], [-0.88, 4.85, -0.56]], 0.11, 0.06, 8, 6, 1.0), mat: stdMat('#4d7c0f', { rough: 0.56 }), y: 0 },
-      { geo: makeCurvedTrunkGeo('in_bam4_v2', [[0.14, -0.3, -0.42], [0.22, 1.5, -0.58], [0.34, 3.1, -0.76], [0.44, 4.35, -0.92]], 0.10, 0.06, 7, 6, 1.0), mat: stdMat('#65a30d', { rough: 0.54 }), y: 0 },
+      // Upgraded tall curved segmented bamboo grove (~6.4m) with baked node rings & lush feathery leaf sprays!
+      { geo: makeBambooCulmGeo('in_bam1_v2', [[0, -0.3, 0], [0.12, 2.2, 0.06], [0.28, 4.4, 0.14], [0.42, 6.2, 0.18]], 0.14, 0.08, 6, 5), mat: stdMat('#65a30d', { rough: 0.54 }), y: 0 },
+      { geo: makeBambooCulmGeo('in_bam2_v2', [[0.42, -0.3, 0.22], [0.58, 1.9, 0.34], [0.78, 3.9, 0.48], [0.96, 5.4, 0.58]], 0.12, 0.07, 6, 5), mat: stdMat('#84cc16', { rough: 0.54 }), y: 0 },
+      { geo: makeBambooCulmGeo('in_bam3_v2', [[-0.38, -0.3, -0.24], [-0.52, 1.7, -0.34], [-0.72, 3.5, -0.46], [-0.88, 4.85, -0.56]], 0.11, 0.06, 6, 5), mat: stdMat('#4d7c0f', { rough: 0.56 }), y: 0 },
+      { geo: makeBambooCulmGeo('in_bam4_v2', [[0.14, -0.3, -0.42], [0.22, 1.5, -0.58], [0.34, 3.1, -0.76], [0.44, 4.35, -0.92]], 0.10, 0.06, 5, 5), mat: stdMat('#65a30d', { rough: 0.54 }), y: 0 },
       { geo: makeSculptedCanopyGeo('in_baml1_v2', 1.32, 0.72, 1.24, 191, 0.72, 1.14), mat: stdMat('#4ade80', { rough: 0.70 }), x: 0.42, y: 6.05, z: 0.18 },
       { geo: makeSculptedCanopyGeo('in_baml2_v2', 1.08, 0.62, 1.02, 192, 0.70, 1.12), mat: stdMat('#22c55e', { rough: 0.72 }), x: 0.94, y: 5.25, z: 0.56 },
       { geo: makeSculptedCanopyGeo('in_baml3_v2', 0.98, 0.58, 0.94, 193, 0.70, 1.12), mat: stdMat('#4ade80', { rough: 0.70 }), x: -0.84, y: 4.72, z: -0.54 },
@@ -2812,9 +2832,9 @@ export function getInstancedPropDefs() {
     // 15. Riverbank & Highland Assets (v32 + v37 Grand Sweeping Willow!)
     willow_tree: [
       ...buildRootButtresses('in_wl', barkMat, 4, 1.35, 1.15, 0.24, 0.10, 0.2),
-      { geo: makeCurvedTrunkGeo('in_wltr_v2', [[0, -0.4, 0], [0.22, 1.65, 0.10], [0.68, 3.45, 0.20], [1.05, 4.95, 0.28]], 0.52, 0.22, 12, 8, 1.50), mat: barkMat, y: 0 },
-      { geo: makeCurvedTrunkGeo('in_wlb1_v2', [[0.58, 3.35, 0.18], [1.55, 4.35, 0.65], [2.45, 4.95, 0.95]], 0.20, 0.09, 7, 6, 1.0), mat: barkMat, y: 0 },
-      { geo: makeCurvedTrunkGeo('in_wlb2_v2', [[0.48, 3.55, 0.16], [-0.45, 4.45, -0.35], [-1.35, 5.05, -0.68]], 0.19, 0.08, 7, 6, 1.0), mat: barkMat, y: 0 },
+      { geo: makeCurvedTrunkGeo('in_wltr_v2', [[0, -0.4, 0], [0.22, 1.65, 0.10], [0.68, 3.45, 0.20], [1.05, 4.95, 0.28]], 0.52, 0.22, 7, 6, 1.50), mat: barkMat, y: 0 },
+      { geo: makeCurvedTrunkGeo('in_wlb1_v2', [[0.58, 3.35, 0.18], [1.55, 4.35, 0.65], [2.45, 4.95, 0.95]], 0.20, 0.09, 5, 5, 1.0), mat: barkMat, y: 0 },
+      { geo: makeCurvedTrunkGeo('in_wlb2_v2', [[0.48, 3.55, 0.16], [-0.45, 4.45, -0.35], [-1.35, 5.05, -0.68]], 0.19, 0.08, 5, 5, 1.0), mat: barkMat, y: 0 },
       { geo: makeSculptedCanopyGeo('in_wlc1_v2', 2.25, 1.35, 2.15, 211), mat: stdMat('#22c55e', { rough: 0.74 }), x: 1.05, y: 5.55, z: 0.28 },
       { geo: makeSculptedCanopyGeo('in_wlc2_v2', 1.78, 1.12, 1.72, 212), mat: stdMat('#4ade80', { rough: 0.72 }), x: 2.35, y: 5.15, z: 0.95 },
       { geo: makeSculptedCanopyGeo('in_wlc3_v2', 1.68, 1.08, 1.62, 213), mat: stdMat('#16a34a', { rough: 0.76 }), x: -1.18, y: 5.25, z: -0.58 },

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'verdantia3d-pwa-v37';
+const CACHE_NAME = 'verdantia3d-pwa-v38';
 const ASSETS = [
   './',
   './index.html',

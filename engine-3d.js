@@ -536,20 +536,22 @@ export function startVerdantia3D(ui) {
   const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.36);
   fillLight.position.set(-24, 18, -20);
   scene.add(fillLight);
-  // Real Dynamic 3D PointLight Pool (illuminates nearest village lamps, torches, campfires, bridges & altars at dusk/night!)
-  const MAX_WORLD_LIGHTS = 8;
+  // Real Dynamic 3D PointLight Pool — permanently visible (intensity=0 when idle) so Three.js NEVER recompiles shaders mid-walk!
+  const MAX_WORLD_LIGHTS = 4;
   const worldLights = []; // { x, y, h, color, baseInt, dist, flicker }
   const lampGlowSprites = []; // { sprite, baseScale, baseOp }
   const lightPool = Array.from({ length: MAX_WORLD_LIGHTS }, () => {
-    const pl = new THREE.PointLight(0xfbbf24, 0, 24, 1.55);
-    pl.visible = false;
+    const pl = new THREE.PointLight(0xfbbf24, 0, 26, 1.5);
+    pl.visible = true; // Never toggle .visible! Prevents 200ms shader-recompile freezes while walking!
     scene.add(pl);
     return pl;
   });
-  // Soft personal hero night lantern so character & immediate terrain remain clear even in dark forests at midnight!
-  const heroNightLight = new THREE.PointLight(0xfde68a, 0, 15, 1.7);
-  heroNightLight.visible = false;
+  // Soft personal hero night lantern (also permanently visible -> zero shader recompile!)
+  const heroNightLight = new THREE.PointLight(0xfde68a, 0, 16, 1.65);
+  heroNightLight.visible = true;
   scene.add(heroNightLight);
+  let lastLightScanT = -99, lastGlowPower = -1;
+  const cachedBestLights = [];
   let sunDirX = 0.54, sunDirY = 0.76, sunDirZ = 0.36;
 
   let lastChunkKey = '';
@@ -1167,8 +1169,8 @@ export function startVerdantia3D(ui) {
       terrainGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
       terrainGeo.setIndex(indices);
       const mesh = new THREE.Mesh(terrainGeo, terrainMat);
-      mesh.castShadow = gfx.shadows; // Hills & mountains cast authentic soft shadows into valleys!
-      mesh.receiveShadow = true;
+      mesh.castShadow = gfxKey === 'high'; // Hills cast shadows on High; Med/Low rely on analytical normals + crevice AO for 60 FPS!
+      mesh.receiveShadow = gfx.shadows;
       group.add(mesh);
     }
 
@@ -1220,7 +1222,7 @@ export function startVerdantia3D(ui) {
         const im = new THREE.InstancedMesh(part.geo, part.mat, count);
         // Cast tree/rock shadows on High preset for dramatic depth; keep Med/Low/Ultra fast!
         im.castShadow = gfxKey === 'high' && !NO_SHADOW_TYPES.has(type);
-        im.receiveShadow = gfx.shadows;
+        im.receiveShadow = gfxKey === 'high';
         ims.push(im);
         group.add(im);
       }
@@ -4521,61 +4523,63 @@ export function startVerdantia3D(ui) {
     fillLight.intensity = lerp(fillLight.intensity, isFixedDarkRealm ? 0.24 : (0.36 * (1 - nightMix * 0.84)), f);
     fillLight.position.set(-sunDirX * 32, 18, -sunDirZ * 32);
 
-    // === REAL POOLED 3D POINT LIGHTS FOR VILLAGE LAMPS, TORCHES, CAMPFIRES, BRIDGES & ALTARS! ===
+    // === REAL POOLED 3D POINT LIGHTS (Zero-recompile: never toggle .visible, throttle nearest scan to 5Hz!) ===
     const lampPower = isFixedDarkRealm ? 0.72 : clamp(nightMix * 1.05 + sunsetMix * 0.52, 0.08, 1.15);
-    const activeLightSlots = gfxKey === 'ultra' ? 0 : gfxKey === 'low' ? 4 : gfxKey === 'med' ? 6 : MAX_WORLD_LIGHTS;
+    const activeLightSlots = gfxKey === 'ultra' ? 0 : gfxKey === 'low' ? 2 : MAX_WORLD_LIGHTS;
     if (activeLightSlots > 0 && lampPower > 0.12) {
-      // Pick closest N world lights around player (O(N) fast selection, zero GC!)
-      const bestIdx = [];
-      const bestD2 = [];
-      const maxD2 = 1250 * 1250;
-      for (let i = 0; i < worldLights.length; i++) {
-        const wl = worldLights[i];
-        const dx = wl.x - player.x, dy = wl.y - player.y;
-        const d2 = dx * dx + dy * dy;
-        if (d2 > maxD2) continue;
-        let pos = bestIdx.length;
-        if (pos < activeLightSlots) {
-          bestIdx.push(i); bestD2.push(d2);
-        } else {
-          let worst = 0;
-          for (let j = 1; j < activeLightSlots; j++) if (bestD2[j] > bestD2[worst]) worst = j;
-          if (d2 < bestD2[worst]) { bestIdx[worst] = i; bestD2[worst] = d2; }
+      if (globalTime - lastLightScanT >= 0.20) {
+        lastLightScanT = globalTime;
+        cachedBestLights.length = 0;
+        const bestD2 = [];
+        const maxD2 = 1350 * 1350;
+        for (let i = 0; i < worldLights.length; i++) {
+          const wl = worldLights[i];
+          const dx = wl.x - player.x, dy = wl.y - player.y;
+          const d2 = dx * dx + dy * dy;
+          if (d2 > maxD2) continue;
+          if (cachedBestLights.length < activeLightSlots) {
+            cachedBestLights.push(i); bestD2.push(d2);
+          } else {
+            let worst = 0;
+            for (let j = 1; j < activeLightSlots; j++) if (bestD2[j] > bestD2[worst]) worst = j;
+            if (d2 < bestD2[worst]) { cachedBestLights[worst] = i; bestD2[worst] = d2; }
+          }
         }
       }
       for (let slot = 0; slot < MAX_WORLD_LIGHTS; slot++) {
         const pl = lightPool[slot];
-        if (slot < bestIdx.length) {
-          const wl = worldLights[bestIdx[slot]];
-          const flick = wl.flicker ? (0.90 + Math.sin(globalTime * 11.5 + bestIdx[slot] * 2.1) * 0.12) : 1.0;
-          pl.visible = true;
+        if (slot < cachedBestLights.length) {
+          const idxL = cachedBestLights[slot];
+          const wl = worldLights[idxL];
+          const flick = wl.flicker ? (0.90 + Math.sin(globalTime * 11.5 + idxL * 2.1) * 0.12) : 1.0;
           pl.color.setHex(wl.color);
-          pl.distance = wl.dist;
-          pl.intensity = wl.baseInt * lampPower * flick;
+          pl.distance = wl.dist * 1.12;
+          pl.intensity = wl.baseInt * 1.15 * lampPower * flick;
           pl.position.set(toX3(wl.x), wl.h, toZ3(wl.y));
         } else {
-          pl.visible = false;
           pl.intensity = 0;
         }
       }
     } else {
-      for (let slot = 0; slot < MAX_WORLD_LIGHTS; slot++) { lightPool[slot].visible = false; lightPool[slot].intensity = 0; }
+      for (let slot = 0; slot < MAX_WORLD_LIGHTS; slot++) lightPool[slot].intensity = 0;
     }
-    // Soft personal Hero night lantern (keeps character & immediate ground readable in dark forests!)
+    // Soft personal Hero night lantern (intensity=0 by day -> zero shader recompilation!)
     if (gfxKey !== 'ultra' && (nightMix > 0.12 || isFixedDarkRealm)) {
-      heroNightLight.visible = true;
-      heroNightLight.intensity = isFixedDarkRealm ? 0.65 : (nightMix * 1.45);
+      heroNightLight.intensity = isFixedDarkRealm ? 0.68 : (nightMix * 1.52);
       heroNightLight.position.set(toX3(player.x), getSurfaceY(player.x, player.y) + (player.z || 0) + 2.2, toZ3(player.y));
     } else {
-      heroNightLight.visible = false;
+      heroNightLight.intensity = 0;
     }
-    // Brighten lamp/torch/campfire glow halos dynamically at dusk & night!
-    const glowBoost = 0.72 + lampPower * 0.88;
-    const opBoost = clamp(0.55 + lampPower * 0.55, 0.45, 1.0);
-    for (let gi = 0; gi < lampGlowSprites.length; gi++) {
-      const gsItem = lampGlowSprites[gi];
-      gsItem.sprite.scale.setScalar(gsItem.baseScale * glowBoost);
-      gsItem.sprite.material.opacity = Math.min(1, gsItem.baseOp * opBoost);
+    // Brighten lamp/torch/campfire glow halos ONLY when time-of-day brightness meaningfully changes (0 CPU cost steady-state!)
+    if (Math.abs(lampPower - lastGlowPower) > 0.025) {
+      lastGlowPower = lampPower;
+      const glowBoost = 0.72 + lampPower * 0.88;
+      const opBoost = clamp(0.55 + lampPower * 0.55, 0.45, 1.0);
+      for (let gi = 0; gi < lampGlowSprites.length; gi++) {
+        const gsItem = lampGlowSprites[gi];
+        gsItem.sprite.scale.setScalar(gsItem.baseScale * glowBoost);
+        gsItem.sprite.material.opacity = Math.min(1, gsItem.baseOp * opBoost);
+      }
     }
 
     // Animate rippling water UV scroll!
