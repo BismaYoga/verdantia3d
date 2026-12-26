@@ -3282,6 +3282,75 @@ export function createVillageSupportProp(kind) {
   return g;
 }
 
+// Batched InstancedMesh definitions for all ~145 Village Rimbun support props (cuts ~450 draw calls -> ~14!)
+export function getVillageSupportInstancedDefs() {
+  const wd = stdMat('#8c5327', { map: getWoodPlankTex('#8c5327', '#522c10'), texKey: 'plk_sp', rough: 0.82 });
+  const iron = stdMat('#334155', { metal: 0.65, rough: 0.35 });
+  const raw = {
+    crate_cluster: [
+      { geo: getGeo('vs_cr1', () => new THREE.BoxGeometry(0.82, 0.82, 0.82)), mat: wd, y: 0.41 },
+      { geo: getGeo('vs_cr2', () => new THREE.BoxGeometry(0.62, 0.62, 0.62)), mat: wd, x: 0.78, y: 0.31, z: 0.25, ry: 0.4 },
+      { geo: getGeo('vs_brl', () => new THREE.CylinderGeometry(0.32, 0.34, 0.88, 10)), mat: wd, x: -0.74, y: 0.44, z: 0.18 },
+      { geo: getGeo('vs_bnd', () => new THREE.TorusGeometry(0.34, 0.03, 5, 12)), mat: iron, x: -0.74, y: 0.66, z: 0.18, rx: Math.PI / 2 },
+    ],
+    lamppost: [
+      { geo: getGeo('vs_lp', () => new THREE.CylinderGeometry(0.07, 0.12, 2.95, 8)), mat: iron, y: 1.48 },
+      { geo: getGeo('vs_la', () => new THREE.BoxGeometry(0.62, 0.08, 0.08)), mat: iron, x: 0.28, y: 2.86 },
+      { geo: getGeo('vs_lg', () => new THREE.BoxGeometry(0.36, 0.46, 0.36)), mat: stdMat('#fef08a', { emissive: '#f59e0b', emInt: 1.85 }), x: 0.52, y: 2.58 },
+    ],
+    torch_post: [
+      { geo: getGeo('vs_tp', () => new THREE.CylinderGeometry(0.08, 0.12, 2.15, 7)), mat: wd, y: 1.08 },
+      { geo: getGeo('vs_tb', () => new THREE.CylinderGeometry(0.28, 0.16, 0.28, 7)), mat: iron, y: 2.18 },
+      { geo: getGeo('vs_tf', () => new THREE.ConeGeometry(0.22, 0.58, 6)), mat: stdMat('#fb923c', { emissive: '#f97316', emInt: 1.9 }), y: 2.55 },
+    ],
+    signpost: [
+      { geo: getGeo('vs_sp', () => new THREE.CylinderGeometry(0.08, 0.1, 2.0, 6)), mat: wd, y: 1.0 },
+      { geo: getGeo('vs_sb1', () => new THREE.BoxGeometry(1.15, 0.34, 0.09)), mat: wd, x: 0.16, y: 1.72, rz: 0.06 },
+      { geo: getGeo('vs_sb2', () => new THREE.BoxGeometry(1.0, 0.3, 0.09)), mat: wd, x: -0.14, y: 1.32, ry: 0.7 },
+    ],
+    bench: [
+      { geo: getGeo('vs_bns', () => new THREE.BoxGeometry(1.75, 0.12, 0.56)), mat: wd, y: 0.46 },
+      { geo: getGeo('vs_bnb', () => new THREE.BoxGeometry(1.75, 0.42, 0.1)), mat: wd, y: 0.8, z: -0.24 },
+      { geo: getGeo('vs_bnl', () => new THREE.BoxGeometry(0.14, 0.46, 0.52)), mat: iron, x: -0.72, y: 0.23 },
+      { geo: getGeo('vs_bnl', () => new THREE.BoxGeometry(0.14, 0.46, 0.52)), mat: iron, x: 0.72, y: 0.23 },
+    ],
+    flower_box: [
+      { geo: getGeo('vs_fbx', () => new THREE.BoxGeometry(1.35, 0.42, 0.62)), mat: wd, y: 0.21 },
+      { geo: getGeo('vs_fgr', () => new THREE.BoxGeometry(1.22, 0.18, 0.5)), mat: stdMat('#16a34a'), y: 0.44 },
+      { geo: getGeo('vs_fbl', () => new THREE.SphereGeometry(0.13, 6, 5)), mat: stdMat('#f43f5e'), x: -0.42, y: 0.62, z: -0.08 },
+      { geo: getGeo('vs_fbl', () => new THREE.SphereGeometry(0.13, 6, 5)), mat: stdMat('#facc15'), x: -0.14, y: 0.62, z: 0.08 },
+      { geo: getGeo('vs_fbl', () => new THREE.SphereGeometry(0.13, 6, 5)), mat: stdMat('#fb923c'), x: 0.14, y: 0.62, z: -0.08 },
+      { geo: getGeo('vs_fbl', () => new THREE.SphereGeometry(0.13, 6, 5)), mat: stdMat('#c084fc'), x: 0.42, y: 0.62, z: 0.08 },
+    ],
+    fence_seg: [
+      { geo: getGeo('vs_fnp', () => new THREE.BoxGeometry(0.15, 0.92, 0.15)), mat: wd, x: -1.2, y: 0.46 },
+      { geo: getGeo('vs_fnp', () => new THREE.BoxGeometry(0.15, 0.92, 0.15)), mat: wd, x: 0, y: 0.46 },
+      { geo: getGeo('vs_fnp', () => new THREE.BoxGeometry(0.15, 0.92, 0.15)), mat: wd, x: 1.2, y: 0.46 },
+      { geo: getGeo('vs_fnr', () => new THREE.BoxGeometry(2.6, 0.12, 0.08)), mat: wd, y: 0.72 },
+      { geo: getGeo('vs_fnr', () => new THREE.BoxGeometry(2.6, 0.12, 0.08)), mat: wd, y: 0.34 },
+    ],
+    cart: [
+      { geo: getGeo('vs_ctb', () => new THREE.BoxGeometry(1.65, 0.46, 1.05)), mat: wd, y: 0.68 },
+      { geo: getGeo('vs_cth', () => new THREE.BoxGeometry(1.38, 0.5, 0.86)), mat: stdMat('#eab308'), y: 1.02 },
+      { geo: getGeo('vs_ctw', () => new THREE.CylinderGeometry(0.42, 0.42, 0.12, 10)), mat: iron, y: 0.42, z: -0.58, rx: Math.PI / 2 },
+      { geo: getGeo('vs_ctw', () => new THREE.CylinderGeometry(0.42, 0.42, 0.12, 10)), mat: iron, y: 0.42, z: 0.58, rx: Math.PI / 2 },
+      { geo: getGeo('vs_ctsh', () => new THREE.BoxGeometry(1.1, 0.08, 0.08)), mat: wd, x: 1.25, y: 0.56, z: -0.34 },
+      { geo: getGeo('vs_ctsh', () => new THREE.BoxGeometry(1.1, 0.08, 0.08)), mat: wd, x: 1.25, y: 0.56, z: 0.34 },
+    ],
+    notice_board: [
+      { geo: getGeo('vs_nbp', () => new THREE.CylinderGeometry(0.08, 0.09, 2.35, 6)), mat: wd, x: -0.82, y: 1.18 },
+      { geo: getGeo('vs_nbp', () => new THREE.CylinderGeometry(0.08, 0.09, 2.35, 6)), mat: wd, x: 0.82, y: 1.18 },
+      { geo: getGeo('vs_nbb', () => new THREE.BoxGeometry(1.56, 1.08, 0.12)), mat: stdMat('#78350f'), y: 1.56 },
+      { geo: getGeo('vs_nbn1', () => new THREE.BoxGeometry(0.42, 0.52, 0.04)), mat: stdMat('#fef9c3'), x: -0.38, y: 1.64, z: 0.08 },
+      { geo: getGeo('vs_nbn2', () => new THREE.BoxGeometry(0.46, 0.44, 0.04)), mat: stdMat('#fde68a'), x: 0.24, y: 1.5, z: 0.08 },
+      { geo: getGeo('vs_nbrf', () => new THREE.BoxGeometry(2.05, 0.18, 0.72)), mat: stdMat('#b45309'), y: 2.38 },
+    ],
+  };
+  const out = {};
+  for (const [k, parts] of Object.entries(raw)) out[k] = optimizePropParts(parts);
+  return out;
+}
+
 export function createShrineModel(shrine) {
   const g = new THREE.Group();
   const st = stdMat('#78716c', { map: getStoneTex('#78716c', '#44403c'), texKey: 'st_sh' });

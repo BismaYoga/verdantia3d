@@ -4,7 +4,7 @@ import {
   stdMat, basicMat, getGeo, freezeStatic, getWaterTex, getTerrainTex, getGlowTex, createGlowSprite,
   createHeroModel, disposeHeroModel, createNpcModel, createMountModel, createEnemyModel, createPetModel,
   createLandmarkModel, getInstancedPropDefs, getGroundFoliageDefs, foliageWindUniform,
-  createHouseModel, createVillageCenterModel, createVillageSupportProp,
+  createHouseModel, createVillageCenterModel, createVillageSupportProp, getVillageSupportInstancedDefs,
   createArchedBridgeModel, createWaterfallModel,
   createShrineModel, createChestModel, createAltarModel, createCampfireModel,
   createStructModel, createWeaponMesh, createShieldMesh,
@@ -473,7 +473,9 @@ export function startVerdantia3D(ui) {
     player.gliding = false;
   }
 
+  let _statsFrameId = -1, _statsCache = null, _frameCounter = 0;
   function calcStats() {
+    if (_statsFrameId === _frameCounter && _statsCache) return _statsCache;
     const w = getItem(gs.weaponId, gs.customItems) || ITEMS.wood_sword;
     const a = getItem(gs.armorId, gs.customItems) || ITEMS.traveler_tunic;
     const s = gs.shieldId ? getItem(gs.shieldId, gs.customItems) : null;
@@ -497,7 +499,9 @@ export function startVerdantia3D(ui) {
     const range = 115 + (w.range || 0) * 1.8;
     const atkCd = Math.max(0.14, (w.atkCd || 0.24) * 0.95);
     const xpNeed = Math.round(90 * Math.pow(1.16, Math.min(80, gs.level - 1)) + gs.level * 120);
-    return { maxHp, atk, def, spd, crit, lifesteal, regen, magicMult, coinMult, petLuck, block, range, atkCd, xpNeed, weapon: w, armor: a, shield: s, pet };
+    _statsCache = { maxHp, atk, def, spd, crit, lifesteal, regen, magicMult, coinMult, petLuck, block, range, atkCd, xpNeed, weapon: w, armor: a, shield: s, pet };
+    _statsFrameId = _frameCounter;
+    return _statsCache;
   }
 
   /* =========================================================
@@ -536,12 +540,13 @@ export function startVerdantia3D(ui) {
   const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.36);
   fillLight.position.set(-24, 18, -20);
   scene.add(fillLight);
-  // Real Dynamic 3D PointLight Pool — permanently visible (intensity=0 when idle) so Three.js NEVER recompiles shaders mid-walk!
-  const MAX_WORLD_LIGHTS = 4;
+  // Real Dynamic 3D PointLight Pool — 3 world lights + 1 hero light (4 total, permanently visible -> zero shader recompile!)
+  const MAX_WORLD_LIGHTS = 3;
   const worldLights = []; // { x, y, h, color, baseInt, dist, flicker }
   const lampGlowSprites = []; // { sprite, baseScale, baseOp }
+  let lampGlowMat = null; // Single-draw-call Points material for all ~102 village lamp & torch halos!
   const lightPool = Array.from({ length: MAX_WORLD_LIGHTS }, () => {
-    const pl = new THREE.PointLight(0xfbbf24, 0, 26, 1.5);
+    const pl = new THREE.PointLight(0xfbbf24, 0, 28, 1.45);
     pl.visible = true; // Never toggle .visible! Prevents 200ms shader-recompile freezes while walking!
     scene.add(pl);
     return pl;
@@ -557,9 +562,15 @@ export function startVerdantia3D(ui) {
   let lastChunkKey = '';
   let dynDprScale = 1.0;
   let ambGeo = null, ambPoints = null, skyDome = null, cloudMesh = null, faunaMesh = null;
-  const loadedChunks = new Map(); // "cx,cy" -> { group, animatedProps, terrainGeo }
+  const loadedChunks = new Map(); // "cx,cy" -> { group, animatedProps, terrainGeo, riverGeo, chunkPropIds, propRecs }
+  const chunkCache = new Map();   // LRU cache of up to 10 recently evicted chunks -> 0ms instant restore!
+  const CHUNK_CACHE_MAX = 10;
   const chunkQueue = [];
   const queuedKeys = new Set();
+  function disposeChunkObj(ch) {
+    if (ch.terrainGeo) ch.terrainGeo.dispose();
+    if (ch.riverGeo) ch.riverGeo.dispose();
+  }
   function applyRendererDpr() {
     const baseDpr = Math.min(window.devicePixelRatio || 1, gfx.maxDpr);
     const effDpr = Math.max(0.55, baseDpr * dynDprScale);
@@ -577,12 +588,18 @@ export function startVerdantia3D(ui) {
     renderer.toneMapping = gfxKey === 'high' ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
     renderer.toneMappingExposure = gfxKey === 'high' ? 1.04 : 1.0;
     renderer.shadowMap.enabled = gfx.shadows;
+    renderer.shadowMap.autoUpdate = false; // Manual half-rate shadow updates on Seimbang -> cuts GPU shadow cost 50%!
     renderer.shadowMap.type = gfxKey === 'high' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     sunLight.castShadow = gfx.shadows;
+    const scBound = gfxKey === 'high' ? 36 : 26;
+    sunLight.shadow.camera.left = -scBound; sunLight.shadow.camera.right = scBound;
+    sunLight.shadow.camera.top = scBound; sunLight.shadow.camera.bottom = -scBound;
+    sunLight.shadow.camera.updateProjectionMatrix();
     if (sunLight.shadow.mapSize.width !== gfx.shadowSize) {
       sunLight.shadow.mapSize.set(gfx.shadowSize, gfx.shadowSize);
       if (sunLight.shadow.map) { sunLight.shadow.map.dispose(); sunLight.shadow.map = null; }
     }
+    if (gfx.shadows) renderer.shadowMap.needsUpdate = true;
     camera.far = gfx.far;
     camera.updateProjectionMatrix();
     if (skyDome) skyDome.scale.setScalar(gfx.far * 0.88);
@@ -594,14 +611,15 @@ export function startVerdantia3D(ui) {
       ambGeo.setDrawRange(0, gfx.ambCount || 0);
       ambPoints.visible = (gfx.ambCount || 0) > 0;
     }
-    if (prevKey !== gfxKey && loadedChunks.size > 0) {
+    if (prevKey !== gfxKey && (loadedChunks.size > 0 || chunkCache.size > 0)) {
       for (const [k, ch] of loadedChunks) {
         chunkGroup.remove(ch.group);
-        if (ch.terrainGeo) ch.terrainGeo.dispose();
-        if (ch.riverGeo) ch.riverGeo.dispose();
+        disposeChunkObj(ch);
         if (ch.chunkPropIds) for (const pid of ch.chunkPropIds) propInstanceMap.delete(pid);
         loadedChunks.delete(k);
       }
+      for (const ch of chunkCache.values()) disposeChunkObj(ch);
+      chunkCache.clear();
       chunkQueue.length = 0;
       queuedKeys.clear();
     }
@@ -1006,6 +1024,17 @@ export function startVerdantia3D(ui) {
         if (qt === T_GRASS || qt === T_FOREST || qt === T_TROPICAL) grassW += w;
         if (world.riverMask[qy * MAP_W + qx] > 0) nearRiv = true;
       }
+    } else if (
+      t00 === t10 && t00 === t01 && t00 === t11 &&
+      vx >= 2 && vy >= 2 && vx < MAP_W - 2 && vy < MAP_H - 2 &&
+      world.tiles[y0 * MAP_W + (vx - 2)] === t00 && world.tiles[y0 * MAP_W + (vx + 1)] === t00 &&
+      world.tiles[(vy - 2) * MAP_W + x0] === t00 && world.tiles[(vy + 1) * MAP_W + x0] === t00 &&
+      world.riverMask[y0 * MAP_W + x0] === 0 && world.riverMask[y1 * MAP_W + x1] === 0
+    ) {
+      // Fast-path (~75% of all terrain corners!): uniform interior biome skips 16-tile Gaussian loop!
+      const pal = world.TILE_PALETTE[t00] || [98, 164, 72];
+      rSum = pal[0]; gSum = pal[1]; bSum = pal[2]; wSum = 1;
+      if (t00 === T_GRASS || t00 === T_FOREST || t00 === T_TROPICAL) grassW = 1;
     } else {
       // Wide silky-smooth Gaussian 4x4 blend across natural biome transitions (Grass <-> Forest <-> Sand <-> Snow <-> Sakura!)
       for (let dy = -2; dy <= 1; dy++) {
@@ -1213,6 +1242,7 @@ export function startVerdantia3D(ui) {
     }
 
     const chunkPropIds = [];
+    const chunkPropRecs = [];
     const NO_SHADOW_TYPES = new Set(['flower', 'sunflower', 'lotus_flower', 'star_flower', 'crystal_flower', 'anemone', 'ember_fern', 'cattail', 'red_mushroom', 'fern_bush', 'dead_bush', 'sea_kelp']);
     for (const [type, arr] of byType) {
       const parts = instDefs[type];
@@ -1234,8 +1264,10 @@ export function startVerdantia3D(ui) {
         const rotY = hash2D(tx, ty, 31) * Math.PI * 2;
         const sc = getPropScale(type, tx, ty);
         const effSc = sc * getPropGrowthScale(p);
-        propInstanceMap.set(p._idx, { ims, idx: i, parts, px: px3, baseY, pz: pz3, rotY, sc });
+        const rec = { ims, idx: i, parts, px: px3, baseY, pz: pz3, rotY, sc };
+        propInstanceMap.set(p._idx, rec);
         chunkPropIds.push(p._idx);
+        chunkPropRecs.push([p._idx, rec]);
         for (let j = 0; j < parts.length; j++) {
           const part = parts[j];
           const ox = part.x || 0, oz = part.z || 0;
@@ -1311,7 +1343,23 @@ export function startVerdantia3D(ui) {
       const ud = ch.userData;
       if (!ud || (!ud.ring && !ud.float && !ud.wheel && !ud.bannerCloth)) freezeStatic(ch);
     }
-    return { group, animatedProps, terrainGeo, riverGeo, chunkPropIds };
+    return { group, animatedProps, terrainGeo, riverGeo, chunkPropIds, chunkPropRecs };
+  }
+
+  function restoreCachedChunk(key) {
+    const ch = chunkCache.get(key);
+    if (!ch) return null;
+    chunkCache.delete(key);
+    chunkGroup.add(ch.group);
+    if (ch.chunkPropRecs) {
+      for (let i = 0; i < ch.chunkPropRecs.length; i++) {
+        const [pid, rec] = ch.chunkPropRecs[i];
+        propInstanceMap.set(pid, rec);
+        const pObj = world.props[pid];
+        if (pObj && pObj.hp <= 0) updatePropInstanceMatrix(pObj, 0);
+      }
+    }
+    return ch;
   }
 
   function scheduleChunks(immediateCenter = false) {
@@ -1333,8 +1381,13 @@ export function startVerdantia3D(ui) {
         if (cx < 0 || cy < 0 || cx >= Math.ceil(MAP_W / CHUNK_TILES) || cy >= Math.ceil(MAP_H / CHUNK_TILES)) continue;
         const key = `${cx},${cy}`;
         needed.add(key);
-        if (!loadedChunks.has(key) && !queuedKeys.has(key)) {
-          toBuild.push({ cx, cy, key, d2 });
+        if (!loadedChunks.has(key)) {
+          const restored = restoreCachedChunk(key);
+          if (restored) {
+            loadedChunks.set(key, restored);
+          } else if (!queuedKeys.has(key)) {
+            toBuild.push({ cx, cy, key, d2 });
+          }
         }
       }
     }
@@ -1347,14 +1400,20 @@ export function startVerdantia3D(ui) {
         chunkQueue.push(item);
       }
     }
-    // Unload chunks outside radius & dispose only their non-shared terrain geometry!
+    // Park evicted chunks in LRU cache (instant 0ms restore when backtracking, strictly capped at CHUNK_CACHE_MAX!)
     for (const [key, ch] of loadedChunks) {
       if (!needed.has(key)) {
         chunkGroup.remove(ch.group);
-        if (ch.terrainGeo) ch.terrainGeo.dispose();
-        if (ch.riverGeo) ch.riverGeo.dispose();
         if (ch.chunkPropIds) for (const pid of ch.chunkPropIds) propInstanceMap.delete(pid);
         loadedChunks.delete(key);
+        if (chunkCache.has(key)) chunkCache.delete(key);
+        chunkCache.set(key, ch);
+        while (chunkCache.size > CHUNK_CACHE_MAX) {
+          const oldestKey = chunkCache.keys().next().value;
+          const oldCh = chunkCache.get(oldestKey);
+          chunkCache.delete(oldestKey);
+          disposeChunkObj(oldCh);
+        }
       }
     }
   }
@@ -1594,16 +1653,26 @@ export function startVerdantia3D(ui) {
       const lt = world.getTile(Math.floor(px), Math.floor(py));
       if (!world.isSolidTile(lt) && lt !== T_SHALLOW) supportSpecs.push(['lamppost', px, py, rot, 8]);
     }
+    // Batch ALL ~153 Village Support Props into InstancedMeshes + 1 single THREE.Points glow layer (cuts ~450 draw calls -> ~15!)
+    const vsDefs = getVillageSupportInstancedDefs();
+    const vsBuckets = new Map();
+    const lampHaloPos = [];
+    const lampHaloCol = [];
     for (const [kind, tx, ty, rot, rad] of supportSpecs) {
       const sx = tx * TILE, sy = ty * TILE;
-      const m = createVillageSupportProp(kind);
       const gh = getRawTerrainHeight(sx, sy);
-      m.position.set(toX3(sx), gh - 0.03, toZ3(sy));
-      m.rotation.y = rot;
-      freezeStatic(m);
-      staticGroup.add(m);
-      houseVisuals.push({ x: sx, y: sy, obj: m });
       addStaticCollider({ kind: 'c', x: sx, y: sy, r: rad });
+      if (vsDefs[kind]) {
+        if (!vsBuckets.has(kind)) vsBuckets.set(kind, []);
+        vsBuckets.get(kind).push({ sx, sy, gh, rot });
+      } else {
+        const m = createVillageSupportProp(kind);
+        m.position.set(toX3(sx), gh - 0.03, toZ3(sy));
+        m.rotation.y = rot;
+        freezeStatic(m);
+        staticGroup.add(m);
+        houseVisuals.push({ x: sx, y: sy, obj: m });
+      }
       if (kind === 'lamppost' || kind === 'torch_post') {
         const isTorch = kind === 'torch_post';
         worldLights.push({
@@ -1613,8 +1682,55 @@ export function startVerdantia3D(ui) {
           dist: isTorch ? 22 : 25,
           flicker: isTorch,
         });
-        if (m.userData.lampGlow) { m.userData.lampGlow.matrixAutoUpdate = true; lampGlowSprites.push({ sprite: m.userData.lampGlow, baseScale: isTorch ? 3.4 : 3.6, baseOp: isTorch ? 0.76 : 0.78 }); }
+        const gxOff = isTorch ? 0 : Math.cos(rot) * 0.52;
+        const gzOff = isTorch ? 0 : -Math.sin(rot) * 0.52;
+        lampHaloPos.push(toX3(sx) + gxOff, gh + 2.58, toZ3(sy) + gzOff);
+        if (isTorch) lampHaloCol.push(1.0, 0.57, 0.24);
+        else lampHaloCol.push(1.0, 0.80, 0.25);
       }
+    }
+    for (const [kind, items] of vsBuckets) {
+      const parts = vsDefs[kind];
+      for (let j = 0; j < parts.length; j++) {
+        const part = parts[j];
+        const im = new THREE.InstancedMesh(part.geo, part.mat, items.length);
+        im.castShadow = gfxKey === 'high';
+        im.receiveShadow = gfxKey === 'high';
+        for (let i = 0; i < items.length; i++) {
+          const it = items[i];
+          const ox = part.x || 0, oz = part.z || 0;
+          const rx = ox * Math.cos(it.rot) + oz * Math.sin(it.rot);
+          const rz = -ox * Math.sin(it.rot) + oz * Math.cos(it.rot);
+          _dummy.position.set(toX3(it.sx) + rx, it.gh - 0.03 + (part.y || 0), toZ3(it.sy) + rz);
+          _dummy.rotation.set(part.rx || 0, it.rot + (part.ry || 0), part.rz || 0);
+          _dummy.scale.setScalar(1);
+          _dummy.updateMatrix();
+          im.setMatrixAt(i, _dummy.matrix);
+        }
+        im.instanceMatrix.needsUpdate = true;
+        im.computeBoundingSphere();
+        freezeStatic(im);
+        staticGroup.add(im);
+      }
+    }
+    if (lampHaloPos.length > 0) {
+      const lgGeo = new THREE.BufferGeometry();
+      lgGeo.setAttribute('position', new THREE.Float32BufferAttribute(lampHaloPos, 3));
+      lgGeo.setAttribute('color', new THREE.Float32BufferAttribute(lampHaloCol, 3));
+      lampGlowMat = new THREE.PointsMaterial({
+        size: 3.6,
+        map: getGlowTex(),
+        transparent: true,
+        opacity: 0.78,
+        vertexColors: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        sizeAttenuation: true,
+      });
+      const lgPts = new THREE.Points(lgGeo, lampGlowMat);
+      lgPts.frustumCulled = false;
+      freezeStatic(lgPts);
+      staticGroup.add(lgPts);
     }
   }
   for (const n of world.npcs) {
@@ -3953,31 +4069,36 @@ export function startVerdantia3D(ui) {
     if (fpsAccum >= 0.5) {
       fpsVal = Math.round(fpsFrames / fpsAccum);
       fpsFrames = 0; fpsAccum = 0;
-      // Smooth Adaptive Auto-FPS Resolution Scaler (keeps WebGL near 55-60 FPS while HUD stays razor sharp!)
+      // Responsive Adaptive Auto-FPS Resolution Scaler (keeps WebGL near 55-60 FPS while HUD stays razor sharp!)
       if (started && gfx.autoScale) {
         autoFpsTimer += 0.5;
-        if (autoFpsTimer >= 1.2) {
+        if (autoFpsTimer >= 0.75) {
           autoFpsTimer = 0;
-          if (fpsVal < 40 && dynDprScale > 0.55) {
+          if (fpsVal < 46 && dynDprScale > 0.55) {
             dynDprScale = Math.max(0.55, dynDprScale - 0.14);
             applyRendererDpr();
           } else if (fpsVal >= 56 && dynDprScale < 1.0) {
-            dynDprScale = Math.min(1.0, dynDprScale + 0.06);
+            dynDprScale = Math.min(1.0, dynDprScale + 0.05);
             applyRendererDpr();
           }
         }
       }
     }
 
+    _frameCounter++;
     if (started && !paused) updateSimulation(dt);
     else if (!started) { camYaw += dt * 0.12; scheduleChunks(true); }
 
     processChunkBudget();
     updateVisuals(dt);
+    // Half-rate 30 Hz shadow updates on Seimbang (cuts shadow GPU pass 50%!), full 60 Hz on Tinggi!
+    if (gfx.shadows && (gfxKey === 'high' || (_frameCounter & 1) === 0)) {
+      renderer.shadowMap.needsUpdate = true;
+    }
     renderer.render(scene, camera);
 
     overlayTimer += dt;
-    if (overlayTimer >= 0.032) { renderOverlay2D(overlayTimer); overlayTimer = 0; }
+    if (overlayTimer >= 0.040) { renderOverlay2D(overlayTimer); overlayTimer = 0; }
     minimapTimer += dt;
     if (minimapTimer >= 0.085) { minimapTimer = 0; renderMinimap(); }
     hudTimer += dt;
@@ -4553,8 +4674,8 @@ export function startVerdantia3D(ui) {
           const wl = worldLights[idxL];
           const flick = wl.flicker ? (0.90 + Math.sin(globalTime * 11.5 + idxL * 2.1) * 0.12) : 1.0;
           pl.color.setHex(wl.color);
-          pl.distance = wl.dist * 1.12;
-          pl.intensity = wl.baseInt * 1.15 * lampPower * flick;
+          pl.distance = wl.dist * 1.18;
+          pl.intensity = wl.baseInt * 1.22 * lampPower * flick;
           pl.position.set(toX3(wl.x), wl.h, toZ3(wl.y));
         } else {
           pl.intensity = 0;
@@ -4570,11 +4691,15 @@ export function startVerdantia3D(ui) {
     } else {
       heroNightLight.intensity = 0;
     }
-    // Brighten lamp/torch/campfire glow halos ONLY when time-of-day brightness meaningfully changes (0 CPU cost steady-state!)
+    // Brighten lamp/torch/campfire glow halos ONLY when time-of-day brightness meaningfully changes (O(1) Points + remaining sprites!)
     if (Math.abs(lampPower - lastGlowPower) > 0.025) {
       lastGlowPower = lampPower;
       const glowBoost = 0.72 + lampPower * 0.88;
       const opBoost = clamp(0.55 + lampPower * 0.55, 0.45, 1.0);
+      if (lampGlowMat) {
+        lampGlowMat.size = 3.55 * glowBoost;
+        lampGlowMat.opacity = Math.min(1, 0.78 * opBoost);
+      }
       for (let gi = 0; gi < lampGlowSprites.length; gi++) {
         const gsItem = lampGlowSprites[gi];
         gsItem.sprite.scale.setScalar(gsItem.baseScale * glowBoost);

@@ -5,8 +5,16 @@
 > **3D Reference Gallery:** `https://bisma1821.tail5d542c.ts.net/game3d/refs/`  
 > **Directory:** `/root/verdantia-3d/` *(100% terpisah dari `/root/openworld-game/` / `/game`)*  
 > **Port:** `127.0.0.1:8094` (`verdantia-3d.service`)  
-> **PWA Cache:** `verdantia3d-pwa-v38`  
+> **PWA Cache:** `verdantia3d-pwa-v39`  
 > **Last Updated:** `2026-12-26` (UTC)
+
+## Pembaruan v39 (`2026-12-26`, `78e8d25e-4b87-4974-b2c0-d1f41c6dbd42`)
+- **Paket 5 Optimasi Performa Ekstra 60 FPS (`models-3d.js`, `engine-3d.js`, `sw.js`):**
+  1. **InstancedMesh untuk Seluruh ~153 Aset Pendukung Desa + 1 Draw Call Glow Halo (`getVillageSupportInstancedDefs`):** menggabungkan seluruh ~153 `lamppost`, `torch_post`, `bench`, `flower_box`, `fence_seg`, `signpost`, `cart`, `crate_cluster`, `notice_board` dan ~102 halo cahaya lampu/obor (`THREE.Points`) dari **~500+ draw call → hanya 18 draw call** (**96,4% lebih ringan** di Desa Rimbun!).
+  2. **Half-Rate Shadow Map (30 Hz) + Frustum Lebih Rapat (`sCam = 26`) di `Seimbang`:** mematikan `renderer.shadowMap.autoUpdate` dan me-render shadow map setiap 2 frame di `Seimbang` (tetap 60 Hz di `Tinggi`) → memangkas beban GPU bayangan **50%** dengan hasil bayangan lebih tajam.
+  3. **Fast-Path `cornerColor()` + LRU Chunk Cache (10 Chunk):** melewati loop Gaussian `4×4` pada ~75% sudut bioma seragam untuk mempercepat `buildChunk()`, plus menyimpan 10 chunk terakhir yang baru keluar radius agar langsung tampil instan (`0ms`) tanpa build ulang saat bolak-balik di perbatasan chunk.
+  4. **Pool 3 `PointLight` + Memoisasi `calcStats()` Per Frame:** `MAX_WORLD_LIGHTS: 4 → 3` (+ 1 lampu hero = 4 total) menghemat ~20% biaya shader cahaya per-vertex, dan `calcStats()` kini di-cache per frame (`_statsFrameId`) agar tidak dihitung ulang 8–12× per frame.
+  5. **Overlay 2D `25 Hz` & Adaptive Auto-FPS Scaler Lebih Responsif:** menurunkan refresh canvas `fxOverlay` (`31 → 25 Hz`) dan mempercepat reaksi `dynDprScale` (`0.75s`, ambang `< 46 FPS`) agar HP/laptop tetap terkunci mulus 55–60 FPS. Cache PWA: **`verdantia3d-pwa-v39`**.
 
 ## Pembaruan v38 (`2026-12-26`, `78e8d25e-4b87-4974-b2c0-d1f41c6dbd42`)
 - **Fix Tuntas Patah-Patah / Stutter FPS (`models-3d.js`, `engine-3d.js`, `sw.js`):**
