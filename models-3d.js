@@ -181,34 +181,52 @@ export function getWaterTex() {
 }
 
 export function getTerrainTex() {
-  const t = makeTex('terrain_detail_v3', 128, (ctx, s) => {
-    // True PRNG (mulberry32) isotropic organic grain — ZERO diagonal lattice / straight lines!
-    ctx.fillStyle = '#f9f9f9';
+  const t = makeTex('terrain_detail_v4', 256, (ctx, s) => {
+    // Rich seamless 256x256 stylized painterly ground grain (soft mottled grass/soil patches + micro grass strokes, ZERO lattice!)
+    ctx.fillStyle = '#f4f4f1';
     ctx.fillRect(0, 0, s, s);
     let seed = 0x9e3779b9;
     const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let z = Math.imul(seed ^ (seed >>> 15), 1 | seed); z ^= z + Math.imul(z ^ (z >>> 7), 61 | z); return ((z ^ (z >>> 14)) >>> 0) / 4294967296; };
-    for (let i = 0; i < 240; i++) {
-      const x = rnd() * s;
-      const y = rnd() * s;
-      const r = 1.8 + rnd() * 3.2;
-      const bright = rnd() > 0.45;
-      ctx.fillStyle = bright ? 'rgba(255,255,255,0.18)' : 'rgba(20,50,24,0.032)';
-      // Wrap across all 4 edges so tiling is 100% seamless
-      for (const ox of [-s, 0, s]) {
-        for (const oy of [-s, 0, s]) {
-          const px = x + ox, py = y + oy;
-          if (px > -r && px < s + r && py > -r && py < s + r) {
-            ctx.beginPath();
-            ctx.arc(px, py, r, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        }
+    const drawWrapped = (fn, x, y, r) => {
+      for (const ox of [-s, 0, s]) for (const oy of [-s, 0, s]) {
+        const px = x + ox, py = y + oy;
+        if (px > -r - 4 && px < s + r + 4 && py > -r - 4 && py < s + r + 4) fn(px, py);
       }
+    };
+    // Layer 1: Soft large organic tonal clouds (breaks up flat color nicely!)
+    for (let i = 0; i < 65; i++) {
+      const x = rnd() * s, y = rnd() * s, r = 10 + rnd() * 18;
+      const warm = rnd() > 0.5;
+      ctx.fillStyle = warm ? 'rgba(255,254,244,0.14)' : 'rgba(28,52,24,0.065)';
+      drawWrapped((px, py) => { ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill(); }, x, y, r);
+    }
+    // Layer 2: Medium organic pebble & soil speckles
+    for (let i = 0; i < 280; i++) {
+      const x = rnd() * s, y = rnd() * s, r = 2.0 + rnd() * 4.5;
+      ctx.fillStyle = rnd() > 0.45 ? 'rgba(255,255,250,0.13)' : 'rgba(30,48,26,0.075)';
+      drawWrapped((px, py) => { ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill(); }, x, y, r);
+    }
+    // Layer 3: Delicate stylized painterly grass-tuft & earth fiber strokes
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 340; i++) {
+      const x = rnd() * s, y = rnd() * s;
+      const len = 3.5 + rnd() * 5.5;
+      const ang = (rnd() - 0.5) * 1.1 - Math.PI * 0.5;
+      ctx.strokeStyle = rnd() > 0.45 ? 'rgba(255,255,245,0.16)' : 'rgba(22,46,20,0.085)';
+      ctx.lineWidth = 1.0 + rnd() * 0.9;
+      drawWrapped((px, py) => {
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        ctx.lineTo(px + Math.cos(ang) * len, py + Math.sin(ang) * len);
+        ctx.stroke();
+      }, x, y, len + 2);
     }
   });
   t.generateMipmaps = false;
   t.minFilter = THREE.LinearFilter;
   t.magFilter = THREE.LinearFilter;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(1, 1);
   return t;
 }
 
@@ -2572,6 +2590,10 @@ export function createVillageCenterModel() {
   addMesh(g, getGeo('wl_p', () => new THREE.CylinderGeometry(0.08, 0.09, 1.85, 6)), wd, 0.92, 1.95, 0);
   const roof = addMesh(g, getGeo('wl_rf', () => new THREE.ConeGeometry(1.55, 0.95, 4)), rf, 0, 3.22, 0);
   roof.rotation.y = Math.PI / 4;
+  // Hanging warm plaza lantern under the Wishing Well roof!
+  addMesh(g, getGeo('wl_ln', () => new THREE.BoxGeometry(0.28, 0.34, 0.28)), stdMat('#fef08a', { emissive: '#f59e0b', emInt: 1.7 }), 0, 2.52, 0, false);
+  const wgl = createGlowSprite('#fbbf24', 3.4, 0.72); wgl.position.set(0, 2.52, 0); g.add(wgl);
+  g.userData.lampGlow = wgl;
   return g;
 }
 
@@ -2585,10 +2607,17 @@ export function createVillageSupportProp(kind) {
     addMesh(g, getGeo('vs_brl', () => new THREE.CylinderGeometry(0.32, 0.34, 0.88, 10)), wd, -0.74, 0.44, 0.18);
     addMesh(g, getGeo('vs_bnd', () => new THREE.TorusGeometry(0.34, 0.03, 5, 12)), iron, -0.74, 0.66, 0.18).rotation.x = Math.PI / 2;
   } else if (kind === 'lamppost') {
-    addMesh(g, getGeo('vs_lp', () => new THREE.CylinderGeometry(0.07, 0.11, 2.75, 8)), iron, 0, 1.38, 0);
-    addMesh(g, getGeo('vs_la', () => new THREE.BoxGeometry(0.55, 0.08, 0.08)), iron, 0.24, 2.66, 0);
-    addMesh(g, getGeo('vs_lg', () => new THREE.BoxGeometry(0.32, 0.42, 0.32)), stdMat('#fef08a', { emissive: '#f59e0b', emInt: 1.5 }), 0.46, 2.4, 0, false);
-    const gl = createGlowSprite('#fbbf24', 2.4, 0.62); gl.position.set(0.46, 2.4, 0); g.add(gl);
+    addMesh(g, getGeo('vs_lp', () => new THREE.CylinderGeometry(0.07, 0.12, 2.95, 8)), iron, 0, 1.48, 0);
+    addMesh(g, getGeo('vs_la', () => new THREE.BoxGeometry(0.62, 0.08, 0.08)), iron, 0.28, 2.86, 0);
+    addMesh(g, getGeo('vs_lg', () => new THREE.BoxGeometry(0.36, 0.46, 0.36)), stdMat('#fef08a', { emissive: '#f59e0b', emInt: 1.85 }), 0.52, 2.58, 0, false);
+    const gl = createGlowSprite('#fbbf24', 3.6, 0.78); gl.position.set(0.52, 2.58, 0); g.add(gl);
+    g.userData.lampGlow = gl;
+  } else if (kind === 'torch_post') {
+    // Cozy Rustic Roadside Torch / Brazier Post with warm glowing flame!
+    addMesh(g, getGeo('vs_tp', () => new THREE.CylinderGeometry(0.08, 0.12, 2.15, 7)), wd, 0, 1.08, 0);
+    addMesh(g, getGeo('vs_tb', () => new THREE.CylinderGeometry(0.28, 0.16, 0.28, 7)), iron, 0, 2.18, 0);
+    addMesh(g, getGeo('vs_tf', () => new THREE.ConeGeometry(0.22, 0.58, 6)), stdMat('#fb923c', { emissive: '#f97316', emInt: 1.9 }), 0, 2.55, 0, false);
+    const gl = createGlowSprite('#fb923c', 3.4, 0.76); gl.position.set(0, 2.58, 0); g.add(gl);
     g.userData.lampGlow = gl;
   } else if (kind === 'signpost') {
     addMesh(g, getGeo('vs_sp', () => new THREE.CylinderGeometry(0.08, 0.1, 2.0, 6)), wd, 0, 1.0, 0);
@@ -2884,22 +2913,22 @@ export function createArchedBridgeModel(lenTiles = 5.4) {
   // Segmented arched plank deck (7 smooth segments curving gently over the river!)
   const segs = 7;
   const segL = lenM / segs;
-  const archH = 0.68;
+  const archH = 0.56;
   for (let i = 0; i < segs; i++) {
-    const f0 = i / segs, f1 = (i + 1) / segs, fm = (f0 + f1) * 0.5;
+    const f0 = i / segs, f1 = (i + 1) / segs;
     const z0 = (f0 - 0.5) * lenM, z1 = (f1 - 0.5) * lenM, zm = (z0 + z1) * 0.5;
     const y0 = Math.sin(f0 * Math.PI) * archH;
     const y1 = Math.sin(f1 * Math.PI) * archH;
     const ym = (y0 + y1) * 0.5;
     const slope = Math.atan2(y1 - y0, z1 - z0);
     const lk = Math.round(lenM);
-    const plank = addMesh(g, getGeo(`br_plk_${lk}`, () => new THREE.BoxGeometry(wM, 0.22, segL + 0.14)), wdDeck, 0, ym, zm);
+    const plank = addMesh(g, getGeo(`br_plk_${lk}`, () => new THREE.BoxGeometry(wM, 0.20, segL + 0.18)), wdDeck, 0, ym, zm);
     plank.rotation.x = -slope;
     // Arched side handrails
     for (const sx of [-wM * 0.47, wM * 0.47]) {
-      const rail = addMesh(g, getGeo(`br_rl_${lk}`, () => new THREE.BoxGeometry(0.14, 0.14, segL + 0.12)), wdDark, sx, ym + 0.96, zm);
+      const rail = addMesh(g, getGeo(`br_rl_${lk}`, () => new THREE.BoxGeometry(0.14, 0.14, segL + 0.14)), wdDark, sx, ym + 0.94, zm);
       rail.rotation.x = -slope;
-      const midR = addMesh(g, getGeo(`br_mr_${lk}`, () => new THREE.BoxGeometry(0.08, 0.08, segL + 0.12)), ropeMat, sx, ym + 0.52, zm, false);
+      const midR = addMesh(g, getGeo(`br_mr_${lk}`, () => new THREE.BoxGeometry(0.08, 0.08, segL + 0.14)), ropeMat, sx, ym + 0.50, zm, false);
       midR.rotation.x = -slope;
     }
   }
@@ -2911,12 +2940,11 @@ export function createArchedBridgeModel(lenTiles = 5.4) {
     const isEnd = (i === 0 || i === segs);
     for (const sx of [-wM * 0.47, wM * 0.47]) {
       addMesh(g, getGeo('br_pst', () => new THREE.BoxGeometry(0.22, 1.35, 0.22)), wdDark, sx, y + 0.58, z);
-      // Support pilings reaching down into riverbed
-      addMesh(g, getGeo('br_pil', () => new THREE.CylinderGeometry(0.16, 0.2, 2.2, 7)), wdDark, sx * 0.92, y - 1.05, z);
+      addMesh(g, getGeo('br_pil', () => new THREE.CylinderGeometry(0.16, 0.2, 2.4, 7)), wdDark, sx * 0.92, y - 1.15, z);
       if (isEnd) {
-        addMesh(g, getGeo('br_lnt', () => new THREE.BoxGeometry(0.28, 0.34, 0.28)), lanMat, sx, y + 1.42, z, false);
-        const gl = createGlowSprite('#fbbf24', 2.0, 0.48);
-        gl.position.set(sx, y + 1.42, z);
+        addMesh(g, getGeo('br_lnt', () => new THREE.BoxGeometry(0.32, 0.38, 0.32)), lanMat, sx, y + 1.44, z, false);
+        const gl = createGlowSprite('#fbbf24', 3.2, 0.72);
+        gl.position.set(sx, y + 1.44, z);
         g.add(gl);
       }
     }

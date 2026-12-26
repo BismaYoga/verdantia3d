@@ -23,7 +23,7 @@ const {
   STRUCT_TYPES, SUMMON_TYPES, BOSS_ALTAR_SPECS,
   rollGearLoot, rollPartLoot, getItem,
   NOTE, BGM_TRACKS, BOSS_BGM_MAP,
-  clamp, lerp, dist, randRange, hash2D,
+  clamp, lerp, dist, randRange, hash2D, smoothNoise,
 } = D;
 
 const CHUNK_TILES = 16;
@@ -536,6 +536,20 @@ export function startVerdantia3D(ui) {
   const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.36);
   fillLight.position.set(-24, 18, -20);
   scene.add(fillLight);
+  // Real Dynamic 3D PointLight Pool (illuminates nearest village lamps, torches, campfires, bridges & altars at dusk/night!)
+  const MAX_WORLD_LIGHTS = 8;
+  const worldLights = []; // { x, y, h, color, baseInt, dist, flicker }
+  const lampGlowSprites = []; // { sprite, baseScale, baseOp }
+  const lightPool = Array.from({ length: MAX_WORLD_LIGHTS }, () => {
+    const pl = new THREE.PointLight(0xfbbf24, 0, 24, 1.55);
+    pl.visible = false;
+    scene.add(pl);
+    return pl;
+  });
+  // Soft personal hero night lantern so character & immediate terrain remain clear even in dark forests at midnight!
+  const heroNightLight = new THREE.PointLight(0xfde68a, 0, 15, 1.7);
+  heroNightLight.visible = false;
+  scene.add(heroNightLight);
   let sunDirX = 0.54, sunDirY = 0.76, sunDirZ = 0.36;
 
   let lastChunkKey = '';
@@ -809,8 +823,30 @@ export function startVerdantia3D(ui) {
     return world.heightMap[cy * (MAP_W + 1) + cx];
   }
 
-  // Exact barycentric terrain height matching buildChunk's triangle split!
-  function getTerrainHeight(wx, wy) {
+  // Exact curved 3D Arched Wooden Bridge deck height (allows walking smoothly UP & OVER every river bridge!)
+  function getBridgeDeckY(wx, wy) {
+    const brs = world.bridges;
+    if (!brs || !brs.length) return null;
+    for (let i = 0; i < brs.length; i++) {
+      const br = brs[i];
+      const dxPx = wx - br.x, dyPx = wy - br.y;
+      if (Math.abs(dxPx) > 420 || Math.abs(dyPx) > 420) continue;
+      const dx3 = dxPx * UNIT_SCALE, dz3 = dyPx * UNIT_SCALE;
+      const cr = Math.cos(br.rot || 0), sr = Math.sin(br.rot || 0);
+      const lx = dx3 * cr - dz3 * sr;
+      const lz = dx3 * sr + dz3 * cr;
+      const lenM = Math.max(8.5, (br.len || 5.4) * 2.67);
+      if (Math.abs(lx) <= 2.45 && Math.abs(lz) <= lenM * 0.5 + 0.55) {
+        const f = clamp(lz / lenM + 0.5, 0, 1);
+        const baseY = br.baseY ?? ((br.waterH ?? 0) + 0.24);
+        return baseY + Math.sin(f * Math.PI) * 0.56 + 0.14;
+      }
+    }
+    return null;
+  }
+
+  // Exact barycentric terrain height matching buildChunk's triangle split (+ walkable 3D Arched Bridges!)
+  function getRawTerrainHeight(wx, wy) {
     const gx = clamp(wx / TILE, 0, MAP_W - 0.001);
     const gy = clamp(wy / TILE, 0, MAP_H - 0.001);
     const tx = Math.floor(gx), ty = Math.floor(gy);
@@ -819,9 +855,13 @@ export function startVerdantia3D(ui) {
     const h10 = cornerHeight(tx + 1, ty);
     const h01 = cornerHeight(tx, ty + 1);
     const h11 = cornerHeight(tx + 1, ty + 1);
-    // Matches indices: (0,0)-(0,1)-(1,0) when fx+fz <= 1, else (1,0)-(0,1)-(1,1)
     if (fx + fz <= 1) return h00 + fx * (h10 - h00) + fz * (h01 - h00);
     return h11 + (1 - fx) * (h01 - h11) + (1 - fz) * (h10 - h11);
+  }
+  function getTerrainHeight(wx, wy) {
+    const rawH = getRawTerrainHeight(wx, wy);
+    const brY = getBridgeDeckY(wx, wy);
+    return brY !== null ? Math.max(rawH, brY) : rawH;
   }
 
   function getWaterLevelAt(wx, wy) {
@@ -833,7 +873,9 @@ export function startVerdantia3D(ui) {
   }
 
   function getSurfaceY(wx, wy, flying = false) {
-    const th = getTerrainHeight(wx, wy);
+    const brY = getBridgeDeckY(wx, wy);
+    const th = getRawTerrainHeight(wx, wy);
+    if (brY !== null) return Math.max(th, brY);
     const tx = clamp(Math.floor(wx / TILE), 0, MAP_W - 1);
     const ty = clamp(Math.floor(wy / TILE), 0, MAP_H - 1);
     const idx = ty * MAP_W + tx;
@@ -907,6 +949,105 @@ export function startVerdantia3D(ui) {
     return [nx * inv, ny * inv, nz * inv];
   }
 
+  // Smooth corner-blended vertex color: eliminates harsh blocky tile edges between Road/Grass & ALL Biomes!
+  function cornerColor(vx, vy, h, ny) {
+    const x0 = clamp(vx - 1, 0, MAP_W - 1), x1 = clamp(vx, 0, MAP_W - 1);
+    const y0 = clamp(vy - 1, 0, MAP_H - 1), y1 = clamp(vy, 0, MAP_H - 1);
+    const t00 = world.tiles[y0 * MAP_W + x0], t10 = world.tiles[y0 * MAP_W + x1];
+    const t01 = world.tiles[y1 * MAP_W + x0], t11 = world.tiles[y1 * MAP_W + x1];
+    const hasPath = (
+      t00 === T_ROAD || t10 === T_ROAD || t01 === T_ROAD || t11 === T_ROAD ||
+      t00 === T_PLAZA || t10 === T_PLAZA || t01 === T_PLAZA || t11 === T_PLAZA ||
+      t00 === T_BRIDGE || t10 === T_BRIDGE || t01 === T_BRIDGE || t11 === T_BRIDGE
+    );
+    const hasWaterOrLava = (
+      t00 === T_WATER || t10 === T_WATER || t01 === T_WATER || t11 === T_WATER ||
+      t00 === T_TROPICAL_WATER || t10 === T_TROPICAL_WATER || t01 === T_TROPICAL_WATER || t11 === T_TROPICAL_WATER ||
+      t00 === T_LAVA || t10 === T_LAVA || t01 === T_LAVA || t11 === T_LAVA
+    );
+    let rSum = 0, gSum = 0, bSum = 0, wSum = 0;
+    let nearRiv = false, grassW = 0;
+
+    if (hasPath || hasWaterOrLava) {
+      // Crisp yet smoothly feathered 2x2 corner blend along roads, plazas & shorelines (zero jagged steps!)
+      const touches = [[x0, y0, t00], [x1, y0, t10], [x0, y1, t01], [x1, y1, t11]];
+      for (let i = 0; i < 4; i++) {
+        const [qx, qy, qt] = touches[i];
+        const pal = world.TILE_PALETTE[qt] || [98, 164, 72];
+        const w = (qt === T_ROAD || qt === T_PLAZA || qt === T_BRIDGE) ? 1.35 : 1.0;
+        rSum += pal[0] * w; gSum += pal[1] * w; bSum += pal[2] * w; wSum += w;
+        if (qt === T_GRASS || qt === T_FOREST || qt === T_TROPICAL) grassW += w;
+        if (world.riverMask[qy * MAP_W + qx] > 0) nearRiv = true;
+      }
+    } else {
+      // Wide silky-smooth Gaussian 4x4 blend across natural biome transitions (Grass <-> Forest <-> Sand <-> Snow <-> Sakura!)
+      for (let dy = -2; dy <= 1; dy++) {
+        const qy = clamp(vy + dy, 0, MAP_H - 1);
+        const rowOff = qy * MAP_W;
+        for (let dx = -2; dx <= 1; dx++) {
+          const qx = clamp(vx + dx, 0, MAP_W - 1);
+          const qi = rowOff + qx;
+          const qt = world.tiles[qi];
+          if (world.riverMask[qi] > 0) nearRiv = true;
+          const isInner = (dx === -1 || dx === 0) && (dy === -1 || dy === 0);
+          // Don't bleed distant roads/water/lava onto clean hillsides
+          if (!isInner && (qt === T_ROAD || qt === T_PLAZA || qt === T_BRIDGE || qt === T_WATER || qt === T_TROPICAL_WATER || qt === T_LAVA)) continue;
+          const pal = world.TILE_PALETTE[qt] || [98, 164, 72];
+          const w = isInner ? 2.4 : 0.55;
+          rSum += pal[0] * w; gSum += pal[1] * w; bSum += pal[2] * w; wSum += w;
+          if (qt === T_GRASS || qt === T_FOREST || qt === T_TROPICAL) grassW += w;
+        }
+      }
+    }
+
+    const invW = 1 / Math.max(0.001, wSum * 255);
+    let r = rSum * invW, g = gSum * invW, b = bSum * invW;
+
+    // Smooth organic sunlit/emerald meadow hue sweeps (replaces noisy per-tile checkerboard!)
+    if (!hasPath && !hasWaterOrLava) {
+      const mBig = smoothNoise(vx, vy, 13, 411) - 0.5;
+      const mSm = smoothNoise(vx, vy, 5.5, 419) - 0.5;
+      if (grassW > wSum * 0.4) {
+        // Lush natural meadow tint: warm sunlit olive-gold highlights + rich cool emerald shadows
+        r = clamp(r + mBig * 0.095 + mSm * 0.035, 0, 1);
+        g = clamp(g + mBig * 0.055 + mSm * 0.030, 0, 1);
+        b = clamp(b - mBig * 0.035 + mSm * 0.015, 0, 1);
+      } else {
+        const tint = mBig * 0.055 + mSm * 0.025;
+        r = clamp(r + tint, 0, 1); g = clamp(g + tint, 0, 1); b = clamp(b + tint, 0, 1);
+      }
+
+      // Subtle altitude & crevice micro-AO shading
+      const avgN = (cornerHeight(vx - 1, vy) + cornerHeight(vx + 1, vy) + cornerHeight(vx, vy - 1) + cornerHeight(vx, vy + 1)) * 0.25;
+      const ao = clamp(1.0 + (h - avgN) * 0.085, 0.90, 1.08);
+      const altShift = clamp((h - 1.2) * 0.015, -0.05, 0.09);
+      r = clamp(r * ao + altShift, 0, 1);
+      g = clamp(g * ao + altShift * 1.04, 0, 1);
+      b = clamp(b * ao + altShift * 0.85, 0, 1);
+
+      // Mountain frost on tall peaks (>6.8m)
+      if (h > 6.8 && (t00 === T_SNOW || t00 === T_STONE || t00 === T_FOREST)) {
+        const sn = clamp((h - 6.8) / 2.8, 0, 0.65);
+        r = lerp(r, 0.91, sn); g = lerp(g, 0.95, sn); b = lerp(b, 0.99, sn);
+      }
+      // Wet riverbank pebble/moss transition next to rivers
+      if (nearRiv && h < 1.8) {
+        r = lerp(r, 0.45, 0.22); g = lerp(g, 0.48, 0.18); b = lerp(b, 0.36, 0.20);
+      }
+      // Automatic Cliff Rock Coloring on steep slopes (ny < 0.86)
+      if (ny < 0.86) {
+        const cliffMix = clamp((0.86 - ny) / 0.24, 0, 0.88);
+        let cr = 0.48, cg = 0.46, cb = 0.43;
+        if (t00 === T_BASALT || t00 === T_DRAGON_FLOOR) { cr = 0.24; cg = 0.21; cb = 0.23; }
+        else if (t00 === T_SNOW) { cr = 0.56; cg = 0.66; cb = 0.76; }
+        else if (t00 === T_SAND) { cr = 0.68; cg = 0.53; cb = 0.35; }
+        else if (t00 === T_CRYSTAL || t00 === T_ASTRAL || t00 === T_GALAXY) { cr = 0.32; cg = 0.30; cb = 0.54; }
+        r = lerp(r, cr, cliffMix); g = lerp(g, cg, cliffMix); b = lerp(b, cb, cliffMix);
+      }
+    }
+    return [r, g, b];
+  }
+
   function buildChunk(cx, cy) {
     const key = `${cx},${cy}`;
     const group = new THREE.Group();
@@ -915,37 +1056,24 @@ export function startVerdantia3D(ui) {
     const rPos = [], rNorm = [], rCol = [], rUv = [], rIdx = [];
     let vi = 0, rvi = 0, hasFlatWater = false;
 
-    const shadeVert = (r0, g0, b0, h, ny, t, nearRiv) => {
-      let r = r0, g = g0, b = b0;
-      const isSoftSurface = (t !== T_WATER && t !== T_TROPICAL_WATER && t !== T_LAVA && t !== T_ROAD && t !== T_BRIDGE && t !== T_PLAZA);
-      if (isSoftSurface) {
-        // Altitude depth tint (richer valleys, crisper sunlit hilltops)
-        const altShift = clamp((h - 1.2) * 0.018, -0.07, 0.11);
-        r = clamp(r + altShift, 0, 1);
-        g = clamp(g + altShift * 1.05, 0, 1);
-        b = clamp(b + altShift * 0.9, 0, 1);
-        // High mountain frost tint on tall peaks (>6.8m) in snowy/rocky highlands
-        if (h > 6.8 && (t === T_SNOW || t === T_STONE || t === T_FOREST)) {
-          const sn = clamp((h - 6.8) / 2.8, 0, 0.65);
-          r = lerp(r, 0.90, sn); g = lerp(g, 0.95, sn); b = lerp(b, 0.99, sn);
-        }
-        // Wet riverbank pebble/moss transition next to rivers
-        if (nearRiv && h < 1.8) {
-          r = lerp(r, 0.44, 0.24); g = lerp(g, 0.48, 0.20); b = lerp(b, 0.36, 0.22);
-        }
-        // Automatic Cliff Rock Coloring on steep slopes (ny < 0.87)!
-        if (ny < 0.87) {
-          const cliffMix = clamp((0.87 - ny) / 0.24, 0, 0.88);
-          let cr = 0.47, cg = 0.45, cb = 0.43; // Warm granite cliff rock
-          if (t === T_BASALT || t === T_DRAGON_FLOOR) { cr = 0.24; cg = 0.21; cb = 0.23; }
-          else if (t === T_SNOW) { cr = 0.56; cg = 0.66; cb = 0.76; }
-          else if (t === T_SAND) { cr = 0.68; cg = 0.53; cb = 0.35; }
-          else if (t === T_CRYSTAL || t === T_ASTRAL || t === T_GALAXY) { cr = 0.32; cg = 0.30; cb = 0.54; }
-          r = lerp(r, cr, cliffMix); g = lerp(g, cg, cliffMix); b = lerp(b, cb, cliffMix);
-        }
+    // Precompute shared (CHUNK_TILES+1)^2 vertex grid for silky seamless color & normal gradients across every tile!
+    const G = CHUNK_TILES + 1;
+    const vH = new Float32Array(G * G);
+    const vN = new Float32Array(G * G * 3);
+    const vC = new Float32Array(G * G * 3);
+    for (let ly = 0; ly < G; ly++) {
+      const vy = clamp(y0 + ly, 0, MAP_H);
+      for (let lx = 0; lx < G; lx++) {
+        const vx = clamp(x0 + lx, 0, MAP_W);
+        const gi = ly * G + lx;
+        const h = cornerHeight(vx, vy);
+        const n = cornerNormal(vx, vy);
+        const c = cornerColor(vx, vy, h, n[1]);
+        vH[gi] = h;
+        vN[gi * 3] = n[0]; vN[gi * 3 + 1] = n[1]; vN[gi * 3 + 2] = n[2];
+        vC[gi * 3] = c[0]; vC[gi * 3 + 1] = c[1]; vC[gi * 3 + 2] = c[2];
       }
-      return [r, g, b];
-    };
+    }
 
     for (let ly = 0; ly < CHUNK_TILES; ly++) {
       const ty = y0 + ly; if (ty < 0 || ty >= MAP_H) continue;
@@ -954,28 +1082,22 @@ export function startVerdantia3D(ui) {
         const idx = ty * MAP_W + tx, t = world.tiles[idx];
         const rm = world.riverMask[idx];
         if (rm === 0 && (t === T_WATER || t === T_TROPICAL_WATER || t === T_SHALLOW)) hasFlatWater = true;
-        const nearRiv = rm > 0 || (tx > 0 && world.riverMask[idx - 1] > 0) || (tx < MAP_W - 1 && world.riverMask[idx + 1] > 0) ||
-          (ty > 0 && world.riverMask[idx - MAP_W] > 0) || (ty < MAP_H - 1 && world.riverMask[idx + MAP_W] > 0);
-        const pal = world.TILE_PALETTE[t] || [80, 160, 74];
-        const v = (world.tileVar[idx] - 1.5) * 6;
-        const r0 = clamp((pal[0] + v) / 255, 0, 1), g0 = clamp((pal[1] + v) / 255, 0, 1), b0 = clamp((pal[2] + v) / 255, 0, 1);
-        const h00 = cornerHeight(tx, ty);
-        const h10 = cornerHeight(tx + 1, ty);
-        const h11 = cornerHeight(tx + 1, ty + 1);
-        const h01 = cornerHeight(tx, ty + 1);
-        const n00 = cornerNormal(tx, ty);
-        const n10 = cornerNormal(tx + 1, ty);
-        const n11 = cornerNormal(tx + 1, ty + 1);
-        const n01 = cornerNormal(tx, ty + 1);
-        const c00 = shadeVert(r0, g0, b0, h00, n00[1], t, nearRiv);
-        const c10 = shadeVert(r0, g0, b0, h10, n10[1], t, nearRiv);
-        const c11 = shadeVert(r0, g0, b0, h11, n11[1], t, nearRiv);
-        const c01 = shadeVert(r0, g0, b0, h01, n01[1], t, nearRiv);
+        const g00 = ly * G + lx, g10 = g00 + 1, g01 = g00 + G, g11 = g01 + 1;
         const wx0 = toX3(tx * TILE), wx1 = wx0 + TILE_3D, wz0 = toZ3(ty * TILE), wz1 = wz0 + TILE_3D;
         const u0 = tx * 0.25, u1 = (tx + 1) * 0.25, v0 = ty * 0.25, v1 = (ty + 1) * 0.25;
-        positions.push(wx0, h00, wz0, wx1, h10, wz0, wx1, h11, wz1, wx0, h01, wz1);
-        normals.push(n00[0], n00[1], n00[2], n10[0], n10[1], n10[2], n11[0], n11[1], n11[2], n01[0], n01[1], n01[2]);
-        colors.push(c00[0], c00[1], c00[2], c10[0], c10[1], c10[2], c11[0], c11[1], c11[2], c01[0], c01[1], c01[2]);
+        positions.push(wx0, vH[g00], wz0, wx1, vH[g10], wz0, wx1, vH[g11], wz1, wx0, vH[g01], wz1);
+        normals.push(
+          vN[g00 * 3], vN[g00 * 3 + 1], vN[g00 * 3 + 2],
+          vN[g10 * 3], vN[g10 * 3 + 1], vN[g10 * 3 + 2],
+          vN[g11 * 3], vN[g11 * 3 + 1], vN[g11 * 3 + 2],
+          vN[g01 * 3], vN[g01 * 3 + 1], vN[g01 * 3 + 2]
+        );
+        colors.push(
+          vC[g00 * 3], vC[g00 * 3 + 1], vC[g00 * 3 + 2],
+          vC[g10 * 3], vC[g10 * 3 + 1], vC[g10 * 3 + 2],
+          vC[g11 * 3], vC[g11 * 3 + 1], vC[g11 * 3 + 2],
+          vC[g01 * 3], vC[g01 * 3 + 1], vC[g01 * 3 + 2]
+        );
         uvs.push(u0, v0, u1, v0, u1, v1, u0, v1);
         indices.push(vi, vi + 3, vi + 1, vi + 1, vi + 3, vi + 2);
         vi += 4;
@@ -1304,14 +1426,17 @@ export function startVerdantia3D(ui) {
     houseVisuals.push({ x: cx, y: cy, obj: m });
     addStaticCollider({ kind: 'b', x0: h.x - 4, y0: h.y - 4, x1: h.x + h.w + 4, y1: h.y + h.h + 4 });
   }
-  // 3D Arched Wooden River Bridges (where roads cross winding rivers!)
+  // 3D Arched Wooden River Bridges (walkable deck + warm glowing corner lanterns!)
   for (const br of (world.bridges || [])) {
+    const baseY = br.baseY ?? ((br.waterH ?? 0) + 0.24);
+    br.baseY = baseY;
     const bm = createArchedBridgeModel(br.len || 5.4);
-    bm.position.set(toX3(br.x), Math.max(getTerrainHeight(br.x, br.y), (br.waterH ?? 0) + 0.25), toZ3(br.y));
+    bm.position.set(toX3(br.x), baseY, toZ3(br.y));
     bm.rotation.y = br.rot || 0;
     freezeStatic(bm);
     staticGroup.add(bm);
     houseVisuals.push({ x: br.x, y: br.y, obj: bm });
+    worldLights.push({ x: br.x, y: br.y, h: baseY + 2.4, color: 0xfbbf24, baseInt: 4.4, dist: 24, flicker: false });
   }
   // 3D Animated Waterfalls cascading down Highland Rivers!
   for (const wf of (world.waterfalls || [])) {
@@ -1328,11 +1453,13 @@ export function startVerdantia3D(ui) {
     const vcx = VILLAGE_CX + 0.5, vcy = VILLAGE_CY + 0.5;
     const wx = vcx * TILE, wy = vcy * TILE;
     const well = createVillageCenterModel();
-    well.position.set(toX3(wx), getTerrainHeight(wx, wy) - 0.03, toZ3(wy));
+    well.position.set(toX3(wx), getRawTerrainHeight(wx, wy) - 0.03, toZ3(wy));
     freezeStatic(well);
     staticGroup.add(well);
     houseVisuals.push({ x: wx, y: wy, obj: well });
     addStaticCollider({ kind: 'c', x: wx, y: wy, r: 40 });
+    worldLights.push({ x: wx, y: wy, h: getRawTerrainHeight(wx, wy) + 2.6, color: 0xfbbf24, baseInt: 5.0, dist: 26, flicker: false });
+    if (well.userData.lampGlow) { well.userData.lampGlow.matrixAutoUpdate = true; lampGlowSprites.push({ sprite: well.userData.lampGlow, baseScale: 3.4, baseOp: 0.72 }); }
 
     // 4 Grand Wooden Welcome Gates at the true outer N / S / W / E entrances of 3x Village Rimbun (r=99, wide pass-through!)
     const gateSpecs = [
@@ -1408,16 +1535,55 @@ export function startVerdantia3D(ui) {
       ['lamppost', vcx + 96.0, vcy - 2.6, 1.57, 8], ['lamppost', vcx + 96.0, vcy + 2.6, -1.57, 8],
       ['signpost', vcx + 2.5, vcy - 94.0, 0, 8], ['signpost', vcx - 2.5, vcy + 94.0, Math.PI, 8],
       ['signpost', vcx - 94.0, vcy - 2.5, 1.57, 8], ['signpost', vcx + 94.0, vcy + 2.5, -1.57, 8],
+      // Extra Core Village Warm Torch Posts around Inner Ring & Plazas!
+      ['torch_post', vcx - 9.0, vcy - 2.6, 0, 8], ['torch_post', vcx + 9.0, vcy + 2.6, 0, 8],
+      ['torch_post', vcx - 2.6, vcy - 9.0, 0, 8], ['torch_post', vcx + 2.6, vcy + 9.0, 0, 8],
+      ['torch_post', vcx - 24.0, vcy - 2.6, 0, 8], ['torch_post', vcx + 24.0, vcy + 2.6, 0, 8],
+      ['torch_post', vcx - 2.6, vcy - 24.0, 0, 8], ['torch_post', vcx + 2.6, vcy + 24.0, 0, 8],
     ];
+    // Roadside Warm Lampposts & Torches along all 4 Main Village Avenues (every 12 tiles from r=32 to r=90!)
+    for (const rRoad of [32, 44, 56, 78, 88]) {
+      const k = (rRoad % 24 === 8) ? 'torch_post' : 'lamppost';
+      supportSpecs.push([k, vcx - 2.7, vcy - rRoad, 0, 8], [k, vcx + 2.7, vcy + rRoad, Math.PI, 8]);
+      supportSpecs.push([k, vcx - rRoad, vcy + 2.7, -1.57, 8], [k, vcx + rRoad, vcy - 2.7, 1.57, 8]);
+    }
+    // 16 Scenic Warm Lampposts circling the entire Outer Countryside Ring Road (r=66)!
+    for (let i = 0; i < 16; i++) {
+      const ang = (i / 16) * Math.PI * 2 + Math.PI / 16;
+      const lx = vcx + Math.cos(ang) * 63.6, ly = vcy + Math.sin(ang) * 63.6;
+      const lt = world.getTile(Math.floor(lx), Math.floor(ly));
+      if (!world.isSolidTile(lt) && lt !== T_SHALLOW) supportSpecs.push(['lamppost', lx, ly, -ang + Math.PI / 2, 8]);
+    }
+    // Cozy Porch Lamppost beside EVERY ONE of the 22 Widely-Spaced Outer Village Houses (twinkling lights across dark village hills!)
+    for (const h of world.houses) {
+      if (!h.outerVillage) continue;
+      const rot = h.rot || 0;
+      const px = h.cx / TILE + Math.sin(rot) * 2.5 + Math.cos(rot) * 1.4;
+      const py = h.cy / TILE + Math.cos(rot) * 2.5 - Math.sin(rot) * 1.4;
+      const lt = world.getTile(Math.floor(px), Math.floor(py));
+      if (!world.isSolidTile(lt) && lt !== T_SHALLOW) supportSpecs.push(['lamppost', px, py, rot, 8]);
+    }
     for (const [kind, tx, ty, rot, rad] of supportSpecs) {
       const sx = tx * TILE, sy = ty * TILE;
       const m = createVillageSupportProp(kind);
-      m.position.set(toX3(sx), getTerrainHeight(sx, sy) - 0.03, toZ3(sy));
+      const gh = getRawTerrainHeight(sx, sy);
+      m.position.set(toX3(sx), gh - 0.03, toZ3(sy));
       m.rotation.y = rot;
       freezeStatic(m);
       staticGroup.add(m);
       houseVisuals.push({ x: sx, y: sy, obj: m });
       addStaticCollider({ kind: 'c', x: sx, y: sy, r: rad });
+      if (kind === 'lamppost' || kind === 'torch_post') {
+        const isTorch = kind === 'torch_post';
+        worldLights.push({
+          x: sx, y: sy, h: gh + 2.65,
+          color: isTorch ? 0xfb923c : 0xfbbf24,
+          baseInt: isTorch ? 4.8 : 4.5,
+          dist: isTorch ? 22 : 25,
+          flicker: isTorch,
+        });
+        if (m.userData.lampGlow) { m.userData.lampGlow.matrixAutoUpdate = true; lampGlowSprites.push({ sprite: m.userData.lampGlow, baseScale: isTorch ? 3.4 : 3.6, baseOp: isTorch ? 0.76 : 0.78 }); }
+      }
     }
   }
   for (const n of world.npcs) {
@@ -1438,26 +1604,33 @@ export function startVerdantia3D(ui) {
     });
   }
   for (const s of world.shrines) {
-    const m = createShrineModel(s); m.group.position.set(toX3(s.x), getTerrainHeight(s.x, s.y) - 0.03, toZ3(s.y));
+    const m = createShrineModel(s); const gh = getRawTerrainHeight(s.x, s.y);
+    m.group.position.set(toX3(s.x), gh - 0.03, toZ3(s.y));
     staticGroup.add(m.group); shrineVisuals.push({ data: s, visual: m });
     addStaticCollider({ kind: 'c', x: s.x, y: s.y, r: 46 });
+    worldLights.push({ x: s.x, y: s.y, h: gh + 2.4, color: new THREE.Color(s.color || '#38bdf8').getHex(), baseInt: 4.2, dist: 24, flicker: false });
   }
   for (const c of world.chests) {
-    const m = createChestModel(); m.group.position.set(toX3(c.x), getTerrainHeight(c.x, c.y) - 0.02, toZ3(c.y));
+    const m = createChestModel(); m.group.position.set(toX3(c.x), getRawTerrainHeight(c.x, c.y) - 0.02, toZ3(c.y));
     c.opened = (gs.openedChests || []).includes(c.id);
     if (c.opened) m.lid.rotation.x = -1.2;
     staticGroup.add(m.group); chestVisuals.push({ data: c, visual: m });
     addStaticCollider({ kind: 'c', x: c.x, y: c.y, r: 15 });
   }
   for (const cf of world.campfires) {
-    const m = createCampfireModel(); m.group.position.set(toX3(cf.x), getTerrainHeight(cf.x, cf.y) - 0.02, toZ3(cf.y));
+    const m = createCampfireModel(); const gh = getRawTerrainHeight(cf.x, cf.y);
+    m.group.position.set(toX3(cf.x), gh - 0.02, toZ3(cf.y));
     staticGroup.add(m.group); campVisuals.push({ data: cf, visual: m });
     addStaticCollider({ kind: 'c', x: cf.x, y: cf.y, r: 18 });
+    worldLights.push({ x: cf.x, y: cf.y, h: gh + 1.4, color: 0xf97316, baseInt: 5.4, dist: 26, flicker: true });
+    if (m.glow) lampGlowSprites.push({ sprite: m.glow, baseScale: 3.4, baseOp: 0.65 });
   }
   for (const al of world.bossAltars) {
-    const m = createAltarModel(al); m.group.position.set(toX3(al.x), getTerrainHeight(al.x, al.y) - 0.03, toZ3(al.y));
+    const m = createAltarModel(al); const gh = getRawTerrainHeight(al.x, al.y);
+    m.group.position.set(toX3(al.x), gh - 0.03, toZ3(al.y));
     staticGroup.add(m.group); altarVisuals.push({ data: al, visual: m });
     addStaticCollider({ kind: 'c', x: al.x, y: al.y, r: 50 });
+    worldLights.push({ x: al.x, y: al.y, h: gh + 2.2, color: new THREE.Color(al.color || '#facc15').getHex(), baseInt: 4.0, dist: 24, flicker: false });
   }
 
   function pushOutCircle(ent, cx, cy, cr, entR) {
@@ -1578,15 +1751,24 @@ export function startVerdantia3D(ui) {
       const hPrev = checkSlope ? getTerrainHeight(ox, oy) : 0;
       ent.x += sx; ent.y += sy;
       if (checkSlope) {
-        const hNext = getTerrainHeight(ent.x, ent.y);
-        const step3 = Math.max(0.06, Math.hypot(sx, sy) * UNIT_SCALE);
-        // Steep Cliff Slope Limit (~36 deg): walk around or Jump / use Flying Mount!
-        if ((hNext - hPrev) / step3 > 0.72) {
-          const hX = getTerrainHeight(ox + sx, oy), hY = getTerrainHeight(ox, oy + sy);
-          const xOk = (hX - hPrev) / Math.max(0.06, Math.abs(sx) * UNIT_SCALE) <= 0.72;
-          const yOk = (hY - hPrev) / Math.max(0.06, Math.abs(sy) * UNIT_SCALE) <= 0.72;
-          ent.x = xOk ? ox + sx : ox;
-          ent.y = yOk ? oy + sy : oy;
+        // Never block walking onto/across 3D Arched Bridges or Roads!
+        const tCur = world.getTile(Math.floor(ent.x / TILE), Math.floor(ent.y / TILE));
+        const tOld = world.getTile(Math.floor(ox / TILE), Math.floor(oy / TILE));
+        const onRoadOrBridge = (
+          tCur === T_BRIDGE || tOld === T_BRIDGE || tCur === T_ROAD || tOld === T_ROAD ||
+          getBridgeDeckY(ent.x, ent.y) !== null || getBridgeDeckY(ox, oy) !== null
+        );
+        if (!onRoadOrBridge) {
+          const hNext = getTerrainHeight(ent.x, ent.y);
+          const step3 = Math.max(0.06, Math.hypot(sx, sy) * UNIT_SCALE);
+          // Steep Cliff Slope Limit (~36 deg): walk around or Jump / use Flying Mount!
+          if ((hNext - hPrev) / step3 > 0.72) {
+            const hX = getTerrainHeight(ox + sx, oy), hY = getTerrainHeight(ox, oy + sy);
+            const xOk = (hX - hPrev) / Math.max(0.06, Math.abs(sx) * UNIT_SCALE) <= 0.72;
+            const yOk = (hY - hPrev) / Math.max(0.06, Math.abs(sy) * UNIT_SCALE) <= 0.72;
+            ent.x = xOk ? ox + sx : ox;
+            ent.y = yOk ? oy + sy : oy;
+          }
         }
       }
       if (isEnemy && world.isSolidTile(world.getTile(Math.floor(ent.x / TILE), Math.floor(ent.y / TILE)))) {
@@ -4275,30 +4457,88 @@ export function startVerdantia3D(ui) {
         _cHemi.lerp(_cTmp.setHex(0xfdba74), sunsetMix * 0.5);
       }
       if (nightMix > 0.01) {
-        _cSky.lerp(_cTmp.setHex(0x0b132b), nightMix * 0.85);
-        _cFog.lerp(_cTmp.setHex(0x111c3a), nightMix * 0.82);
-        _cSun.lerp(_cTmp.setHex(0x93c5fd), nightMix * 0.78);
-        _cHemi.lerp(_cTmp.setHex(0x3b4d82), nightMix * 0.78);
-        _cGnd.lerp(_cTmp.setHex(0x162238), nightMix * 0.68);
+        // Rich, genuinely dark atmospheric midnight so village lanterns, torches & campfires GLOW vividly!
+        _cSky.lerp(_cTmp.setHex(0x040916), nightMix * 0.94);
+        _cFog.lerp(_cTmp.setHex(0x081126), nightMix * 0.92);
+        _cSun.lerp(_cTmp.setHex(0x6b93d6), nightMix * 0.88);
+        _cHemi.lerp(_cTmp.setHex(0x162447), nightMix * 0.90);
+        _cGnd.lerp(_cTmp.setHex(0x091022), nightMix * 0.88);
       }
     }
     scene.background.lerp(_cSky, f);
     scene.fog.color.lerp(_cFog, f);
-    scene.fog.density = lerp(scene.fog.density, env.density * (1 + nightMix * 0.14), f);
+    scene.fog.density = lerp(scene.fog.density, env.density * (1 + nightMix * 0.22), f);
     sunLight.color.lerp(_cSun, f);
-    // Balanced 3-Point Stylized Hill Lighting: crisp sunlit ridges + rich readable shaded hill backs (never muddy or blown out!)
-    const sunIntTarget = isFixedDarkRealm ? 1.32 : (1.42 - nightMix * 0.56 + sunsetMix * 0.10);
-    const hemiIntTarget = isFixedDarkRealm ? 0.72 : (0.84 - nightMix * 0.30 - sunsetMix * 0.08);
+    // Crisp sunlit hills by day -> genuinely dark moody night where real 3D village PointLights shine!
+    const sunIntTarget = isFixedDarkRealm ? 1.15 : (1.42 - nightMix * 1.12 + sunsetMix * 0.06);
+    const hemiIntTarget = isFixedDarkRealm ? 0.58 : (0.84 - nightMix * 0.66 - sunsetMix * 0.14);
     sunLight.intensity = lerp(sunLight.intensity, sunIntTarget, f);
     hemiLight.color.lerp(_cHemi, f);
-    // Keep ground bounce slightly lifted so steep shaded slopes stay lush & dimensional
-    _cTmp.copy(_cGnd).lerp(_cHemi, 0.22);
+    // Keep ground bounce slightly lifted by day, deep midnight at night
+    _cTmp.copy(_cGnd).lerp(_cHemi, 0.22 * (1 - nightMix));
     hemiLight.groundColor.lerp(_cTmp, f);
     hemiLight.intensity = lerp(hemiLight.intensity, hemiIntTarget, f);
-    // Opposite-horizon sky bounce light for sculptural 3D hill silhouettes
-    fillLight.color.lerp(_cTmp.setHex(nightMix > 0.45 ? 0x6366f1 : sunsetMix > 0.35 ? 0xf59e0b : 0x93c5fd), f);
-    fillLight.intensity = lerp(fillLight.intensity, isFixedDarkRealm ? 0.32 : (0.36 - nightMix * 0.14), f);
+    // Opposite-horizon sky bounce light for sculptural 3D hill silhouettes (dims cleanly at night!)
+    fillLight.color.lerp(_cTmp.setHex(nightMix > 0.45 ? 0x3b4d82 : sunsetMix > 0.35 ? 0xf59e0b : 0x93c5fd), f);
+    fillLight.intensity = lerp(fillLight.intensity, isFixedDarkRealm ? 0.24 : (0.36 * (1 - nightMix * 0.84)), f);
     fillLight.position.set(-sunDirX * 32, 18, -sunDirZ * 32);
+
+    // === REAL POOLED 3D POINT LIGHTS FOR VILLAGE LAMPS, TORCHES, CAMPFIRES, BRIDGES & ALTARS! ===
+    const lampPower = isFixedDarkRealm ? 0.72 : clamp(nightMix * 1.05 + sunsetMix * 0.52, 0.08, 1.15);
+    const activeLightSlots = gfxKey === 'ultra' ? 0 : gfxKey === 'low' ? 4 : gfxKey === 'med' ? 6 : MAX_WORLD_LIGHTS;
+    if (activeLightSlots > 0 && lampPower > 0.12) {
+      // Pick closest N world lights around player (O(N) fast selection, zero GC!)
+      const bestIdx = [];
+      const bestD2 = [];
+      const maxD2 = 1250 * 1250;
+      for (let i = 0; i < worldLights.length; i++) {
+        const wl = worldLights[i];
+        const dx = wl.x - player.x, dy = wl.y - player.y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 > maxD2) continue;
+        let pos = bestIdx.length;
+        if (pos < activeLightSlots) {
+          bestIdx.push(i); bestD2.push(d2);
+        } else {
+          let worst = 0;
+          for (let j = 1; j < activeLightSlots; j++) if (bestD2[j] > bestD2[worst]) worst = j;
+          if (d2 < bestD2[worst]) { bestIdx[worst] = i; bestD2[worst] = d2; }
+        }
+      }
+      for (let slot = 0; slot < MAX_WORLD_LIGHTS; slot++) {
+        const pl = lightPool[slot];
+        if (slot < bestIdx.length) {
+          const wl = worldLights[bestIdx[slot]];
+          const flick = wl.flicker ? (0.90 + Math.sin(globalTime * 11.5 + bestIdx[slot] * 2.1) * 0.12) : 1.0;
+          pl.visible = true;
+          pl.color.setHex(wl.color);
+          pl.distance = wl.dist;
+          pl.intensity = wl.baseInt * lampPower * flick;
+          pl.position.set(toX3(wl.x), wl.h, toZ3(wl.y));
+        } else {
+          pl.visible = false;
+          pl.intensity = 0;
+        }
+      }
+    } else {
+      for (let slot = 0; slot < MAX_WORLD_LIGHTS; slot++) { lightPool[slot].visible = false; lightPool[slot].intensity = 0; }
+    }
+    // Soft personal Hero night lantern (keeps character & immediate ground readable in dark forests!)
+    if (gfxKey !== 'ultra' && (nightMix > 0.12 || isFixedDarkRealm)) {
+      heroNightLight.visible = true;
+      heroNightLight.intensity = isFixedDarkRealm ? 0.65 : (nightMix * 1.45);
+      heroNightLight.position.set(toX3(player.x), getSurfaceY(player.x, player.y) + (player.z || 0) + 2.2, toZ3(player.y));
+    } else {
+      heroNightLight.visible = false;
+    }
+    // Brighten lamp/torch/campfire glow halos dynamically at dusk & night!
+    const glowBoost = 0.72 + lampPower * 0.88;
+    const opBoost = clamp(0.55 + lampPower * 0.55, 0.45, 1.0);
+    for (let gi = 0; gi < lampGlowSprites.length; gi++) {
+      const gsItem = lampGlowSprites[gi];
+      gsItem.sprite.scale.setScalar(gsItem.baseScale * glowBoost);
+      gsItem.sprite.material.opacity = Math.min(1, gsItem.baseOp * opBoost);
+    }
 
     // Animate rippling water UV scroll!
     waterTex.offset.x = (waterTex.offset.x + dt * 0.085) % 1;

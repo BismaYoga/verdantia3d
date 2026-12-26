@@ -702,25 +702,25 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 export const TILE_PALETTE = {
   [T_WATER]:          [18, 96, 152],
-  [T_SHALLOW]:        [38, 170, 212],
-  [T_GRASS]:          [82, 168, 76],
-  [T_FOREST]:         [44, 122, 60],
-  [T_SAND]:           [226, 194, 114],
-  [T_STONE]:          [122, 124, 134],
+  [T_SHALLOW]:        [44, 168, 206],
+  [T_GRASS]:          [98, 164, 72],
+  [T_FOREST]:         [56, 118, 56],
+  [T_SAND]:           [222, 190, 116],
+  [T_STONE]:          [124, 124, 132],
   [T_BASALT]:         [72, 62, 74],
   [T_LAVA]:           [245, 96, 18],
-  [T_ROAD]:           [182, 146, 94],
-  [T_BRIDGE]:         [138, 86, 46],
-  [T_PLAZA]:          [190, 188, 180],
-  [T_SNOW]:           [222, 240, 254],
-  [T_SWAMP]:          [72, 112, 58],
+  [T_ROAD]:           [176, 144, 98],
+  [T_BRIDGE]:         [142, 90, 48],
+  [T_PLAZA]:          [194, 188, 176],
+  [T_SNOW]:           [224, 240, 252],
+  [T_SWAMP]:          [74, 114, 58],
   [T_ASTRAL]:         [90, 56, 152],
-  [T_WHITE_SAND]:     [248, 240, 216],
-  [T_TROPICAL]:       [58, 192, 102],
-  [T_RICE]:           [130, 210, 82],
+  [T_WHITE_SAND]:     [246, 238, 214],
+  [T_TROPICAL]:       [74, 176, 84],
+  [T_RICE]:           [136, 196, 78],
   [T_TROPICAL_WATER]: [18, 188, 224],
-  [T_SAKURA]:         [240, 178, 206],
-  [T_PETAL_PATH]:     [250, 224, 236],
+  [T_SAKURA]:         [238, 178, 204],
+  [T_PETAL_PATH]:     [248, 222, 234],
   [T_CRYSTAL]:        [70, 124, 222],
   [T_UNDERSEA]:       [16, 116, 156],
   [T_GALAXY]:         [34, 22, 82],
@@ -1107,12 +1107,22 @@ export function generateWorldData() {
                     riverWaterH[idx] = wh;
                     riverFlowX[idx] = fx; riverFlowY[idx] = fy;
                   }
-                  // Record deduplicated 3D Arched Bridge center!
+                  // Record deduplicated 3D Arched Bridge aligned cleanly with the actual road direction!
                   const bx = (tx + 0.5) * TILE, by = (ty + 0.5) * TILE;
                   if (d < 0.9 && !bridges.some(b => dist(b.x, b.y, bx, by) < 7.5 * TILE)) {
-                    // Bridge runs perpendicular to river flow!
-                    const roadRot = Math.atan2(nx / nl, ny / nl) + Math.PI / 2;
-                    bridges.push({ x: bx, y: by, tx, ty, rot: roadRot, waterH: wh, len: Math.max(4.6, sp.halfW * 2 + 2.4) });
+                    // Measure actual road direction (E-W vs N-S vs diagonal) from surrounding road tiles!
+                    let rdx = 0, rdy = 0;
+                    for (let ry2 = -4; ry2 <= 4; ry2++) for (let rx2 = -4; rx2 <= 4; rx2++) {
+                      const rt = getTile(tx + rx2, ty + ry2);
+                      if (rt === T_ROAD || rt === T_PLAZA) {
+                        const dot = rx2 * (-ny / nl) + ry2 * (nx / nl);
+                        const sgn = dot >= 0 ? 1 : -1;
+                        rdx += rx2 * sgn; rdy += ry2 * sgn;
+                      }
+                    }
+                    const rlen = Math.hypot(rdx, rdy);
+                    const roadRot = rlen > 1.5 ? Math.atan2(rdx / rlen, rdy / rlen) : (Math.atan2(nx / nl, ny / nl) + Math.PI / 2);
+                    bridges.push({ x: bx, y: by, tx, ty, rot: roadRot, waterH: wh, len: Math.max(4.8, sp.halfW * 2 + 2.6) });
                   }
                 }
                 continue;
@@ -2025,18 +2035,30 @@ export function generateWorldData() {
       for (const c of campfires) flattenPad(c.x / TILE, c.y / TILE, 1.8, 3.6, 0.22);
       for (const [wx, wy] of waterwheelCoords) flattenPad(wx + 0.5, wy + 0.5, 1.8, 3.4, 0.35);
 
-      // Keep bridge decks cleanly arched above riverWaterH
+      // Keep bridge decks & both road approaches smoothly ramped so walking onto EVERY 3D bridge is effortless!
       for (let ty = 1; ty < MAP_H - 1; ty++) {
         for (let tx = 1; tx < MAP_W - 1; tx++) {
           const idx = ty * MAP_W + tx;
           if (tiles[idx] === T_BRIDGE) {
-            const bh = riverMask[idx] > 0 ? (riverWaterH[idx] + 0.34) : 0.22;
+            const bh = riverMask[idx] > 0 ? (riverWaterH[idx] + 0.28) : 0.22;
             const vi = ty * MW1 + tx;
             heightMap[vi] = Math.max(heightMap[vi], bh);
             heightMap[vi + 1] = Math.max(heightMap[vi + 1], bh);
             heightMap[vi + MW1] = Math.max(heightMap[vi + MW1], bh);
             heightMap[vi + MW1 + 1] = Math.max(heightMap[vi + MW1 + 1], bh);
           }
+        }
+      }
+      for (const br of bridges) {
+        const dirX = Math.sin(br.rot), dirY = Math.cos(br.rot);
+        const halfL = (br.len || 5.2) * 0.5;
+        const baseY = (br.waterH ?? 0) + 0.24;
+        br.baseY = baseY;
+        // Gently flatten both bridge abutment approaches so road meets bridge ends flush!
+        for (const endSgn of [-1, 1]) {
+          const ex = br.tx + dirX * (halfL + 0.6) * endSgn;
+          const ey = br.ty + dirY * (halfL + 0.6) * endSgn;
+          flattenPad(ex, ey, 1.4, 3.6, baseY);
         }
       }
 

@@ -5,8 +5,19 @@
 > **3D Reference Gallery:** `https://bisma1821.tail5d542c.ts.net/game3d/refs/`  
 > **Directory:** `/root/verdantia-3d/` *(100% terpisah dari `/root/openworld-game/` / `/game`)*  
 > **Port:** `127.0.0.1:8094` (`verdantia-3d.service`)  
-> **PWA Cache:** `verdantia3d-pwa-v35`  
+> **PWA Cache:** `verdantia3d-pwa-v36`  
 > **Last Updated:** `2026-12-25` (UTC)
+
+## Pembaruan v36 (`2026-12-25`, `78e8d25e-4b87-4974-b2c0-d1f41c6dbd42`)
+1. **Gradasi Terrain Halus, Warna Rumput Natural & Tekstur Painterly `256×256` (`game-data.js`, `models-3d.js`, `engine-3d.js`):**
+   - Menghilangkan potongan kotak kasar/berantakan di batas jalan tanah–rumput dan antar bioma dengan **shared vertex corner blending (`cornerColor`)**: transisi 2×2 lembut untuk jalan/plaza/pantai dan **Gaussian 4×4 halus** untuk semua perbatasan bioma alami (*Grass ↔ Forest ↔ Sand ↔ Snow ↔ Sakura ↔ Swamp ↔ Bali ↔ Crystal*).
+   - Memperbaiki warna rumput menjadi hijau padang natural hangat (`[98, 164, 72]`) dengan sapuan warna koheren `smoothNoise` (menggantikan `tileVar` kotak acak), micro-AO lembah/punggung bukit, serta meningkatkan `getTerrainTex()` menjadi tekstur *painterly* `256×256` mulus (awan tonal lembut + butiran tanah + goresan halus helai rumput).
+2. **Jembatan Kayu Lengkung 3D Kini 100% Bisa Dinaiki & Dilintasi (`game-data.js`, `models-3d.js`, `engine-3d.js`):**
+   - Menyelaraskan rotasi tiap jembatan dengan arah jalan raya sebenarnya, meratakan landaian ujung jembatan (`flattenPad`), menambahkan fungsi tinggi dek lengkung **`getBridgeDeckY(wx, wy)`** ke `getTerrainHeight()` & `getSurfaceY()` sehingga kaki pemain/pet/NPC menapak tepat di atas papan lengkung jembatan, serta membebaskan `T_BRIDGE` & `T_ROAD` dari blokir batas kemiringan lereng di `moveWithCollisions()`.
+3. **Lampu & Obor Desa Melimpah + Real Dynamic 3D `PointLight` Pool + Malam Jauh Lebih Gelap & Atmosferik (`models-3d.js`, `engine-3d.js`):**
+   - Menambahkan aset baru **`torch_post`** (tiang obor kayu berapi hangat), menambah puluhan lampu jalan & obor di sepanjang seluruh 4 jalan utama desa (`r = 32..96`), **16 lampu di Jalan Lingkar Luar (`r = 66`)**, **8 obor Inti Desa**, lentera Sumur Desa, serta **1 lampu teras di tiap 22 rumah pinggiran desa**.
+   - Memasang **pool 4–8 `THREE.PointLight` 3D nyata** yang otomatis menerangi lampu/obor/api unggun/jembatan/kuil/altar terdekat di sekitar pemain + **`heroNightLight`** lembut agar karakter tetap terbaca di hutan gelap, plus perbesaran *glow halo* otomatis saat senja/malam.
+   - Menggelapkan malam secara signifikan (`sunLight 0.30`, `hemiLight 0.18`, `fillLight 0.06`, langit/kabut `#040916`/`#081126`) sehingga seluruh lampu desa, jembatan, obor, dan api unggun benar-benar terasa menyala terang di kegelapan malam! Cache PWA: **`verdantia3d-pwa-v36`**.
 
 ## Pembaruan v35 (`2026-12-25`, `78e8d25e-4b87-4974-b2c0-d1f41c6dbd42`)
 - **HUD Minimalis Tanpa Frame (`index.html`):** menghapus kotak/frame `hud-box` pada bar HP, Stamina, XP, Oksigen, Koin/Kayu/Bijih/Online/FPS (`#hud-tl`) serta nama bioma (`#biome-pill`), mengecilkan & merampingkan proporsi bar + teks dengan *text-shadow* tajam agar pandangan dunia 3D makin lega.
