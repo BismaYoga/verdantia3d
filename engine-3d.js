@@ -33,6 +33,8 @@ const BGM_KEY = 'verdantia3d_bgm_v1';
 const DEFAULT_BGM_KEY = 'verdantia3d_defbgm_v1';
 const BGM_VOL_KEY = 'verdantia3d_bgmvol_v1';
 const ZOOM_KEY = 'verdantia3d_zoom_v1';
+const CAM_FOLLOW_KEY = 'verdantia3d_camfollow_v1';
+const MOTION_DRS_KEY = 'verdantia3d_mdrs_v1';
 const GFX_KEY = 'verdantia3d_gfx_v1';
 const TOD_KEY = 'verdantia3d_tod_v1';
 const LAYOUT_KEY = 'verdantia3d_layout_v1';
@@ -79,9 +81,12 @@ const MAP_BIOME_LABELS = [
   ].map(([lbl, ox, oy, col]) => { const [nx, ny] = mapV30ToV31(ox, oy); return [lbl, Math.round(nx), Math.round(ny), col]; }),
 ];
 
-const apiBase = () => (location.pathname.startsWith('/game3d') ? '/game3d/api' : '/api');
-const sfxBase = () => (location.pathname.startsWith('/game3d') ? '/game3d/sfx/' : '/sfx/');
-const bgmBase = () => (location.pathname.startsWith('/game3d') ? '/game3d/bgm/' : '/bgm/');
+const IS_NATIVE_APP = !!(typeof window !== 'undefined' && ((window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) || (location.protocol === 'https:' && location.hostname === 'localhost')));
+const CLOUD_HTTP_BASE = 'https://bisma1821.tail5d542c.ts.net/game3d';
+const CLOUD_WS_URL = 'wss://bisma1821.tail5d542c.ts.net/game3d/ws';
+const apiBase = () => (IS_NATIVE_APP ? `${CLOUD_HTTP_BASE}/api` : (location.pathname.startsWith('/game3d') ? '/game3d/api' : '/api'));
+const sfxBase = () => (IS_NATIVE_APP ? './sfx/' : (location.pathname.startsWith('/game3d') ? '/game3d/sfx/' : '/sfx/'));
+const bgmBase = () => (IS_NATIVE_APP ? './bgm/' : (location.pathname.startsWith('/game3d') ? '/game3d/bgm/' : '/bgm/'));
 
 /* =========================================================
    REAL RECORDED CC0 AUDIO ENGINE + EPIC ORCHESTRAL MP3 BGM
@@ -324,7 +329,7 @@ export function startVerdantia3D(ui) {
   let bgmMode = localStorage.getItem(BGM_KEY) || 'auto';
   let defaultBgm = BGM_FILE_MAP[localStorage.getItem(DEFAULT_BGM_KEY)] ? localStorage.getItem(DEFAULT_BGM_KEY) : 'heroic_quest';
   let viewZoom = clamp(parseFloat(localStorage.getItem(ZOOM_KEY) || '1') || 1, 0.65, 1.55);
-  let gfxKey = GFX_PRESETS[localStorage.getItem(GFX_KEY)] ? localStorage.getItem(GFX_KEY) : 'med';
+  let gfxKey = GFX_PRESETS[localStorage.getItem(GFX_KEY)] ? localStorage.getItem(GFX_KEY) : (IS_NATIVE_APP ? 'low' : 'med');
   let gfx = GFX_PRESETS[gfxKey];
   let todMode = ['auto', 'day', 'sunset', 'night'].includes(localStorage.getItem(TOD_KEY)) ? localStorage.getItem(TOD_KEY) : 'auto';
   let dayPhase = 0.24; // 0=midnight, 0.25=morning/day, 0.5=noon, 0.75=golden sunset
@@ -446,7 +451,7 @@ export function startVerdantia3D(ui) {
   const isDevAccount = () => !!(authUser && authUser.username === 'bisma');
 
   const player = {
-    x: gs.x || (VILLAGE_CX + 0.5) * TILE, y: gs.y || (VILLAGE_CY + 2.8) * TILE, yaw: 0,
+    x: gs.x || (VILLAGE_CX + 0.5) * TILE, y: gs.y || (VILLAGE_CY + 2.8) * TILE, yaw: Math.PI,
     z: 0, vz: 0, coyoteTimer: 0, jumpBufTimer: 0, jumpHeld: false, gliding: false, plunging: false,
     takeoffTimer: 0, landSquashTimer: 0, wadeRippleT: 0, slopePitch: 0, glideFxT: 0,
     hp: gs.hp || 160, maxHp: 160, stamina: 100, maxStamina: 100, oxygen: 100,
@@ -522,7 +527,17 @@ export function startVerdantia3D(ui) {
   scene.fog = new THREE.FogExp2(BIOME_SKY.village.fog, BIOME_SKY.village.density);
 
   const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.5, gfx.far);
-  let camYaw = 0, camPitch = 0.72, camShake = 0;
+  let camAutoFollow = localStorage.getItem(CAM_FOLLOW_KEY) !== 'off';
+  let motionDrsEnabled = localStorage.getItem(MOTION_DRS_KEY) !== 'off';
+  let camYaw = 0, camPitch = 0.70, camShake = 0;
+  let camManualHold = 0;
+  let prevFrameCamYaw = 0, prevFrameCamPitch = 0.70, camTurningTimer = 0, camDeferAccum = 0, deferHeavyWork = false;
+  let motionDprMult = 1.0, motionDrsHold = 0, lastAppliedDpr = 0;
+  let _shadersWarmedKey = '', worldVisualsReady = false, startingUp = false;
+  const wrapAngle = (a) => {
+    a = (a + Math.PI) % (Math.PI * 2);
+    return a < 0 ? a + Math.PI : a - Math.PI;
+  };
 
   const hemiLight = new THREE.HemisphereLight(0xcbe8ff, 0x4b7444, 0.82);
   scene.add(hemiLight);
@@ -571,9 +586,11 @@ export function startVerdantia3D(ui) {
     if (ch.terrainGeo) ch.terrainGeo.dispose();
     if (ch.riverGeo) ch.riverGeo.dispose();
   }
-  function applyRendererDpr() {
+  function applyRendererDpr(force = false) {
     const baseDpr = Math.min(window.devicePixelRatio || 1, gfx.maxDpr);
-    const effDpr = Math.max(0.55, baseDpr * dynDprScale);
+    const effDpr = Math.max(0.55, baseDpr * dynDprScale * motionDprMult);
+    if (!force && Math.abs(effDpr - lastAppliedDpr) < 0.02) return;
+    lastAppliedDpr = effDpr;
     renderer.setPixelRatio(effDpr);
     renderer.setSize(window.innerWidth, window.innerHeight, false);
   }
@@ -583,7 +600,9 @@ export function startVerdantia3D(ui) {
     gfx = GFX_PRESETS[gfxKey];
     localStorage.setItem(GFX_KEY, gfxKey);
     dynDprScale = 1.0;
-    applyRendererDpr();
+    motionDprMult = 1.0;
+    motionDrsHold = 0;
+    applyRendererDpr(true);
     // Ultra PC cinematic tone mapping & soft shadows ONLY on 'high'; zero overhead on Turbo/Hemat/Seimbang!
     renderer.toneMapping = gfxKey === 'high' ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
     renderer.toneMappingExposure = gfxKey === 'high' ? 1.04 : 1.0;
@@ -611,6 +630,7 @@ export function startVerdantia3D(ui) {
       ambGeo.setDrawRange(0, gfx.ambCount || 0);
       ambPoints.visible = (gfx.ambCount || 0) > 0;
     }
+    if (worldVisualsReady) applyHouseShadowFlags();
     if (prevKey !== gfxKey && (loadedChunks.size > 0 || chunkCache.size > 0)) {
       for (const [k, ch] of loadedChunks) {
         chunkGroup.remove(ch.group);
@@ -1929,6 +1949,44 @@ export function startVerdantia3D(ui) {
   }
 
   let cullTimer = 0;
+  function applyHouseShadowFlags() {
+    const recv = gfxKey === 'high';
+    const cast = gfx.shadows;
+    for (let i = 0; i < houseVisuals.length; i++) {
+      houseVisuals[i].obj.traverse((o) => {
+        if (o.isMesh) {
+          if (o.userData._origCast === undefined) o.userData._origCast = o.castShadow;
+          o.castShadow = cast && o.userData._origCast;
+          o.receiveShadow = recv && o.userData._origCast;
+        }
+      });
+    }
+  }
+  function prewarmSceneShaders(force = false) {
+    const wKey = `${gfxKey}|${gfx.shadows ? 1 : 0}`;
+    if (!force && _shadersWarmedKey === wKey) return;
+    _shadersWarmedKey = wKey;
+    // Build immediate surrounding ring chunks (d2 <= 1) & temporarily unhide static props so WebGL compiles every shader up front!
+    const ccx = Math.floor(player.x / TILE / CHUNK_TILES);
+    const ccy = Math.floor(player.y / TILE / CHUNK_TILES);
+    for (let i = chunkQueue.length - 1; i >= 0; i--) {
+      const it = chunkQueue[i];
+      const d2 = (it.cx - ccx) * (it.cx - ccx) + (it.cy - ccy) * (it.cy - ccy);
+      if (d2 <= 1 && !loadedChunks.has(it.key)) {
+        chunkQueue.splice(i, 1);
+        queuedKeys.delete(it.key);
+        loadedChunks.set(it.key, buildChunk(it.cx, it.cy));
+      }
+    }
+    for (let i = 0; i < houseVisuals.length; i++) houseVisuals[i].obj.visible = true;
+    for (let i = 0; i < npcVisuals.length; i++) npcVisuals[i].visual.root.visible = true;
+    for (let i = 0; i < shrineVisuals.length; i++) shrineVisuals[i].visual.group.visible = true;
+    for (let i = 0; i < chestVisuals.length; i++) chestVisuals[i].visual.group.visible = true;
+    for (let i = 0; i < campVisuals.length; i++) campVisuals[i].visual.group.visible = true;
+    for (let i = 0; i < altarVisuals.length; i++) altarVisuals[i].visual.group.visible = true;
+    try { renderer.compile(scene, camera); } catch (_) {}
+    updateVisibilityCulling();
+  }
   function updateVisibilityCulling() {
     const maxD = gfx.cullDist;
     const px = player.x, py = player.y;
@@ -3295,8 +3353,9 @@ export function startVerdantia3D(ui) {
     if (ws) { try { ws.onclose = null; ws.onerror = null; ws.close(); } catch (_) {} }
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
     const base = location.pathname.startsWith('/game3d') ? '/game3d/ws' : '/ws';
+    const wsUrl = IS_NATIVE_APP ? CLOUD_WS_URL : `${proto}://${location.host}${base}`;
     try {
-      ws = new WebSocket(`${proto}://${location.host}${base}`);
+      ws = new WebSocket(wsUrl);
       ws.onopen = () => {
         const st = calcStats();
         wsSend({
@@ -4029,6 +4088,7 @@ export function startVerdantia3D(ui) {
     } else {
       camYaw -= (e.clientX - lastDragX) * 0.0062;
       camPitch = clamp(camPitch + (e.clientY - lastDragY) * 0.0042, 0.3, 1.2);
+      camManualHold = 1.2;
     }
     lastDragX = e.clientX; lastDragY = e.clientY;
   });
@@ -4086,13 +4146,50 @@ export function startVerdantia3D(ui) {
     }
 
     _frameCounter++;
+    if (startingUp) return;
     if (started && !paused) updateSimulation(dt);
     else if (!started) { camYaw += dt * 0.12; scheduleChunks(true); }
 
-    processChunkBudget();
+    // Turn-Time Deferral: pause heavy background work (chunk builds, shadow re-render, minimap redraw) while camera is turning!
+    const camTurnSpeed = (Math.abs(wrapAngle(camYaw - prevFrameCamYaw)) + Math.abs(camPitch - prevFrameCamPitch)) / Math.max(0.008, dt);
+    prevFrameCamYaw = camYaw;
+    prevFrameCamPitch = camPitch;
+    if (started && camTurnSpeed > 0.16) camTurningTimer = 0.14;
+    else if (camTurningTimer > 0) camTurningTimer = Math.max(0, camTurningTimer - dt);
+    if (started && camTurningTimer > 0) {
+      camDeferAccum += dt;
+      if (camDeferAccum >= 0.38) { camDeferAccum = 0; deferHeavyWork = false; }
+      else deferHeavyWork = true;
+    } else {
+      camDeferAccum = 0;
+      deferHeavyWork = false;
+    }
+
+    // Motion DRS: lower WebGL resolution slightly (~78%) while actively turning camera (39% fewer GPU pixels!),
+    // with 0.45s hysteresis hold so backbuffer never thrashes or flickers!
+    if (started && motionDrsEnabled && gfxKey !== 'ultra') {
+      const targetMult = (camTurnSpeed > 0.22) ? (gfxKey === 'low' ? 0.85 : 0.78) : 1.0;
+      if (targetMult < 1.0) {
+        motionDrsHold = 0.45;
+        if (motionDprMult !== targetMult) {
+          motionDprMult = targetMult;
+          applyRendererDpr();
+        }
+      } else if (motionDrsHold > 0) {
+        motionDrsHold = Math.max(0, motionDrsHold - dt);
+      } else if (motionDprMult !== 1.0) {
+        motionDprMult = 1.0;
+        applyRendererDpr();
+      }
+    } else if (motionDprMult !== 1.0) {
+      motionDprMult = 1.0;
+      applyRendererDpr();
+    }
+
+    if (!deferHeavyWork) processChunkBudget();
     updateVisuals(dt);
-    // Half-rate 30 Hz shadow updates on Seimbang (cuts shadow GPU pass 50%!), full 60 Hz on Tinggi!
-    if (gfx.shadows && (gfxKey === 'high' || (_frameCounter & 1) === 0)) {
+    // Half-rate 30 Hz shadow updates on Seimbang, and hold previous shadow map while actively turning camera!
+    if (gfx.shadows && !deferHeavyWork && (gfxKey === 'high' || (_frameCounter & 1) === 0)) {
       renderer.shadowMap.needsUpdate = true;
     }
     renderer.render(scene, camera);
@@ -4100,7 +4197,7 @@ export function startVerdantia3D(ui) {
     overlayTimer += dt;
     if (overlayTimer >= 0.040) { renderOverlay2D(overlayTimer); overlayTimer = 0; }
     minimapTimer += dt;
-    if (minimapTimer >= 0.085) { minimapTimer = 0; renderMinimap(); }
+    if (!deferHeavyWork && minimapTimer >= 0.085) { minimapTimer = 0; renderMinimap(); }
     hudTimer += dt;
     if (started && hudTimer >= 0.1) { hudTimer = 0; ui.updateHud(getHudSnapshot()); }
   }
@@ -4138,8 +4235,8 @@ export function startVerdantia3D(ui) {
       if (player.orbitTimer <= 0 && orbitBladesMesh) orbitBladesMesh.visible = false;
     }
 
-    if (keys.has('e')) camYaw -= 2.1 * dt;
-    if (keys.has('q')) camYaw += 2.1 * dt;
+    if (keys.has('e')) { camYaw -= 2.1 * dt; camManualHold = 1.2; }
+    if (keys.has('q')) { camYaw += 2.1 * dt; camManualHold = 1.2; }
 
     let ix = 0, iy = 0;
     if (keys.has('w') || keys.has('arrowup')) iy -= 1;
@@ -4159,13 +4256,34 @@ export function startVerdantia3D(ui) {
       const glideSpdMult = player.gliding ? 1.24 : 1.0;
       const spd = st.spd * (player.dashTimer > 0 ? 2.6 : 1) * glideSpdMult;
       moveWithCollisions(player, mx * spd * dt, mz * spd * dt, PLAYER_R, false);
-      // Smooth yaw interpolation
+      // Frame-rate independent smooth yaw interpolation
       const targetYaw = Math.atan2(mx, mz);
-      let diff = targetYaw - player.yaw;
-      while (diff > Math.PI) diff -= Math.PI * 2;
-      while (diff < -Math.PI) diff += Math.PI * 2;
-      player.yaw += diff * Math.min(1, dt * 14);
+      const diff = wrapAngle(targetYaw - player.yaw);
+      player.yaw = wrapAngle(player.yaw + diff * (1 - Math.exp(-13 * dt)));
       player.walkPhase += dt * (player.dashTimer > 0 ? 18 : 10.5);
+    }
+
+    // Frame-rate independent smooth follow camera (responsive to analog & character, zero judder, zero 180° idle whip)
+    if (camAutoFollow && camDragPid === null && !showcaseMode && !skillAimState.active) {
+      if (camManualHold > 0) {
+        camManualHold = Math.max(0, camManualHold - dt);
+      } else {
+        const camDiff = wrapAngle((player.yaw + Math.PI) - camYaw);
+        if (player.walking) {
+          if (iy <= 0.40) {
+            const maxStep = 1.55 * dt;
+            const step = clamp(camDiff * (1 - Math.exp(-2.4 * dt)), -maxStep, maxStep);
+            camYaw = wrapAngle(camYaw + step);
+          } else if (Math.abs(ix) > 0.25) {
+            // Smooth gentle U-turn when pulling analog down-left or down-right
+            camYaw = wrapAngle(camYaw - ix * 1.15 * dt);
+          }
+        } else if (Math.abs(camDiff) > 0.005 && Math.abs(camDiff) < 1.1) {
+          // Softly finish settling after a turn without ever whipping 180° when stopping or attacking
+          const settleMax = 1.45 * dt;
+          camYaw = wrapAngle(camYaw + clamp(camDiff * (1 - Math.exp(-2.8 * dt)), -settleMax, settleMax));
+        }
+      }
     }
 
     // Gentle downstream River Current & Shallow River Wading Splashes!
@@ -4560,7 +4678,7 @@ export function startVerdantia3D(ui) {
 
     scheduleChunks(false);
     cullTimer -= dt;
-    if (cullTimer <= 0) { cullTimer = 0.22; updateVisibilityCulling(); }
+    if (cullTimer <= 0 && !deferHeavyWork) { cullTimer = 0.22; updateVisibilityCulling(); }
     updateEnvironment(dt);
 
     saveTimer += dt;
@@ -5619,7 +5737,7 @@ export function startVerdantia3D(ui) {
       const camZ = pz + Math.cos(camYaw) * hDist + sz;
       const targetCamFocusY = heroBaseH + (player.z || 0) * 0.65;
       if (!Number.isFinite(player._camY)) player._camY = targetCamFocusY;
-      player._camY = lerp(player._camY, targetCamFocusY, Math.min(1, dt * 8.5));
+      player._camY = lerp(player._camY, targetCamFocusY, 1 - Math.exp(-10 * dt));
       const camGround = Math.max(
         getTerrainHeight(fromX3(camX), fromZ3(camZ)),
         getTerrainHeight(fromX3((px + camX) * 0.5), fromZ3((pz + camZ) * 0.5)),
@@ -5682,11 +5800,13 @@ export function startVerdantia3D(ui) {
   window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
-    applyRendererDpr();
+    applyRendererDpr(true);
     fxOverlay.width = window.innerWidth; fxOverlay.height = window.innerHeight;
   });
 
   resolveCollisions(player, PLAYER_R, false);
+  worldVisualsReady = true;
+  applyHouseShadowFlags();
   scheduleChunks(true);
   updateVisibilityCulling();
   requestAnimationFrame(frame);
@@ -5697,14 +5817,80 @@ export function startVerdantia3D(ui) {
     getMapPeers: () => getAllPeersList(),
     getStructures: () => [...structMeshes.values()].map(v => v.data),
     renderFullMap, setCompass: (t) => { compassTarget = t; },
-    setGfxPreset: (k) => { applyGfxPreset(k); scheduleChunks(true); updateVisibilityCulling(); },
+    setGfxPreset: (k) => { applyGfxPreset(k); scheduleChunks(true); prewarmSceneShaders(true); },
     getTodMode: () => todMode,
     setTodMode: (m) => { if (['auto', 'day', 'sunset', 'night'].includes(m)) { todMode = m; localStorage.setItem(TOD_KEY, m); } },
     startGame(name, cloak, room = 'PUBLIK') {
       audio.unlock(); if (name) gs.name = name; if (cloak) gs.cloak = cloak;
       resolveCollisions(player, PLAYER_R, false);
-      started = true; paused = false; rebuildHeroVisual(); scheduleChunks(true); updateVisibilityCulling();
+      camYaw = wrapAngle(player.yaw + Math.PI);
+      prevFrameCamYaw = camYaw; prevFrameCamPitch = camPitch;
+      camManualHold = 0; camTurningTimer = 0; camDeferAccum = 0; deferHeavyWork = false;
+      motionDprMult = 1.0; motionDrsHold = 0; applyRendererDpr();
+      started = true; paused = false; rebuildHeroVisual(); scheduleChunks(true); prewarmSceneShaders();
       connectWs(room); saveProgress(!!authToken);
+    },
+    async startGameAsync(name, cloak, room = 'PUBLIK', onProgress = null) {
+      startingUp = true;
+      const report = (pct, msg) => { if (typeof onProgress === 'function') onProgress(pct, msg); };
+      const nextFrame = () => new Promise(r => requestAnimationFrame(r));
+      try {
+      audio.unlock();
+      if (name) gs.name = name;
+      if (cloak) gs.cloak = cloak;
+      report(18, 'Menyiapkan karakter & perlengkapan 3D...');
+      await nextFrame();
+      resolveCollisions(player, PLAYER_R, false);
+      rebuildHeroVisual();
+      camYaw = wrapAngle(player.yaw + Math.PI);
+      prevFrameCamYaw = camYaw; prevFrameCamPitch = camPitch;
+      camManualHold = 0; camTurningTimer = 0; camDeferAccum = 0; deferHeavyWork = false;
+      motionDprMult = 1.0; motionDrsHold = 0; applyRendererDpr(true);
+
+      report(32, 'Membangun terrain, pohon & bangunan sekitar...');
+      lastChunkKey = '';
+      scheduleChunks(true);
+      await nextFrame();
+      const totalQ = Math.max(1, chunkQueue.length);
+      let built = 0;
+      while (chunkQueue.length > 0) {
+        // Build up to 2 chunks per frame so loading bar animates smoothly without freezing browser
+        for (let step = 0; step < 2 && chunkQueue.length > 0; step++) {
+          processChunkBudget();
+          built++;
+        }
+        const pct = Math.min(72, 32 + Math.round((built / totalQ) * 40));
+        report(pct, `Membangun area sekitar (${Math.min(built, totalQ)}/${totalQ})...`);
+        await nextFrame();
+      }
+
+      report(78, 'Mengompilasi shader 3D & pencahayaan...');
+      await nextFrame();
+      prewarmSceneShaders(true);
+
+      // Hidden 360-degree GPU warm-up behind the loading screen so textures & pipelines in ALL 4 directions upload to VRAM now!
+      const baseYaw = wrapAngle(player.yaw + Math.PI);
+      const warmAngles = [0, Math.PI * 0.5, Math.PI, Math.PI * 1.5];
+      for (let i = 0; i < warmAngles.length; i++) {
+        report(82 + i * 4, `Memanaskan kamera 360° (${(i + 1) * 90}°)...`);
+        camYaw = wrapAngle(baseYaw + warmAngles[i]);
+        updateVisuals(0.016);
+        if (gfx.shadows && i === 0) renderer.shadowMap.needsUpdate = true;
+        renderer.render(scene, camera);
+        await nextFrame();
+      }
+      camYaw = baseYaw;
+      prevFrameCamYaw = camYaw; prevFrameCamPitch = camPitch;
+      updateVisuals(0.016);
+      if (gfx.shadows) renderer.shadowMap.needsUpdate = true;
+      renderer.render(scene, camera);
+
+      report(100, 'Siap berpetualang!');
+      started = true; paused = false;
+      connectWs(room); saveProgress(!!authToken);
+      } finally {
+        startingUp = false;
+      }
     },
     setPaused: (v) => { paused = v; },
     setShowcaseMode: (on) => {
@@ -5749,6 +5935,20 @@ export function startVerdantia3D(ui) {
     setBgmVolume: (v) => { audio.unlock(); audio.setBgmVolume(v); },
     previewBgm: (id) => { audio.unlock(); audio.setTrack(id); },
     setZoom: (z) => { viewZoom = clamp(z, 0.65, 1.55); localStorage.setItem(ZOOM_KEY, String(viewZoom)); },
+    getCamFollow: () => camAutoFollow,
+    setCamFollow: (on) => {
+      camAutoFollow = !!on;
+      localStorage.setItem(CAM_FOLLOW_KEY, camAutoFollow ? 'on' : 'off');
+      if (camAutoFollow) camManualHold = 0;
+    },
+    getMotionDrs: () => motionDrsEnabled,
+    setMotionDrs: (on) => {
+      motionDrsEnabled = !!on;
+      localStorage.setItem(MOTION_DRS_KEY, motionDrsEnabled ? 'on' : 'off');
+      if (!motionDrsEnabled && motionDprMult !== 1.0) {
+        motionDprMult = 1.0; motionDrsHold = 0; applyRendererDpr(true);
+      }
+    },
     setMuted: (m) => audio.setMuted(m),
     equipItem: (id) => {
       const it = getItem(id, gs.customItems); if (!it) return;

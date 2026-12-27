@@ -38,6 +38,41 @@
   .svg-ic.fill { fill: currentColor; stroke: none; }
   .ic-row { display: inline-flex; align-items: center; gap: 5px; }
 
+  /* Startup & World Pre-Warm Loading Screen */
+  #boot-loader {
+    position: fixed; inset: 0; z-index: 120;
+    display: flex; align-items: center; justify-content: center; padding: 20px;
+    background: radial-gradient(circle at 50% 35%, #0d2b35 0%, #07131a 58%, #04090d 100%);
+    transition: opacity .34s ease, visibility .34s ease;
+  }
+  #boot-loader.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+  .ld-card {
+    width: min(360px, 100%); text-align: center; padding: 24px 22px 20px;
+    border-radius: 22px; background: rgba(9, 19, 28, 0.86);
+    border: 1px solid rgba(94, 234, 212, 0.28);
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65), 0 0 40px rgba(20, 184, 166, 0.14);
+    backdrop-filter: blur(12px);
+  }
+  .ld-orb {
+    width: 72px; height: 72px; margin: 0 auto 12px; border-radius: 20px; padding: 4px;
+    background: linear-gradient(135deg, #14b8a6, #fbbf24);
+    box-shadow: 0 0 28px rgba(20, 184, 166, 0.45);
+    animation: ldFloat 2.2s ease-in-out infinite;
+  }
+  .ld-orb img { width: 100%; height: 100%; border-radius: 16px; display: block; object-fit: cover; }
+  @keyframes ldFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+  .ld-title { font-size: 24px; font-weight: 900; letter-spacing: 0.6px; background: linear-gradient(135deg, #5eead4, #fbbf24); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .ld-sub { font-size: 11.5px; color: var(--muted); margin: 2px 0 16px; }
+  .ld-bar { position: relative; height: 9px; border-radius: 999px; background: rgba(15, 23, 42, 0.92); border: 1px solid rgba(94, 234, 212, 0.24); overflow: hidden; }
+  .ld-bar > i {
+    display: block; height: 100%; width: 12%; border-radius: 999px;
+    background: linear-gradient(90deg, #0d9488, #14b8a6, #fbbf24);
+    transition: width .22s ease; box-shadow: 0 0 12px rgba(94, 234, 212, 0.55);
+  }
+  .ld-meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; font-size: 11.5px; color: #cbd5e1; }
+  .ld-meta strong { color: #5eead4; font-variant-numeric: tabular-nums; }
+  .ld-tip { margin-top: 13px; padding: 8px 10px; border-radius: 11px; background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(148, 163, 184, 0.16); font-size: 11px; color: #94a3b8; line-height: 1.45; }
+
   /* Compact Zero-Scroll Lobby */
   #lobby { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 12px; background: radial-gradient(circle at center, rgba(6,24,34,0.22), rgba(4,10,16,0.74)); z-index: 40; }
   .lobby-card { width: min(440px, 100%); max-height: 94vh; overflow-y: auto; background: rgba(9,17,26,0.92); backdrop-filter: blur(14px); border: 1px solid rgba(94,234,212,0.26); border-radius: 20px; padding: 16px; box-shadow: 0 24px 70px rgba(0,0,0,0.6); touch-action: pan-y; }
@@ -254,6 +289,16 @@
 </style>
 </head>
 <body>
+<div id="boot-loader">
+  <div class="ld-card">
+    <div class="ld-orb"><img src="./icon-192.png" alt="Verdantia 3D" /></div>
+    <div class="ld-title">VERDANTIA <span class="badge3d">3D</span></div>
+    <div class="ld-sub">Open-World Multiplayer RPG · 536×536</div>
+    <div class="ld-bar"><i id="ld-fill"></i></div>
+    <div class="ld-meta"><span id="ld-status">Memuat mesin 3D & aset dunia...</span><strong id="ld-pct">12%</strong></div>
+    <div class="ld-tip" id="ld-tip">Tips: Tahan tombol LOMPAT di udara saat memakai kostum bersayap untuk Wing Glide!</div>
+  </div>
+</div>
 <canvas id="game-canvas"></canvas>
 <canvas id="fx-overlay"></canvas>
 <div id="crit-vignette"></div>
@@ -729,55 +774,103 @@ const ui = {
   },
 };
 
-game = startVerdantia3D(ui);
-const D = game.D;
-
-/* =========================================================
-   LOBBY SETUP
-   ========================================================= */
-let pickedCloak = D.CLOAK_COLORS[0], authTab = 'play';
-$('inp-gfx').value = localStorage.getItem('verdantia3d_gfx_v1') || 'med';
-$('inp-gfx').onchange = (e) => game.setGfxPreset(e.target.value);
-
-const bgmSel = $('inp-bgm');
-if (bgmSel) {
-  game.BGM_CATALOG.forEach(t => {
-    const opt = document.createElement('option');
-    opt.value = t.id;
-    opt.textContent = `${stripEmoji(t.name)} — ${stripEmoji(t.vibe)}`;
-    bgmSel.appendChild(opt);
-  });
-  bgmSel.value = game.getBgmState().defaultBgm;
-  bgmSel.onchange = (e) => { game.setDefaultBgm(e.target.value); game.previewBgm(e.target.value); };
+const LOADER_TIPS = [
+  'Tips: Tahan tombol LOMPAT di udara saat memakai kostum bersayap untuk melayang (Wing Glide)!',
+  'Tips: Tekan SERANG saat di udara untuk melakukan Plunge Attack berdaya hancur AoE!',
+  'Tips: Geser layar kapan saja untuk menengok sekitar — kamera akan kembali stabil begitu selesai.',
+  'Tips: Kunjungi 50 Altar Boss di peta (M) untuk mendapatkan Jurus Khusus & Kostum Bioma langka!',
+  'Tips: Aktifkan Motion DRS di Pengaturan agar putaran kamera tetap 60 FPS di HP maupun laptop.',
+];
+function setBootLoader(show, pct = 12, status = '') {
+  const el = $('boot-loader');
+  if (!el) return;
+  if (show) {
+    el.classList.remove('hidden');
+    if (status) $('ld-status').textContent = status;
+    const p = Math.max(0, Math.min(100, Math.round(pct)));
+    $('ld-fill').style.width = `${p}%`;
+    $('ld-pct').textContent = `${p}%`;
+  } else {
+    el.classList.add('hidden');
+  }
+}
+function pickLoaderTip() {
+  const tipEl = $('ld-tip');
+  if (tipEl) tipEl.textContent = LOADER_TIPS[Math.floor(Math.random() * LOADER_TIPS.length)];
 }
 
-D.CLOAK_COLORS.forEach((c, i) => {
-  const sw = document.createElement('div');
-  sw.className = 'swatch' + (i === 0 ? ' active' : '');
-  sw.style.background = c;
-  sw.onclick = () => { pickedCloak = c; document.querySelectorAll('.swatch').forEach(x => x.classList.remove('active')); sw.classList.add('active'); };
-  $('swatches').appendChild(sw);
-});
-$('auth-tabs').querySelectorAll('.tab').forEach(btn => {
-  btn.onclick = () => {
-    authTab = btn.dataset.t;
-    $('auth-tabs').querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b === btn));
-    $('auth-guest').style.display = authTab === 'play' ? 'block' : 'none';
-    $('auth-form').style.display = authTab === 'play' ? 'none' : 'block';
-    $('auth-err').textContent = '';
-  };
-});
+let D = null;
+let pickedCloak = '#14b8a6', authTab = 'play';
+const nextAnimFrame = () => new Promise(r => requestAnimationFrame(r));
 
-game.tryRestoreAuth().then(u => {
-  if (u) {
-    $('inp-name').value = u.displayName || u.username;
-    if ($('inp-bgm')) $('inp-bgm').value = game.getBgmState().defaultBgm;
-    applySavedLayout();
-    toast(`Selamat datang kembali, ${u.displayName}!`);
+/* =========================================================
+   BOOT LOADER & LOBBY SETUP
+   ========================================================= */
+async function bootVerdantia() {
+  pickLoaderTip();
+  setBootLoader(true, 22, 'Memuat peta 536×536 & kontur 3D...');
+  await nextAnimFrame();
+  await nextAnimFrame();
+
+  game = startVerdantia3D(ui);
+  D = game.D;
+  pickedCloak = D.CLOAK_COLORS[0];
+
+  setBootLoader(true, 76, 'Menyiapkan Desa Rimbun, 15 Bioma & 380 Kostum...');
+  await nextAnimFrame();
+
+  $('inp-gfx').value = localStorage.getItem('verdantia3d_gfx_v1') || 'med';
+  $('inp-gfx').onchange = (e) => game.setGfxPreset(e.target.value);
+
+  const bgmSel = $('inp-bgm');
+  if (bgmSel) {
+    game.BGM_CATALOG.forEach(t => {
+      const opt = document.createElement('option');
+      opt.value = t.id;
+      opt.textContent = `${stripEmoji(t.name)} — ${stripEmoji(t.vibe)}`;
+      bgmSel.appendChild(opt);
+    });
+    bgmSel.value = game.getBgmState().defaultBgm;
+    bgmSel.onchange = (e) => { game.setDefaultBgm(e.target.value); game.previewBgm(e.target.value); };
   }
-});
 
+  D.CLOAK_COLORS.forEach((c, i) => {
+    const sw = document.createElement('div');
+    sw.className = 'swatch' + (i === 0 ? ' active' : '');
+    sw.style.background = c;
+    sw.onclick = () => { pickedCloak = c; document.querySelectorAll('.swatch').forEach(x => x.classList.remove('active')); sw.classList.add('active'); };
+    $('swatches').appendChild(sw);
+  });
+  $('auth-tabs').querySelectorAll('.tab').forEach(btn => {
+    btn.onclick = () => {
+      authTab = btn.dataset.t;
+      $('auth-tabs').querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b === btn));
+      $('auth-guest').style.display = authTab === 'play' ? 'block' : 'none';
+      $('auth-form').style.display = authTab === 'play' ? 'none' : 'block';
+      $('auth-err').textContent = '';
+    };
+  });
+
+  setBootLoader(true, 94, 'Memeriksa akun & progres tersimpan...');
+  try {
+    const u = await game.tryRestoreAuth();
+    if (u) {
+      $('inp-name').value = u.displayName || u.username;
+      if ($('inp-bgm')) $('inp-bgm').value = game.getBgmState().defaultBgm;
+      applySavedLayout();
+      toast(`Selamat datang kembali, ${u.displayName}!`);
+    }
+  } catch (_) {}
+
+  setBootLoader(true, 100, 'Siap! Selamat datang di Verdantia 3D');
+  await new Promise(r => setTimeout(r, 180));
+  setBootLoader(false);
+}
+bootVerdantia();
+
+let isEnteringWorld = false;
 $('btn-play').onclick = async () => {
+  if (isEnteringWorld || !game) return;
   $('auth-err').textContent = '';
   const isCloudAuth = authTab !== 'play';
   if (isCloudAuth) {
@@ -787,14 +880,25 @@ $('btn-play').onclick = async () => {
       toast(`Masuk sebagai ${u.displayName}`);
     } catch (e) { $('auth-err').textContent = e.message; return; }
   }
+  isEnteringWorld = true;
+  pickLoaderTip();
+  setBootLoader(true, 10, 'Memasuki dunia Verdantia 3D...');
   $('lobby').style.display = 'none';
   $('hud').style.display = 'block';
   applySavedLayout();
-  game.startGame(
-    isCloudAuth ? null : ($('inp-name').value.trim() || 'Pengelana'),
-    isCloudAuth ? null : pickedCloak,
-    $('inp-room').value.trim() || 'PUBLIK'
-  );
+  await nextAnimFrame();
+  try {
+    await game.startGameAsync(
+      isCloudAuth ? null : ($('inp-name').value.trim() || 'Pengelana'),
+      isCloudAuth ? null : pickedCloak,
+      $('inp-room').value.trim() || 'PUBLIK',
+      (pct, msg) => setBootLoader(true, pct, msg)
+    );
+  } finally {
+    await new Promise(r => setTimeout(r, 140));
+    setBootLoader(false);
+    isEnteringWorld = false;
+  }
 };
 
 /* =========================================================
@@ -1709,7 +1813,7 @@ function openModal(name) {
       body.innerHTML += `
         <div class="guide-sec">
           <h4>${svgIc('sliders', 14)} Kontrol Dasar (HP & Desktop)</h4>
-          <div><strong>Gerak:</strong> Joystick Kiri (HP) / <strong>WASD</strong> atau Panah (Desktop) · <strong>Putar Kamera:</strong> Geser layar / <strong>Q & E</strong></div>
+          <div><strong>Gerak:</strong> Joystick Kiri (HP) / <strong>WASD</strong> atau Panah (Desktop) · <strong>Kamera:</strong> Otomatis menghadap depan mengikuti analog & karakter (bisa digeser manual / <strong>Q & E</strong>)</div>
           <div><strong>Serang 3-Hit Combo & Tebang/Tambang:</strong> Tombol <strong>SERANG</strong> / <strong>Spasi</strong> · <strong>Dash:</strong> <strong>Shift</strong></div>
           <div><strong>Bidik Skill Manual:</strong> Tahan & seret tombol <strong>SIHIR 1/2/3</strong> (HP) atau tahan <strong>1 / 2 / 3</strong> + arahkan mouse (Desktop). Ketuk cepat = auto-aim!</div>
           <div><strong>Interaksi (NPC / Peti / Kuil / Altar Boss):</strong> Tombol <strong>AKSI</strong> / <strong>F</strong> · <strong>Ramuan:</strong> <strong>R</strong> · <strong>Peta:</strong> <strong>M</strong></div>
@@ -1808,6 +1912,10 @@ function openModal(name) {
       <select id="p-gfx"><option value="ultra">Turbo 60 FPS (Super Ringan · Auto-Scale)</option><option value="low">Hemat (HP · Auto-Scale)</option><option value="med">Seimbang (Direkomendasikan · 60 FPS)</option><option value="high">Tinggi (ACES Sinematik & Bayangan Lembut)</option></select>
       <label class="fld">Waktu & Suasana Langit</label>
       <select id="p-tod"><option value="auto">Otomatis (Siklus Siang · Senja · Malam)</option><option value="day">Siang Cerah</option><option value="sunset">Senja Emas</option><option value="night">Malam Berbintang</option></select>
+      <label class="fld">Mode Kamera 3D</label>
+      <select id="p-camfollow"><option value="on">Ikuti Arah Karakter & Analog (Menghadap Depan)</option><option value="off">Bebas (Putar Manual)</option></select>
+      <label class="fld">Resolusi Dinamis Saat Menoleh (Motion DRS)</label>
+      <select id="p-mdrs"><option value="on">Aktif (Lebih Mulus Saat Kamera Berputar)</option><option value="off">Nonaktif (Resolusi Tetap)</option></select>
       <label class="fld">Zoom Kamera 3D</label>
       <input type="range" id="p-zoom" min="0.65" max="1.55" step="0.05" value="${localStorage.getItem('verdantia3d_zoom_v1') || 1}" />
       <label class="fld">Musik Default (Saat Jelajah Normal)</label>
@@ -1827,10 +1935,14 @@ function openModal(name) {
       </div>`;
     $('p-gfx').value = localStorage.getItem('verdantia3d_gfx_v1') || 'med';
     $('p-tod').value = game.getTodMode();
+    $('p-camfollow').value = game.getCamFollow() ? 'on' : 'off';
+    $('p-mdrs').value = game.getMotionDrs() ? 'on' : 'off';
     $('p-defbgm').value = bs.defaultBgm;
     $('p-bgm').value = bs.mode;
     $('p-gfx').onchange = (e) => { game.setGfxPreset(e.target.value); toast('Grafis diperbarui!'); };
     $('p-tod').onchange = (e) => { game.setTodMode(e.target.value); toast('Suasana langit diperbarui!'); };
+    $('p-camfollow').onchange = (e) => { game.setCamFollow(e.target.value === 'on'); toast(e.target.value === 'on' ? 'Kamera mengikuti arah karakter & analog!' : 'Kamera mode bebas aktif!'); };
+    $('p-mdrs').onchange = (e) => { game.setMotionDrs(e.target.value === 'on'); toast(e.target.value === 'on' ? 'Motion DRS aktif!' : 'Motion DRS dimatikan'); };
     $('p-zoom').oninput = (e) => game.setZoom(parseFloat(e.target.value));
     $('p-defbgm').onchange = (e) => { game.setDefaultBgm(e.target.value); if ($('inp-bgm')) $('inp-bgm').value = e.target.value; toast('Musik Default diperbarui!'); };
     $('p-bgm').onchange = (e) => { game.setBgmMode(e.target.value); toast('Musik diperbarui!'); };
@@ -1913,7 +2025,9 @@ function openModal(name) {
 let deferredInstallPrompt = null;
 function isRunningStandalone() {
   try {
-    return window.matchMedia('(display-mode: standalone)').matches
+    return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform())
+      || (location.protocol === 'https:' && location.hostname === 'localhost')
+      || window.matchMedia('(display-mode: standalone)').matches
       || window.matchMedia('(display-mode: fullscreen)').matches
       || !!window.navigator.standalone;
   } catch (_) { return false; }
@@ -1956,7 +2070,7 @@ window.addEventListener('appinstalled', () => {
 $('btn-install-lobby').onclick = () => triggerPwaInstall();
 updateInstallButtons();
 
-if ('serviceWorker' in navigator) {
+if ('serviceWorker' in navigator && !(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) && !(location.protocol === 'https:' && location.hostname === 'localhost')) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   });

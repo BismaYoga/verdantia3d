@@ -1380,6 +1380,34 @@ const server = http.createServer(async (req, res) => {
     sendFile(res, path.join(DIR, p.slice(1)), ct, 'public, max-age=86400');
     return;
   }
+  if (p === '/verdantia3d-app.apk') {
+    const apkPath = '/root/verdantia-capacitor/android/app/build/outputs/apk/debug/app-debug.apk';
+    fs.stat(apkPath, (err, st) => {
+      if (err || !st.isFile()) { res.writeHead(404); res.end('APK Not Found'); return; }
+      res.writeHead(200, {
+        'Content-Type': 'application/vnd.android.package-archive',
+        'Content-Disposition': 'attachment; filename="verdantia3d-app.apk"',
+        'Content-Length': st.size,
+        'Cache-Control': 'no-cache',
+      });
+      fs.createReadStream(apkPath).pipe(res);
+    });
+    return;
+  }
+  if (p === '/verdantia-godot4.apk') {
+    const apkPath = '/root/verdantia-godot4/build/verdantia-godot4.apk';
+    fs.stat(apkPath, (err, st) => {
+      if (err || !st.isFile()) { res.writeHead(404); res.end('APK Not Found'); return; }
+      res.writeHead(200, {
+        'Content-Type': 'application/vnd.android.package-archive',
+        'Content-Disposition': 'attachment; filename="verdantia-godot4.apk"',
+        'Content-Length': st.size,
+        'Cache-Control': 'no-cache',
+      });
+      fs.createReadStream(apkPath).pipe(res);
+    });
+    return;
+  }
   if (/^\/bgm\/[a-z0-9_]+\.(mp3|ogg)$/.test(p)) {
     const filePath = path.join(DIR, p.slice(1));
     const ct = p.endsWith('.ogg') ? 'audio/ogg' : 'audio/mpeg';

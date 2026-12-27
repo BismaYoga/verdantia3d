@@ -5,8 +5,39 @@
 > **3D Reference Gallery:** `https://bisma1821.tail5d542c.ts.net/game3d/refs/`  
 > **Directory:** `/root/verdantia-3d/` *(100% terpisah dari `/root/openworld-game/` / `/game`)*  
 > **Port:** `127.0.0.1:8094` (`verdantia-3d.service`)  
-> **PWA Cache:** `verdantia3d-pwa-v39`  
+> **PWA Cache:** `verdantia3d-pwa-v44`  
 > **Last Updated:** `2026-12-26` (UTC)
+
+## Pembaruan v44 (`2026-12-26`, `5cea6df6-8160-4563-a84a-eb3b1fa6b1f9`)
+- **Motion DRS Saat Menoleh + Loading Screen Awal & Pemanasan GPU 360° (`engine-3d.js`, `index.html`, `sw.js`):**
+  1. **Motion DRS (`motionDrsEnabled`, default ON, toggle di Pengaturan):** saat kamera berputar aktif (`camTurnSpeed > 0.22`), otomatis menurunkan resolusi WebGL tipis (`~78%` → **39% lebih sedikit piksel GPU**, HUD/teks 2D tetap 100% tajam!) dengan *hysteresis hold* `0.45s` agar backbuffer tidak berkedip/thrashing, lalu kembali `100%` tajam begitu kamera diam.
+  2. **Loading Screen Awal 2 Tahap (`#boot-loader` + `startGameAsync`):**
+     - **Tahap 1 (Buka Halaman → Lobi):** langsung tampil sejak 0ms dengan ikon Verdantia 3D, *progress bar* bertahap, status progres, & tips bermain selagi membangun peta `536×536` dan mengecek akun tersimpan.
+     - **Tahap 2 (Klik Mulai → Masuk Dunia 3D):** membangun seluruh chunk sekitar bertahap (2 chunk/frame), mengompilasi seluruh shader (`prewarmSceneShaders`), serta merender **4 frame pemanasan 360° (`0°/90°/180°/270°`) di balik layar loading** sehingga seluruh tekstur & pipeline GPU di keempat arah sudah masuk VRAM sebelum pemain mulai menoleh. Cache PWA: **`verdantia3d-pwa-v44`**.
+
+## Pembaruan v43 (`2026-12-26`, `5cea6df6-8160-4563-a84a-eb3b1fa6b1f9`)
+- **Paket 3 Optimasi Anti-Stutter Saat Menoleh Kamera (`engine-3d.js`, `models-3d.js`, `sw.js`):**
+  1. **Turn-Time Deferral (`engine-3d.js`):** mendeteksi kecepatan putaran kamera (`camTurnSpeed > 0.16 rad/s`) dan otomatis menunda pekerjaan berat (*chunk build* `processChunkBudget()`, update `shadowMap`, redraw `renderMinimap()`, & `updateVisibilityCulling()`) selama kamera sedang menoleh aktif (dengan pengaman maks `0.38s` agar streaming tidak macet saat berputar terus-menerus).
+  2. **Shader Pre-Warm Up Front (`prewarmSceneShaders` / `renderer.compile`):** membangun ring chunk terdekat (`d2 ≤ 1`) dan memanggil `renderer.compile(scene, camera)` satu kali saat mulai main (`startGame`) atau ganti preset grafis, sehingga tidak ada lagi freeze `80–300ms` *lazy shader compilation* saat pertama kali menoleh ke arah baru.
+  3. **Merge Mesh Jembatan, Sumur, Gapura & Emissive Rumah (`models-3d.js`, `engine-3d.js`):** menerapkan `compactStaticGroup()` pada `createArchedBridgeModel` (**59 → 3 draw call** per jembatan × 13 jembatan!), `createVillageCenterModel`, & `village_gate`, menambahkan shared `vcolEmissiveMat` untuk menyatukan semua jendela & lentera rumah/jembatan ke 1 material ringan, serta menonaktifkan `receiveShadow` dinding/atap rumah di preset `Seimbang`/`Hemat` (`applyHouseShadowFlags`). Cache PWA: **`verdantia3d-pwa-v43`**.
+
+## Pembaruan v42 (`2026-12-26`, `5cea6df6-8160-4563-a84a-eb3b1fa6b1f9`)
+- **Fix Patah-Patah FPS & Kamera Follow Smooth Seimbang (`engine-3d.js`, `sw.js`):**
+  - **Kembalikan Performa 60 FPS `v39`:** mengembalikan `camPitch = 0.70`, `camDist = 17.5`, dan `camera.lookAt(px, player._camY + 1.38, pz)` tepat pada karakter (menghapus sudut rendah `0.48–0.56` yang sebelumnya memasukkan 2–3× lebih banyak chunk/pohon raksasa ke frustum GPU serta menghapus filter berlapis `_camPosY`/`_lookOffX/Z` yang menyebabkan *judder*).
+  - **Kamera Follow Eksponensial Frame-Rate Independent (`1 - Math.exp(-k * dt)`):** mengganti `camAngVel` yang lamban dengan tracking langsung satu tahap (`k = 2.4`, maks `1.55 rad/s` ≈ `89°/detik`) yang responsif mengikuti belokan analog & karakter (termasuk belok bawah-kiri/bawah-kanan `1.15 rad/s`), tanpa berputar 180° saat mundur lurus/berhenti/menyerang. Cache PWA: **`verdantia3d-pwa-v42`**.
+
+## Pembaruan v41 (`2026-12-26`, `5cea6df6-8160-4563-a84a-eb3b1fa6b1f9`)
+- **Stabilisasi Kamera Follow Anti-Pusing (`engine-3d.js`, `sw.js`):**
+  - Mengganti kejar-yaw agresif dengan **damped angular velocity** (`camAngVel`, maks `0.95 rad/s` ≈ `54°/detik` + deadzone `|ix| > 0.18`) yang hanya berputar halus & tenang saat karakter benar-benar berjalan/berbelok ke depan.
+  - **Nol Goyang Saat Berhenti/Menyerang/Mundur:** menghapus putaran kamera otomatis saat berhenti, mundur, atau menoleh menyerang musuh agar layar tidak mendadak berputar 180°.
+  - **Smoothing Tinggi Kamera & Look-Ahead Halus:** meredam naik-turun `camY` di perbukitan (`_camPosY`), mengembalikan sudut default ke `camPitch = 0.56` (`~32°`), dan memperhalus *look-ahead* (`0.9m`, ter-lerp) agar karakter tetap stabil di layar. Cache PWA: **`verdantia3d-pwa-v41`**.
+
+## Pembaruan v40 (`2026-12-26`, `5cea6df6-8160-4563-a84a-eb3b1fa6b1f9`)
+- **Kamera 3D Menghadap Depan Mengikuti Analog & Arah Karakter (`engine-3d.js`, `index.html`, `sw.js`):**
+  1. **Auto-Follow Camera Halus:** kamera kini otomatis berputar mulus di belakang punggung karakter menghadap ke depan (`desiredCamYaw = player.yaw + π`) mengikuti arah analog joystick / WASD & arah hadap karakter (termasuk saat selesai menyerang/berbelok), lengkap dengan proteksi anti-berputar saat berjalan mundur lurus (`iy > 0.55`) lalu otomatis menyejajarkan ke belakang karakter saat berhenti.
+  2. **Sudut Pandang Menghadap Depan (`camPitch 0.72 → 0.48` + Look-Ahead `2.4m`):** menurunkan elevasi kamera dan mengarahkan titik pandang `lookAt` ke depan karakter (`+1.72m`) dengan 3 titik cek kontur bukit agar pandangan jalan, pepohonan raksasa, jembatan, & musuh di depan jauh lebih luas.
+  3. **Start Alignment & Manual Override Pintar:** saat klik mulai (`startGame`), kamera langsung sejajar di belakang karakter menghadap alun-alun desa; geser layar manual / `Q` & `E` tetap berfungsi penuh tanpa rebutan dan otomatis kembali mengikuti karakter begitu mulai berjalan lagi.
+  4. **Toggle Mode Kamera di Pengaturan:** menambahkan pilihan **Mode Kamera 3D** (`Ikuti Arah Karakter & Analog` / `Bebas`) di `Pengaturan & Grafis` (`localStorage: verdantia3d_camfollow_v1`, default aktif). Cache PWA: **`verdantia3d-pwa-v40`**.
 
 ## Pembaruan v39 (`2026-12-26`, `78e8d25e-4b87-4974-b2c0-d1f41c6dbd42`)
 - **Paket 5 Optimasi Performa Ekstra 60 FPS (`models-3d.js`, `engine-3d.js`, `sw.js`):**

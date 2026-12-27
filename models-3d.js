@@ -368,6 +368,7 @@ function mergeBakedGeos(items, withVertexColors, withUvs) {
 
 const vcolOpaqueMat = new THREE.MeshLambertMaterial({ vertexColors: true });
 const vcolDblMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+const vcolEmissiveMat = new THREE.MeshBasicMaterial({ vertexColors: true });
 
 function optimizePropParts(parts) {
   if (!parts || parts.length <= 1) return parts;
@@ -403,7 +404,7 @@ function optimizePropParts(parts) {
 }
 
 function compactStaticGroup(g) {
-  // Merges static child meshes of a house/building by material -> cuts 18 draw calls to ~2-4!
+  // Merges static child meshes of a house/bridge/gate/well by material -> cuts 18-59 draw calls down to ~2-4!
   g.updateMatrixWorld(true);
   const buckets = new Map();
   const toRemove = [];
@@ -412,11 +413,14 @@ function compactStaticGroup(g) {
       const m = o.material;
       const hasEm = !!(m.emissive && m.emissive.getHex() !== 0 && (m.emissiveIntensity ?? 1) > 0);
       const canVcol = !m.map && !m.transparent && !hasEm && m.side === THREE.FrontSide;
-      const bKey = canVcol ? '__vcol_opq' : m;
-      const targetMat = canVcol ? vcolOpaqueMat : m;
+      const canEmVcol = !m.map && !m.transparent && hasEm && (m.emissiveIntensity ?? 1) >= 0.95 && m.side === THREE.FrontSide;
+      const bKey = canVcol ? '__vcol_opq' : (canEmVcol ? '__vcol_em' : m);
+      const targetMat = canVcol ? vcolOpaqueMat : (canEmVcol ? vcolEmissiveMat : m);
+      const isVcol = canVcol || canEmVcol;
       let b = buckets.get(bKey);
-      if (!b) { b = { mat: targetMat, isVcol: canVcol, shadow: o.castShadow, items: [] }; buckets.set(bKey, b); }
-      b.items.push({ geo: o.geometry, mat4: o.matrixWorld.clone(), col: m.color });
+      if (!b) { b = { mat: targetMat, isVcol, shadow: canEmVcol ? false : o.castShadow, items: [] }; buckets.set(bKey, b); }
+      else if (!canEmVcol && o.castShadow) b.shadow = true;
+      b.items.push({ geo: o.geometry, mat4: o.matrixWorld.clone(), col: canEmVcol ? (m.color || m.emissive) : m.color });
       toRemove.push(o);
     }
   });
@@ -3205,7 +3209,7 @@ export function createVillageCenterModel() {
   addMesh(g, getGeo('wl_ln', () => new THREE.BoxGeometry(0.28, 0.34, 0.28)), stdMat('#fef08a', { emissive: '#f59e0b', emInt: 1.7 }), 0, 2.52, 0, false);
   const wgl = createGlowSprite('#fbbf24', 3.4, 0.72); wgl.position.set(0, 2.52, 0); g.add(wgl);
   g.userData.lampGlow = wgl;
-  return g;
+  return compactStaticGroup(g);
 }
 
 export function createVillageSupportProp(kind) {
@@ -3279,7 +3283,7 @@ export function createVillageSupportProp(kind) {
     addMesh(g, getGeo('vs_vgb', () => new THREE.BoxGeometry(5.5, 0.38, 0.44)), wd, 0, 3.65, 0);
     addMesh(g, getGeo('vs_vgr', () => new THREE.BoxGeometry(6.1, 0.46, 1.35)), rf, 0, 4.1, 0);
   }
-  return g;
+  return compactStaticGroup(g);
 }
 
 // Batched InstancedMesh definitions for all ~145 Village Rimbun support props (cuts ~450 draw calls -> ~14!)
@@ -3629,7 +3633,7 @@ export function createArchedBridgeModel(lenTiles = 5.4) {
       }
     }
   }
-  return g;
+  return compactStaticGroup(g);
 }
 
 export function createWaterfallModel(dropM = 2.6, widthM = 5.2) {
