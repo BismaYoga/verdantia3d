@@ -1408,6 +1408,20 @@ const server = http.createServer(async (req, res) => {
     });
     return;
   }
+  if (p === '/verdantia-cpp.apk') {
+    const apkPath = '/root/verdantia-cpp/build/verdantia-cpp.apk';
+    fs.stat(apkPath, (err, st) => {
+      if (err || !st.isFile()) { res.writeHead(404); res.end('APK Not Found'); return; }
+      res.writeHead(200, {
+        'Content-Type': 'application/vnd.android.package-archive',
+        'Content-Disposition': 'attachment; filename="verdantia-cpp.apk"',
+        'Content-Length': st.size,
+        'Cache-Control': 'no-cache',
+      });
+      fs.createReadStream(apkPath).pipe(res);
+    });
+    return;
+  }
   if (/^\/bgm\/[a-z0-9_]+\.(mp3|ogg)$/.test(p)) {
     const filePath = path.join(DIR, p.slice(1));
     const ct = p.endsWith('.ogg') ? 'audio/ogg' : 'audio/mpeg';
